@@ -2,7 +2,7 @@
 
 # Braun Health BLE for Home Assistant
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/default)
+[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
 [![GitHub Release](https://img.shields.io/github/v/release/cedhuf/ha-braun-ble?color=blue)](https://github.com/cedhuf/ha-braun-ble/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -43,11 +43,10 @@ Tested and verified on the **Braun ThermoScan 7+ Connect (`IRT6575`)** and built
 ### Option 1: Via HACS (Recommended)
 
 1. Open **HACS** in your Home Assistant dashboard.
-2. Click the top-right menu (three dots) -> **Custom repositories**.
-3. Add repository URL: `https://github.com/cedhuf/ha-braun-ble`
-4. Category: **Integration**.
-5. Click **Add**, find **Braun Health BLE**, and click **Download**.
-6. Restart Home Assistant.
+2. Search for **Braun Health BLE** and click **Download**.
+3. Restart Home Assistant.
+
+If it does not show up in the search, add it as a custom repository: top-right menu (three dots) -> **Custom repositories**, URL `https://github.com/cedhuf/ha-braun-ble`, category **Integration**, then download it as above.
 
 ### Option 2: Manual Installation
 
