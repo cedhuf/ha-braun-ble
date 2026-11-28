@@ -7,6 +7,7 @@ import logging
 from typing import Any
 
 from bleak import BleakClient
+from bleak.exc import BleakCharacteristicNotFoundError
 from bleak_retry_connector import establish_connection
 import voluptuous as vol
 
@@ -261,7 +262,11 @@ class BraunBleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         try:
             client = await establish_connection(
-                BleakClient, ble_device, self._device_name or self._address, max_attempts=3
+                BleakClient,
+                ble_device,
+                self._device_name or self._address,
+                max_attempts=3,
+                use_services_cache=False,
             )
         except Exception as err:
             _LOGGER.error("Pairing connection failed: %s", err)
@@ -271,6 +276,13 @@ class BraunBleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._pairing_state = await self._profile.pairing.request(client)
         except asyncio.TimeoutError:
             return self._show_pairing_form("pairing_timeout")
+        except BleakCharacteristicNotFoundError as err:
+            _LOGGER.error("Incomplete services during pairing, clearing the cache: %s", err)
+            try:
+                await client.clear_cache()
+            except Exception as clear_err:
+                _LOGGER.debug("Could not clear the services cache: %s", clear_err)
+            return self._show_pairing_form("pairing_failed")
         except Exception as err:
             _LOGGER.error("Error during pairing handshake: %s", err)
             return self._show_pairing_form("pairing_failed")

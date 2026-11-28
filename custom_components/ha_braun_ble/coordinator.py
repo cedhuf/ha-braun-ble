@@ -11,6 +11,7 @@ import logging
 from typing import Any
 
 from bleak import BleakClient
+from bleak.exc import BleakCharacteristicNotFoundError
 from bleak_retry_connector import establish_connection
 
 from homeassistant.components import bluetooth, persistent_notification
@@ -180,6 +181,7 @@ class BraunDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.entry.title,
                 disconnected_callback=lambda _client: disconnected.set(),
                 max_attempts=2,
+                use_services_cache=False,
             )
         except Exception as err:
             _LOGGER.debug("Could not connect to %s (device likely asleep): %s", self.address, err)
@@ -187,6 +189,13 @@ class BraunDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         try:
             await self.profile.run_session(self, client, disconnected)
+        except BleakCharacteristicNotFoundError as err:
+            # BlueZ can keep serving an incomplete GATT table; drop it so the next session rediscovers.
+            _LOGGER.warning("Sync failed with device %s, clearing its services cache: %s", self.address, err)
+            try:
+                await client.clear_cache()
+            except Exception as clear_err:
+                _LOGGER.debug("Could not clear the services cache of %s: %s", self.address, clear_err)
         except Exception as err:
             if client.is_connected:
                 _LOGGER.warning("Sync failed with device %s: %s", self.address, err, exc_info=True)
