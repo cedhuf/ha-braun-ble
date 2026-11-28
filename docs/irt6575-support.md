@@ -12,7 +12,7 @@ A second owner confirmed the integration working out of the box on another unit.
 | Identity read over BLE | Model number `TS7+`, firmware `1.2.0`, software `1.2.0` |
 | Second device | Reported 2026-11-02 on the Home Assistant forum: model `TS7+`, firmware `1.2.0`, Home Assistant 2026.10.5 through a wired ESPHome Bluetooth proxy |
 | Captures | 2026-10-11, macOS CoreBluetooth (bleak) next to the device, and Home Assistant 2026.10.1 through an ESPHome Bluetooth proxy |
-| Writes performed | Only the documented record commands (`00 00` read, `01 00` acknowledge) and the authentication response. No setting, clock or firmware write. |
+| Writes performed | The documented record commands (`00 00` read, `01 00` acknowledge), the authentication response and the clock. No other setting and no firmware write. |
 
 Evidence levels:
 
@@ -145,8 +145,17 @@ off, about 58 seconds after the last measurement.
 ## Clock
 
 **Device.** `6be10cf5-…` decrypts to `00 || Unix time (4, UTC) || 00 00 || UTC offset in
-seconds (2)`, for example `006acb68cd00001c20` (offset 7200 s). It was accurate to
-about 20 s. Writing it was not tested.
+seconds (2)`, for example `006acb68cd00001c20` (offset 7200 s).
+
+**Device, 2026-11-28.** Writing the same layout, encrypted like a record command, sets the
+clock and the offset. The device takes one clock write per session: afterwards clock reads
+return nothing and a second write is ignored, while the record count still reads normally.
+Before the first write, the owner's unit was 15 minutes fast and still on summer time.
+
+A unit never paired with the Braun app counts from zero, so its records are dated 1970
+([#1](https://github.com/cedhuf/ha-braun-ble/issues/1)). The integration therefore sets the
+clock at the start of a session whenever it is more than a minute off or on another UTC
+offset than Home Assistant, and dates records from before 2020 at the sync time.
 
 ## Settings
 

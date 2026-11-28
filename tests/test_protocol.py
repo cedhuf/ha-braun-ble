@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 import os
 from zoneinfo import ZoneInfo
 
@@ -84,6 +85,11 @@ def test_parse_captured_ts7_records(raw, expected):
 )
 def test_parse_age_profile(raw, profile):
     assert parse_thermoscan_record(bytes.fromhex(raw))["age_profile"] == profile
+
+
+def test_parse_unset_clock_uses_sync_time():
+    rec = parse_thermoscan_record(bytes.fromhex("000000003f0000534587000142123d710b41c66666"))
+    assert datetime.fromisoformat(rec["timestamp"]) > datetime.now(UTC) - timedelta(minutes=1)
 
 
 def test_parse_short_record_keeps_raw_only():

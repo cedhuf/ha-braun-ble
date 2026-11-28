@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 import logging
 import os
 import struct
@@ -29,6 +30,7 @@ RECORD_COUNT_UUID = "01766d60-0f08-4366-9778-d5d6c470531b"
 RECORD_INDEX_REQUEST_UUID = "220acbcf-3d5d-4720-82f3-88103d804fbb"
 RECORD_NOTIFICATION_UUID = "0fc7830b-ce64-4364-8332-00a32f6aa8e2"
 FINAL_TEMP_NOTIFICATION_UUID = "fbacb31a-6d77-4a8c-8c2d-f149ea9ff36e"
+CLOCK_UUID = "6be10cf5-a104-4fdc-ac1a-6d700e2ea239"
 
 # Encrypted [command, index] frames written to RECORD_INDEX_REQUEST_UUID
 READ_OLDEST_RECORD = b"\x00\x00"
@@ -38,6 +40,9 @@ RECOVERY_MAGIC = bytes.fromhex("018d54d5")
 PIN_TIMEOUT = 20.0
 SESSION_TIMEOUT = 300
 AGE_PROFILES = {1: "0_3_months", 2: "3_36_months", 3: "over_36_months"}
+# A device that was never set counts from zero; such times are replaced by the sync time.
+UNSET_CLOCK_BEFORE = datetime(2020, 1, 1, tzinfo=UTC)
+CLOCK_TOLERANCE = 60
 
 
 def parse_record(payload: bytes) -> dict[str, Any]:
@@ -53,9 +58,12 @@ def parse_record(payload: bytes) -> dict[str, Any]:
         return result
     (body,) = struct.unpack(">f", payload[12:16])
     (ambient,) = struct.unpack(">f", payload[17:21])
+    measured = datetime.fromtimestamp(int.from_bytes(payload[6:10], "big"), UTC)
+    if measured < UNSET_CLOCK_BEFORE:
+        measured = datetime.now(UTC).replace(microsecond=0)
     return result | {
         "sequence": payload[4],
-        "timestamp": datetime.fromtimestamp(int.from_bytes(payload[6:10], "big"), UTC).isoformat(),
+        "timestamp": measured.isoformat(),
         "temperature": round(body, 1),
         "ambient_temperature": round(ambient, 1),
         "age_profile": AGE_PROFILES.get(payload[16] & 0x03),
@@ -118,10 +126,31 @@ class _RecordSync:
         """Mark the oldest new record as synced; the next one moves to index 0."""
         await self._send(ACK_OLDEST_RECORD)
 
-    async def _send(self, command: bytes) -> None:
+    async def set_clock(self, time_zone: ZoneInfo) -> None:
+        """Set the device clock when it is off by more than a minute or on another UTC offset.
+
+        Layout: 00, Unix time (4, UTC), 00 00, UTC offset in seconds (2). The device takes one
+        clock write per session and answers clock reads with nothing afterwards.
+        """
+        current = decrypt_frame(await self._client.read_gatt_char(CLOCK_UUID), self._key, self._iv)
+        now = datetime.now(time_zone)
+        offset = int(now.utcoffset().total_seconds())
+        device_time = int.from_bytes(current[1:5], "big")
+        device_offset = int.from_bytes(current[7:9], "big", signed=True)
+        if abs(device_time - now.timestamp()) <= CLOCK_TOLERANCE and device_offset == offset:
+            return
+        _LOGGER.info(
+            "Setting the device clock, it read %s (UTC offset %d s)",
+            datetime.fromtimestamp(device_time, UTC).isoformat(),
+            device_offset,
+        )
+        clock = b"\x00" + int(now.timestamp()).to_bytes(4, "big") + b"\x00\x00"
+        await self._send(clock + offset.to_bytes(2, "big", signed=True), CLOCK_UUID)
+
+    async def _send(self, command: bytes, uuid: str = RECORD_INDEX_REQUEST_UUID) -> None:
         self._counter += 1
         req = encrypt_frame(command, self._key, self._iv, self._counter)
-        await self._client.write_gatt_char(RECORD_INDEX_REQUEST_UUID, req, response=True)
+        await self._client.write_gatt_char(uuid, req, response=True)
 
 
 async def async_run_session(
@@ -152,6 +181,7 @@ async def async_run_session(
 
         enc_key = bytes.fromhex(coordinator.entry.data[CONF_ENC_KEY])
         sync = _RecordSync(client, enc_key, session_iv, records)
+        await sync.set_clock(ZoneInfo(coordinator.hass.config.time_zone))
         await _async_sync_pending(coordinator, sync)
         # The device turns itself off about a minute after the last measurement.
         while True:
