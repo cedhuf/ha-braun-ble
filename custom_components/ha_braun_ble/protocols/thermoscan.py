@@ -40,6 +40,8 @@ RECOVERY_MAGIC = bytes.fromhex("018d54d5")
 PIN_TIMEOUT = 20.0
 SESSION_TIMEOUT = 300
 AGE_PROFILES = {1: "0_3_months", 2: "3_36_months", 3: "over_36_months"}
+# Byte 16 flags of a reading that showed LO, HI or an error screen instead of a temperature.
+READING_ERRORS = {0x10: "low", 0x20: "high", 0x30: "no_reading"}
 # A device that was never set counts from zero; such times are replaced by the sync time.
 UNSET_CLOCK_BEFORE = datetime(2020, 1, 1, tzinfo=UTC)
 CLOCK_TOLERANCE = 60
@@ -50,12 +52,14 @@ def parse_record(payload: bytes) -> dict[str, Any]:
 
     Measured on a TS7+ with firmware 1.2.0: [0] index, [4] sequence number,
     [6:10] measurement time (Unix, UTC), [12:16] body temperature (float32, °C),
-    [16] low two bits: age profile chosen on the device, [17:21] ambient temperature
-    (float32, °C). The other bytes are unknown.
+    [16] low two bits: age profile chosen on the device, bits 0x30: reading error,
+    [17:21] ambient temperature (float32, °C). The other bytes are unknown.
     """
     result: dict[str, Any] = {"raw_hex": payload.hex()}
     if len(payload) < 21:
         return result
+    if error := READING_ERRORS.get(payload[16] & 0x30):
+        return result | {"error": error}
     (body,) = struct.unpack(">f", payload[12:16])
     (ambient,) = struct.unpack(">f", payload[17:21])
     measured = datetime.fromtimestamp(int.from_bytes(payload[6:10], "big"), UTC)
@@ -202,6 +206,10 @@ async def _async_sync_pending(coordinator: BraunDataUpdateCoordinator, sync: _Re
     pending = await sync.pending()
     _LOGGER.debug("Device has %d new records", pending)
     for _ in range(pending):
-        await coordinator.async_add_record(parse_record(await sync.read_oldest()))
+        record = parse_record(await sync.read_oldest())
+        if error := record.get("error"):
+            _LOGGER.info("Skipping a failed reading (%s): %s", error, record["raw_hex"])
+        else:
+            await coordinator.async_add_record(record)
         await sync.ack_oldest()
     await coordinator.async_synced()

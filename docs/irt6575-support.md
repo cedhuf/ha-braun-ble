@@ -121,7 +121,7 @@ The index is the second byte. An early implementation sent it little-endian
 | `6..9` | Measurement time, Unix seconds, UTC (device clock about 2 s ahead) |
 | `10..11` | `00 01` so far |
 | `12..15` | Body temperature, float32, °C |
-| `16` | Low two bits: age profile (`1` 0-3 months, `2` 3-36 months, `3` over 36 months). `0x08` always set, meaning unknown. |
+| `16` | Low two bits: age profile (`1` 0-3 months, `2` 3-36 months, `3` over 36 months). `0x10`: the screen showed `LO`; `0x20`: `HI`; both: an error screen, with a body temperature of 0 (reported in [#2](https://github.com/cedhuf/ha-braun-ble/issues/2), 30 records). Such records are acknowledged and skipped. `0x08` always set and `0x04` set on a second unit, meaning unknown. |
 | `17..20` | Ambient temperature, float32, °C |
 
 Captured examples:
@@ -175,7 +175,7 @@ what is known, and the Braun app cannot do it either.
 
 ## Open questions
 
-- Meaning of the count prefix `18`, of bit `0x08` in byte 16, and of bytes 1 to 3, 5,
+- Meaning of the count prefix `18`, of bits `0x08` and `0x04` in byte 16, and of bytes 1 to 3, 5,
   10 and 11 of a record.
 - Purpose of the `bdf86a20-…` and `d874aea1-…` services. They are not written, see the
   [scope policy](scope-policy.md).

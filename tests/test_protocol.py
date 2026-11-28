@@ -87,6 +87,18 @@ def test_parse_age_profile(raw, profile):
     assert parse_thermoscan_record(bytes.fromhex(raw))["age_profile"] == profile
 
 
+@pytest.mark.parametrize(
+    ("raw", "error"),
+    [
+        ("0000000018010053618b000141c7999a1f41cb3333", "low"),
+        ("000000001d010053696000024238eb852f41cd999a", "high"),
+        ("000000001b010053684b0006000000003f41c4cccd", "no_reading"),
+    ],
+)
+def test_parse_reading_errors(raw, error):
+    assert parse_thermoscan_record(bytes.fromhex(raw)) == {"raw_hex": raw, "error": error}
+
+
 def test_parse_unset_clock_uses_sync_time():
     rec = parse_thermoscan_record(bytes.fromhex("000000003f0000534587000142123d710b41c66666"))
     assert datetime.fromisoformat(rec["timestamp"]) > datetime.now(UTC) - timedelta(minutes=1)
