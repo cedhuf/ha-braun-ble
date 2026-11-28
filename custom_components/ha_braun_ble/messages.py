@@ -11,7 +11,12 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .const import EVENT_BRAUN_ATTRIBUTION, EVENT_BRAUN_IGNORED, EVENT_BRAUN_MEASUREMENT
+from .const import (
+    EVENT_BRAUN_ATTRIBUTION,
+    EVENT_BRAUN_FAILED,
+    EVENT_BRAUN_IGNORED,
+    EVENT_BRAUN_MEASUREMENT,
+)
 from .kinds import KINDS
 
 TEXTS = {
@@ -19,6 +24,7 @@ TEXTS = {
         EVENT_BRAUN_MEASUREMENT: "measured {value}{details}",
         EVENT_BRAUN_ATTRIBUTION: "was attributed {value}, measured {time}",
         EVENT_BRAUN_IGNORED: "ignored the {value} measurement from {time}",
+        EVENT_BRAUN_FAILED: "showed {value} instead of a temperature",
         "notify_message": "{value} measured {time}{details}. Who was it for?",
         "ignore": "Ignore",
         "pending_title": "Braun measurements to attribute",
@@ -31,6 +37,7 @@ TEXTS = {
         EVENT_BRAUN_MEASUREMENT: "a mesuré {value}{details}",
         EVENT_BRAUN_ATTRIBUTION: "s'est vu attribuer {value}, mesurés le {time}",
         EVENT_BRAUN_IGNORED: "a ignoré la mesure de {value} du {time}",
+        EVENT_BRAUN_FAILED: "a affiché {value} au lieu d'une température",
         "notify_message": "{value} mesurés le {time}{details}. Pour qui ?",
         "ignore": "Ignorer",
         "pending_title": "Mesures Braun à attribuer",

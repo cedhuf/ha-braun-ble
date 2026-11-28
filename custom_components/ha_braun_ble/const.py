@@ -22,6 +22,7 @@ SUBENTRY_PERSON = "person"
 EVENT_BRAUN_MEASUREMENT = "ha_braun_ble_measurement"
 EVENT_BRAUN_ATTRIBUTION = "ha_braun_ble_attribution"
 EVENT_BRAUN_IGNORED = "ha_braun_ble_ignored"
+EVENT_BRAUN_FAILED = "ha_braun_ble_failed_reading"
 
 # Standard GATT characteristics read on every model
 BATTERY_LEVEL_UUID = "00002a19-0000-1000-8000-00805f9b34fb"

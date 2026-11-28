@@ -46,6 +46,7 @@ from .const import (
     CONF_NOTIFY,
     DOMAIN,
     EVENT_BRAUN_ATTRIBUTION,
+    EVENT_BRAUN_FAILED,
     EVENT_BRAUN_IGNORED,
     EVENT_BRAUN_MEASUREMENT,
     SUBENTRY_PERSON,
@@ -221,6 +222,11 @@ class BraunDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if kind.is_measurement(record):
             for description in kind.device_sensors:
                 self.data[description.key] = record[description.key]
+
+    @callback
+    def async_failed_reading(self, record: dict[str, Any]) -> None:
+        """Note a reading the device flagged as failed in the activity log, and nowhere else."""
+        self._async_fire(EVENT_BRAUN_FAILED, self.address, {**record, "kind": self.profile.kind.key})
 
     async def async_synced(self) -> None:
         """Note the end of a sync, keep the latest record across restarts and refresh the entities."""

@@ -55,7 +55,13 @@ class MeasurementKind:
         return all(field in record for field in self.value_fields)
 
 
+# What the thermometer screen showed for a failed reading.
+READING_ERROR_SCREENS = {"low": "LO", "high": "HI"}
+
+
 def _format_temperature(record: dict[str, Any], language: str, unit: str) -> str:
+    if error := record.get("error"):
+        return READING_ERROR_SCREENS.get(error, "ERROR")
     value = record.get("temperature")
     if unit == UnitOfTemperature.CELSIUS or value is None:
         text = f"{value} {UnitOfTemperature.CELSIUS}"

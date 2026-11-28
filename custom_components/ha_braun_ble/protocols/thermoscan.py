@@ -207,8 +207,8 @@ async def _async_sync_pending(coordinator: BraunDataUpdateCoordinator, sync: _Re
     _LOGGER.debug("Device has %d new records", pending)
     for _ in range(pending):
         record = parse_record(await sync.read_oldest())
-        if error := record.get("error"):
-            _LOGGER.info("Skipping a failed reading (%s): %s", error, record["raw_hex"])
+        if record.get("error"):
+            coordinator.async_failed_reading(record)
         else:
             await coordinator.async_add_record(record)
         await sync.ack_oldest()
