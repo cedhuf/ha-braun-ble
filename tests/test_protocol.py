@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 import os
 from zoneinfo import ZoneInfo
 
@@ -99,9 +99,17 @@ def test_parse_reading_errors(raw, error):
     assert parse_thermoscan_record(bytes.fromhex(raw)) == {"raw_hex": raw, "error": error}
 
 
-def test_parse_unset_clock_uses_sync_time():
-    rec = parse_thermoscan_record(bytes.fromhex("000000003f0000534587000142123d710b41c66666"))
-    assert datetime.fromisoformat(rec["timestamp"]) > datetime.now(UTC) - timedelta(minutes=1)
+def test_parse_applies_clock_drift():
+    # Device clock started at zero two months ago: 5457287 s on the device is 2026-11-28 18:00 UTC.
+    raw = bytes.fromhex("000000003f0000534587000142123d710b41c66666")
+    drift = int(datetime(2026, 11, 28, 18, 0, tzinfo=UTC).timestamp()) - 5457287
+    assert parse_thermoscan_record(raw, drift)["timestamp"] == "2026-11-28T18:00:00+00:00"
+
+
+def test_parse_never_dates_in_the_future():
+    raw = bytes.fromhex("000000003f006acb658700014211f5c30b41c80000")
+    rec = parse_thermoscan_record(raw, 10**9)
+    assert datetime.fromisoformat(rec["timestamp"]) <= datetime.now(UTC)
 
 
 def test_parse_short_record_keeps_raw_only():

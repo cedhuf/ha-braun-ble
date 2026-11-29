@@ -42,13 +42,13 @@ SESSION_TIMEOUT = 300
 AGE_PROFILES = {1: "0_3_months", 2: "3_36_months", 3: "over_36_months"}
 # Byte 16 flags of a reading that showed LO, HI or an error screen instead of a temperature.
 READING_ERRORS = {0x10: "low", 0x20: "high", 0x30: "no_reading"}
-# A device that was never set counts from zero; such times are replaced by the sync time.
-UNSET_CLOCK_BEFORE = datetime(2020, 1, 1, tzinfo=UTC)
 CLOCK_TOLERANCE = 60
 
 
-def parse_record(payload: bytes) -> dict[str, Any]:
+def parse_record(payload: bytes, clock_drift: int = 0) -> dict[str, Any]:
     """Parse a decrypted ThermoScan record (21 bytes, big-endian).
+
+    clock_drift: seconds to add to the device time, as measured on the device clock.
 
     Measured on a TS7+ with firmware 1.2.0: [0] index, [4] sequence number,
     [6:10] measurement time (Unix, UTC), [12:16] body temperature (float32, °C),
@@ -62,9 +62,11 @@ def parse_record(payload: bytes) -> dict[str, Any]:
         return result | {"error": error}
     (body,) = struct.unpack(">f", payload[12:16])
     (ambient,) = struct.unpack(">f", payload[17:21])
-    measured = datetime.fromtimestamp(int.from_bytes(payload[6:10], "big"), UTC)
-    if measured < UNSET_CLOCK_BEFORE:
-        measured = datetime.now(UTC).replace(microsecond=0)
+    # A record from before a battery change counts on an older clock and can land in the future.
+    measured = min(
+        datetime.fromtimestamp(int.from_bytes(payload[6:10], "big") + clock_drift, UTC),
+        datetime.now(UTC).replace(microsecond=0),
+    )
     return result | {
         "sequence": payload[4],
         "timestamp": measured.isoformat(),
@@ -130,20 +132,21 @@ class _RecordSync:
         """Mark the oldest new record as synced; the next one moves to index 0."""
         await self._send(ACK_OLDEST_RECORD)
 
-    async def set_clock(self, time_zone: ZoneInfo) -> bool:
+    async def set_clock(self, time_zone: ZoneInfo) -> tuple[bool, int]:
         """Set the device clock when it is off by more than a minute or on another UTC offset.
 
         Layout: 00, Unix time (4, UTC), 00 00, UTC offset in seconds (2). Changing the time ends
         the authentication: encrypted reads come back empty until the next challenge.
-        Return whether the clock was written.
+        Return whether the clock was written, and how many seconds it was behind.
         """
         current = decrypt_frame(await self._client.read_gatt_char(CLOCK_UUID), self._key, self._iv)
         now = datetime.now(time_zone)
         offset = int(now.utcoffset().total_seconds())
         device_time = int.from_bytes(current[1:5], "big")
         device_offset = int.from_bytes(current[7:9], "big", signed=True)
-        if abs(device_time - now.timestamp()) <= CLOCK_TOLERANCE and device_offset == offset:
-            return False
+        drift = int(now.timestamp()) - device_time
+        if abs(drift) <= CLOCK_TOLERANCE and device_offset == offset:
+            return False, drift
         _LOGGER.info(
             "Setting the device clock, it read %s (UTC offset %d s)",
             datetime.fromtimestamp(device_time, UTC).isoformat(),
@@ -151,7 +154,7 @@ class _RecordSync:
         )
         clock = b"\x00" + int(now.timestamp()).to_bytes(4, "big") + b"\x00\x00"
         await self._send(clock + offset.to_bytes(2, "big", signed=True), CLOCK_UUID)
-        return True
+        return True, drift
 
     async def _send(self, command: bytes, uuid: str = RECORD_INDEX_REQUEST_UUID) -> None:
         self._counter += 1
@@ -193,9 +196,12 @@ async def async_run_session(
 
         enc_key = bytes.fromhex(coordinator.entry.data[CONF_ENC_KEY])
         sync = _RecordSync(client, enc_key, session_iv, records)
-        if await sync.set_clock(ZoneInfo(coordinator.hass.config.time_zone)):
+        written, drift = await sync.set_clock(ZoneInfo(coordinator.hass.config.time_zone))
+        if written:
             sync = _RecordSync(client, enc_key, await _async_authenticate(client, auth_key), records)
-        await _async_sync_pending(coordinator, sync)
+        # Stored records count on the clock as it was read; readings taken after a write do not.
+        await _async_sync_pending(coordinator, sync, drift)
+        live_drift = 0 if written else drift
         # The device turns itself off about a minute after the last measurement.
         while True:
             try:
@@ -205,17 +211,19 @@ async def async_run_session(
                 break
             if not measured:
                 break
-            await _async_sync_pending(coordinator, sync)
+            await _async_sync_pending(coordinator, sync, live_drift)
     finally:
         watcher.cancel()
 
 
-async def _async_sync_pending(coordinator: BraunDataUpdateCoordinator, sync: _RecordSync) -> None:
+async def _async_sync_pending(
+    coordinator: BraunDataUpdateCoordinator, sync: _RecordSync, clock_drift: int
+) -> None:
     """Read, hand over and acknowledge every measurement not yet synced."""
     pending = await sync.pending()
     _LOGGER.debug("Device has %d new records", pending)
     for _ in range(pending):
-        record = parse_record(await sync.read_oldest())
+        record = parse_record(await sync.read_oldest(), clock_drift)
         if record.get("error"):
             coordinator.async_failed_reading(record)
         else:

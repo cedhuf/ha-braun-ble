@@ -21,7 +21,7 @@ Tested and verified on the **Braun ThermoScan 7+ Connect (`IRT6575`)** and built
 - **Guided Onboarding**: Interactive pairing wizard in Home Assistant that decrypts AES keys directly using the on-screen 6-digit PIN.
 - **Automatic Sync**: Passively listens for Bluetooth wake-up advertisements and retrieves new measurements automatically when you use the device.
 - **Live Sync**: Stays connected while the thermometer is on, so each reading reaches Home Assistant within a second.
-- **Clock Kept Right**: Sets the thermometer's clock from Home Assistant whenever it drifts or after a battery change, so readings are dated correctly.
+- **Clock Kept Right**: Sets the thermometer's clock from Home Assistant whenever it drifts or after a battery change, and corrects the time of readings already stored on it.
 - **Failed Readings Filtered**: Readings that showed `LO`, `HI` or an error screen are noted in the device activity instead of being filed as temperatures.
 - **Per-Person Readings**: Declare the people who use the device; each gets their own device with a temperature sensor and long-term statistics at the real measurement time.
 - **Apple Health (HealthKit) Bridge**: Seamlessly export readings into Apple Health via native iOS Shortcuts.

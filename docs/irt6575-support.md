@@ -168,8 +168,13 @@ confirmed the write and showed that:
 A unit never paired with the Braun app counts from zero, so its records are dated 1970
 ([#1](https://github.com/cedhuf/ha-braun-ble/issues/1)). The integration therefore sets the
 clock at the start of a session whenever it is more than a minute off or on another UTC
-offset than Home Assistant, then answers a new challenge before reading records, and dates
-records from before 2020 at the sync time.
+offset than Home Assistant, then answers a new challenge before reading records.
+
+Records already stored count on the clock as it was before the write. The integration adds
+the difference it read (Home Assistant time minus device time) to them, so they get their
+real time, whether the clock was unset or only drifting. Records taken before a battery
+change count on an earlier run of the clock and cannot be recovered; they are capped at the
+sync time rather than dated in the future.
 
 ## Settings
 
