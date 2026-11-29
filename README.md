@@ -32,7 +32,7 @@ Tested and verified on the **Braun ThermoScan 7+ Connect (`IRT6575`)** and built
 
 | Model | Device Type | Status | Contributors |
 |---|---|---|---|
-| **Braun ThermoScan 7+ Connect (`IRT6575`)** | Ear Thermometer | ✅ Full Support | [5 people](CONTRIBUTORS.md#braun-thermoscan-7-connect-irt6575) |
+| **Braun ThermoScan 7+ Connect (`IRT6575`)** | Ear Thermometer | ✅ Full Support | [6 people](CONTRIBUTORS.md#braun-thermoscan-7-connect-irt6575) |
 | **Braun ThermoScan 4 Connect (`IRT3575`)** | Ear Thermometer | 🧪 Untested | Nobody yet |
 | **Braun ExactFit 5 Connect (`BUA6350`)** | Blood Pressure Monitor | 🧪 Experimental | [1 person](CONTRIBUTORS.md#braun-exactfit-5-connect-bua6350) |
 

@@ -155,7 +155,7 @@ session, and a second write is accepted after it. A write of the time already se
 nothing. Before the first write, the owner's unit was 15 minutes fast and still on summer
 time.
 
-A second unit, tested by [@parkerbxyz](https://github.com/parkerbxyz) with his own client,
+A second unit, tested by [@Romanalf](https://github.com/Romanalf) with an ESP32-S3 client,
 confirmed the write and showed that:
 
 - the first byte of the clock is `01` while it has never been set, then `00`;
