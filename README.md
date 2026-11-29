@@ -21,6 +21,8 @@ Tested and verified on the **Braun ThermoScan 7+ Connect (`IRT6575`)** and built
 - **Guided Onboarding**: Interactive pairing wizard in Home Assistant that decrypts AES keys directly using the on-screen 6-digit PIN.
 - **Automatic Sync**: Passively listens for Bluetooth wake-up advertisements and retrieves new measurements automatically when you use the device.
 - **Live Sync**: Stays connected while the thermometer is on, so each reading reaches Home Assistant within a second.
+- **Clock Kept Right**: Sets the thermometer's clock from Home Assistant whenever it drifts or after a battery change, so readings are dated correctly.
+- **Failed Readings Filtered**: Readings that showed `LO`, `HI` or an error screen are noted in the device activity instead of being filed as temperatures.
 - **Per-Person Readings**: Declare the people who use the device; each gets their own device with a temperature sensor and long-term statistics at the real measurement time.
 - **Apple Health (HealthKit) Bridge**: Seamlessly export readings into Apple Health via native iOS Shortcuts.
 
@@ -30,7 +32,7 @@ Tested and verified on the **Braun ThermoScan 7+ Connect (`IRT6575`)** and built
 
 | Model | Device Type | Status | Tested By |
 |---|---|---|---|
-| **Braun ThermoScan 7+ Connect (`IRT6575`)** | Ear Thermometer | ✅ Full Support | [@cedhuf](https://github.com/cedhuf) |
+| **Braun ThermoScan 7+ Connect (`IRT6575`)** | Ear Thermometer | ✅ Full Support | [@cedhuf](https://github.com/cedhuf), [@parkerbxyz](https://github.com/parkerbxyz) |
 | **Braun ThermoScan 4 Connect (`IRT3575`)** | Ear Thermometer | 🧪 Untested | Nobody yet |
 | **Braun ExactFit 5 Connect (`BUA6350`)** | Blood Pressure Monitor | 🧪 Experimental | [@cedhuf](https://github.com/cedhuf) |
 
@@ -40,13 +42,13 @@ Tested and verified on the **Braun ThermoScan 7+ Connect (`IRT6575`)** and built
 
 ## 📦 Installation
 
-### Option 1: Via HACS (Recommended)
+### Option 1: Via the Marketplace or HACS (Recommended)
 
-1. Open **HACS** in your Home Assistant dashboard.
+[![Open your Home Assistant instance and open this repository in the Marketplace or HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=cedhuf&repository=ha-braun-ble&category=integration)
+
+1. Open **Settings** -> **Marketplace** (Home Assistant 2026.11 and later), or **HACS** on older versions.
 2. Search for **Braun Health BLE** and click **Download**.
 3. Restart Home Assistant.
-
-If it does not show up in the search, add it as a custom repository: top-right menu (three dots) -> **Custom repositories**, URL `https://github.com/cedhuf/ha-braun-ble`, category **Integration**, then download it as above.
 
 ### Option 2: Manual Installation
 

@@ -159,9 +159,8 @@ A second unit, tested by [@parkerbxyz](https://github.com/parkerbxyz) with his o
 confirmed the write and showed that:
 
 - the first byte of the clock is `01` while it has never been set, then `00`;
-- removing the batteries resets the clock to `01` and zero. The owner's unit was also
-  found at `01` one morning, about nine hours after being set, without a known battery
-  removal;
+- removing the batteries resets the clock to `01` and zero, which the owner's unit
+  confirmed after a battery change;
 - record byte 5 is `01` on records taken while the clock was unset, `00` afterwards;
 - **Unconfirmed**: the device keeps 24 unsynced records and drops the oldest when a new
   one arrives.
