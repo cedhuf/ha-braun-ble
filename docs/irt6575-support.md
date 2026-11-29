@@ -147,15 +147,30 @@ off, about 58 seconds after the last measurement.
 **Device.** `6be10cf5-…` decrypts to `00 || Unix time (4, UTC) || 00 00 || UTC offset in
 seconds (2)`, for example `006acb68cd00001c20` (offset 7200 s).
 
-**Device, 2026-11-28.** Writing the same layout, encrypted like a record command, sets the
-clock and the offset. The device takes one clock write per session: afterwards clock reads
-return nothing and a second write is ignored, while the record count still reads normally.
-Before the first write, the owner's unit was 15 minutes fast and still on summer time.
+**Device, 2026-11-28 and 2026-11-29.** Writing the same layout, encrypted like a record
+command, sets the clock and the offset. A write that changes the time ends the
+authentication: every encrypted read (clock, record count, `a37d2f83-…`) then returns
+nothing, while live indications still arrive. Answering a new challenge restores the
+session, and a second write is accepted after it. A write of the time already set changes
+nothing. Before the first write, the owner's unit was 15 minutes fast and still on summer
+time.
+
+A second unit, tested by [@parkerbxyz](https://github.com/parkerbxyz) with his own client,
+confirmed the write and showed that:
+
+- the first byte of the clock is `01` while it has never been set, then `00`;
+- removing the batteries resets the clock to `01` and zero. The owner's unit was also
+  found at `01` one morning, about nine hours after being set, without a known battery
+  removal;
+- record byte 5 is `01` on records taken while the clock was unset, `00` afterwards;
+- **Unconfirmed**: the device keeps 24 unsynced records and drops the oldest when a new
+  one arrives.
 
 A unit never paired with the Braun app counts from zero, so its records are dated 1970
 ([#1](https://github.com/cedhuf/ha-braun-ble/issues/1)). The integration therefore sets the
 clock at the start of a session whenever it is more than a minute off or on another UTC
-offset than Home Assistant, and dates records from before 2020 at the sync time.
+offset than Home Assistant, then answers a new challenge before reading records, and dates
+records from before 2020 at the sync time.
 
 ## Settings
 
@@ -175,7 +190,7 @@ what is known, and the Braun app cannot do it either.
 
 ## Open questions
 
-- Meaning of the count prefix `18`, of bits `0x08` and `0x04` in byte 16, and of bytes 1 to 3, 5,
+- Meaning of the count prefix `18`, of bits `0x08` and `0x04` in byte 16, and of bytes 1 to 3,
   10 and 11 of a record.
 - Purpose of the `bdf86a20-…` and `d874aea1-…` services. They are not written, see the
   [scope policy](scope-policy.md).

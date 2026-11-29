@@ -130,11 +130,12 @@ class _RecordSync:
         """Mark the oldest new record as synced; the next one moves to index 0."""
         await self._send(ACK_OLDEST_RECORD)
 
-    async def set_clock(self, time_zone: ZoneInfo) -> None:
+    async def set_clock(self, time_zone: ZoneInfo) -> bool:
         """Set the device clock when it is off by more than a minute or on another UTC offset.
 
-        Layout: 00, Unix time (4, UTC), 00 00, UTC offset in seconds (2). The device takes one
-        clock write per session and answers clock reads with nothing afterwards.
+        Layout: 00, Unix time (4, UTC), 00 00, UTC offset in seconds (2). Changing the time ends
+        the authentication: encrypted reads come back empty until the next challenge.
+        Return whether the clock was written.
         """
         current = decrypt_frame(await self._client.read_gatt_char(CLOCK_UUID), self._key, self._iv)
         now = datetime.now(time_zone)
@@ -142,7 +143,7 @@ class _RecordSync:
         device_time = int.from_bytes(current[1:5], "big")
         device_offset = int.from_bytes(current[7:9], "big", signed=True)
         if abs(device_time - now.timestamp()) <= CLOCK_TOLERANCE and device_offset == offset:
-            return
+            return False
         _LOGGER.info(
             "Setting the device clock, it read %s (UTC offset %d s)",
             datetime.fromtimestamp(device_time, UTC).isoformat(),
@@ -150,11 +151,21 @@ class _RecordSync:
         )
         clock = b"\x00" + int(now.timestamp()).to_bytes(4, "big") + b"\x00\x00"
         await self._send(clock + offset.to_bytes(2, "big", signed=True), CLOCK_UUID)
+        return True
 
     async def _send(self, command: bytes, uuid: str = RECORD_INDEX_REQUEST_UUID) -> None:
         self._counter += 1
         req = encrypt_frame(command, self._key, self._iv, self._counter)
         await self._client.write_gatt_char(uuid, req, response=True)
+
+
+async def _async_authenticate(client: BleakClient, auth_key: bytes) -> bytes:
+    """Answer the device challenge; return the IV of the new encrypted session."""
+    session_iv = os.urandom(12)
+    challenge = await client.read_gatt_char(CHALLENGE_REQUEST_UUID)
+    resp = compute_challenge_response(challenge, auth_key, session_iv)
+    await client.write_gatt_char(CHALLENGE_RESPONSE_UUID, resp, response=True)
+    return session_iv
 
 
 async def async_run_session(
@@ -173,11 +184,8 @@ async def async_run_session(
         await client.start_notify(
             FINAL_TEMP_NOTIFICATION_UUID, lambda _char, _data: wakeups.put_nowait(True)
         )
-        session_iv = os.urandom(12)
         auth_key = bytes.fromhex(coordinator.entry.data[CONF_AUTH_KEY])
-        challenge = await client.read_gatt_char(CHALLENGE_REQUEST_UUID)
-        resp = compute_challenge_response(challenge, auth_key, session_iv)
-        await client.write_gatt_char(CHALLENGE_RESPONSE_UUID, resp, response=True)
+        session_iv = await _async_authenticate(client, auth_key)
         _LOGGER.debug("Authenticated with %s", coordinator.address)
 
         coordinator.data["battery"] = (await client.read_gatt_char(BATTERY_LEVEL_UUID))[0]
@@ -185,7 +193,8 @@ async def async_run_session(
 
         enc_key = bytes.fromhex(coordinator.entry.data[CONF_ENC_KEY])
         sync = _RecordSync(client, enc_key, session_iv, records)
-        await sync.set_clock(ZoneInfo(coordinator.hass.config.time_zone))
+        if await sync.set_clock(ZoneInfo(coordinator.hass.config.time_zone)):
+            sync = _RecordSync(client, enc_key, await _async_authenticate(client, auth_key), records)
         await _async_sync_pending(coordinator, sync)
         # The device turns itself off about a minute after the last measurement.
         while True:
