@@ -30,11 +30,11 @@ Tested and verified on the **Braun ThermoScan 7+ Connect (`IRT6575`)** and built
 
 ## 🩺 Supported Hardware
 
-| Model | Device Type | Status | Tested By |
+| Model | Device Type | Status | Contributors |
 |---|---|---|---|
-| **Braun ThermoScan 7+ Connect (`IRT6575`)** | Ear Thermometer | ✅ Full Support | [@cedhuf](https://github.com/cedhuf), [@parkerbxyz](https://github.com/parkerbxyz) |
+| **Braun ThermoScan 7+ Connect (`IRT6575`)** | Ear Thermometer | ✅ Full Support | [3 people](CONTRIBUTORS.md#braun-thermoscan-7-connect-irt6575) |
 | **Braun ThermoScan 4 Connect (`IRT3575`)** | Ear Thermometer | 🧪 Untested | Nobody yet |
-| **Braun ExactFit 5 Connect (`BUA6350`)** | Blood Pressure Monitor | 🧪 Experimental | [@cedhuf](https://github.com/cedhuf) |
+| **Braun ExactFit 5 Connect (`BUA6350`)** | Blood Pressure Monitor | 🧪 Experimental | [1 person](CONTRIBUTORS.md#braun-exactfit-5-connect-bua6350) |
 
 > Have another Braun BLE device? Check our [Contributing Guide](CONTRIBUTING.md) to add your model, and say how it went in the [Home Assistant forum thread](https://community.home-assistant.io/t/braun-thermoscan-exactfit-over-ble-looking-for-testers/1028728).
 
