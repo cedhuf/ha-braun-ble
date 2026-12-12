@@ -3,7 +3,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { SOURCE_NAMES as NAMES } from "./readings.js";
 
-  let { hass, sources, people, t, onChanged, flat = false } = $props();
+  let { hass, sources, people, t, onChanged, flat = false, titled = true } = $props();
   const choosable = $derived(people.filter((p) => p.haPerson));
   const me = $derived(choosable.find((p) => p.isMe) ?? choosable[0]);
 
@@ -61,13 +61,28 @@
       {@const open = source.entities.filter((e) => !e.person_id)}
       {@const kept = source.entities.filter((e) => e.person_id)}
       <section class="source">
-        <header>
-          <h2>{NAMES[source.domain] ?? source.domain}</h2>
-          {#if source.title !== NAMES[source.domain]}<span class="account">{source.title}</span>{/if}
+        <header class:bare={!titled}>
+          {#if titled}
+            <h2>{NAMES[source.domain] ?? source.domain}</h2>
+            {#if source.title !== NAMES[source.domain]}<span class="account">{source.title}</span>{/if}
+          {/if}
           {#if kept.length > 1}
             <button class="text end" onclick={() => unlink(kept)}>{t("stopAll")}</button>
           {/if}
         </header>
+
+        {#if open.length}
+          <div class="for">
+              <label class="person">
+                <span>{t("forPerson")}</span>
+                <select bind:value={pick.person} disabled={pick.busy}>
+                  {#each choosable as person (person.key)}
+                    <option value={person.haPerson}>{person.name}</option>
+                  {/each}
+                </select>
+              </label>
+          </div>
+        {/if}
 
         <ul>
           {#each source.entities as entity (entity.entity_id)}
@@ -97,14 +112,6 @@
 
         {#if open.length}
           <footer>
-            <label class="person">
-              <span>{t("forPerson")}</span>
-              <select bind:value={pick.person} disabled={pick.busy}>
-                {#each choosable as person (person.key)}
-                  <option value={person.haPerson}>{person.name}</option>
-                {/each}
-              </select>
-            </label>
             <button class="primary" disabled={pick.busy || !pick.ticked.size || !pick.person} onclick={() => link(source)}>
               {#if pick.busy}{t("linking")}...{:else if pick.ticked.size === 1}{t("linkOne")}{:else}{t("link", { n: pick.ticked.size })}{/if}
             </button>
@@ -164,6 +171,9 @@
     font-size: 1.0625rem;
     font-weight: 500;
     color: var(--primary-text-color);
+  }
+  header.bare {
+    padding-bottom: 0;
   }
   .account {
     font-size: 0.875rem;
@@ -235,11 +245,17 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 12px;
     margin-top: 8px;
     padding: 14px 20px 16px;
     border-top: 1px solid var(--divider-color);
+  }
+  .for {
+    padding: 0 20px 8px;
+  }
+  .flat .for {
+    padding-inline: 4px;
   }
   .person {
     display: flex;

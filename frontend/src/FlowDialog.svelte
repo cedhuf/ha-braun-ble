@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
 
   // A Home Assistant subentry flow (add or reconfigure a device), rendered from its data schema.
-  let { hass, entryId, subentryId = null, address = null, t, onClose } = $props();
+  let { hass, entryId, subentryId = null, address = null, note = null, t, onClose } = $props();
 
   const BASE = "config/config_entries/subentries/flow";
   let dialog;
@@ -110,6 +110,7 @@
       {#if say(`step.${step.step_id}.description`)}
         <div class="text">{@html markdown(say(`step.${step.step_id}.description`, step.description_placeholders))}</div>
       {/if}
+      {#if note && step.step_id === "user"}<p class="help">{note}</p>{/if}
       {#if step.errors?.base}
         <p class="error" role="alert">{say(`error.${step.errors.base}`) || step.errors.base}</p>
       {/if}

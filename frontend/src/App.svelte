@@ -2,14 +2,14 @@
   import { untrack } from "svelte";
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
-  import { mdiArrowLeft, mdiMenu, mdiTransitConnectionVariant } from "@mdi/js";
+  import { mdiArrowLeft, mdiMenu, mdiCogOutline } from "@mdi/js";
   import AddData from "./AddData.svelte";
-  import Devices from "./Devices.svelte";
-  import Empty from "./Empty.svelte";
+  import DeviceDetail from "./DeviceDetail.svelte";
   import Onboarding from "./Onboarding.svelte";
   import FamilyBoard from "./FamilyBoard.svelte";
   import Pending from "./Pending.svelte";
   import PersonPage from "./PersonPage.svelte";
+  import Settings from "./Settings.svelte";
   import Sources from "./Sources.svelte";
   import { panel } from "./state.svelte.js";
   import { household, SOURCE_NAMES as NAMES } from "./readings.js";
@@ -27,8 +27,25 @@
   const t = $derived((key, vars) => translate(hass, key, vars));
   const people = $derived(hass && overview ? household(hass, overview.persons) : []);
   const isAdmin = $derived(Boolean(hass?.user?.is_admin));
-  const onSources = $derived(panel.route?.path === "/sources");
-  const onboarding = $derived(isAdmin && overview && !overview.onboarded && !onSources);
+  const path = $derived(panel.route?.path ?? "");
+  const onSettings = $derived(path === "/settings" || path.startsWith("/settings/"));
+  const detail = $derived(path.match(/^\/settings\/(source|device)\/(.+)$/));
+  const openSource = $derived(
+    detail?.[1] === "source" ? sources.find((s) => s.config_entry_id === decodeURIComponent(detail[2])) : null,
+  );
+  const openDevice = $derived(
+    detail?.[1] === "device" ? devices.paired.find((d) => d.subentry_id === decodeURIComponent(detail[2])) : null,
+  );
+  const title = $derived(
+    openSource
+      ? [NAMES[openSource.domain] ?? openSource.domain, openSource.title].filter((v, i, a) => a.indexOf(v) === i).join(", ")
+      : openDevice
+        ? openDevice.title
+        : onSettings
+          ? t("settings")
+          : "Local Health",
+  );
+  const onboarding = $derived(isAdmin && overview && !overview.onboarded && !onSettings);
   const offers = $derived([
     ...sources
       .map((s) => ({ s, open: s.entities.filter((e) => !e.person_id).length }))
@@ -84,8 +101,8 @@
 
 <div class="app" bind:this={root}>
   <header class="toolbar">
-    {#if person || onSources}
-      <button class="icon" onclick={() => navigate("")} aria-label={t("back")}>
+    {#if person || onSettings}
+      <button class="icon" onclick={() => navigate(detail ? "/settings" : "")} aria-label={t("back")}>
         <svg viewBox="0 0 24 24"><path d={mdiArrowLeft} /></svg>
       </button>
     {:else if panel.narrow}
@@ -93,10 +110,10 @@
         <svg viewBox="0 0 24 24"><path d={mdiMenu} /></svg>
       </button>
     {/if}
-    <span class="title">{onSources ? t("sources") : "Local Health"}</span>
-    {#if isAdmin && !onSources && !onboarding}
-      <button class="icon end" onclick={() => navigate("/sources")} aria-label={t("sources")} title={t("sources")}>
-        <svg viewBox="0 0 24 24"><path d={mdiTransitConnectionVariant} /></svg>
+    <span class="title">{title}</span>
+    {#if isAdmin && !onSettings && !onboarding}
+      <button class="icon end" onclick={() => navigate("/settings")} aria-label={t("settings")} title={t("settings")}>
+        <svg viewBox="0 0 24 24"><path d={mdiCogOutline} /></svg>
       </button>
     {/if}
   </header>
@@ -105,17 +122,29 @@
     {#if failed}
       <p class="error" role="alert">{t("error")}</p>
     {:else if overview}
-      {#key `${person?.key}${onSources}${onboarding}`}
+      {#key `${person?.key}${path}${onboarding}`}
         <div in:fly={{ y: 8, duration: 260 * motion, easing: cubicOut }}>
-          {#if onSources}
-            <p class="intro">{isAdmin ? t("sourcesIntro") : t("adminOnly")}</p>
-            {#if sources.length}
-              <Sources {hass} {sources} {people} {t} onChanged={() => load()} />
-            {:else}
-              <div class="sheet"><Empty title={t("noSources")} body={t("noSourcesBody")} /></div>
-            {/if}
-            <h2 class="section">{t("devicesTitle")}</h2>
-            <div class="sheet pad"><Devices {hass} {devices} {now} {t} onChanged={() => load()} /></div>
+          {#if onSettings && !isAdmin}
+            <p class="intro">{t("adminOnly")}</p>
+          {:else if openSource}
+            <div class="narrow"><Sources {hass} sources={[openSource]} {people} {t} titled={false} onChanged={() => load()} /></div>
+          {:else if openDevice}
+            <div class="narrow"><DeviceDetail
+              {hass}
+              device={openDevice}
+              entryId={devices.entry_id}
+              {now}
+              {t}
+              onChanged={() => load()}
+              onRemoved={() => {
+                navigate("/settings");
+                load();
+              }}
+            /></div>
+          {:else if onSettings}
+            <div class="narrow">
+              <Settings {hass} {sources} {devices} {now} {t} onOpen={navigate} onChanged={() => load()} />
+            </div>
           {:else if onboarding}
             <Onboarding {hass} {sources} {devices} {people} {now} {t} onChanged={() => load()} onDone={() => load()} />
           {:else if person}
@@ -133,7 +162,7 @@
               onOpen={(p) => navigate(`/person/${encodeURIComponent(p.key)}`)}
             />
             {#if isAdmin && offers.length}
-              <AddData {offers} {t} onOpen={() => navigate("/sources")} />
+              <AddData {offers} {t} onOpen={() => navigate("/settings")} />
             {/if}
           {/if}
         </div>
@@ -217,19 +246,9 @@
     line-height: 1.5;
     color: var(--secondary-text-color);
   }
-  .sheet {
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: var(--ha-card-border-radius, 12px);
-  }
-  .section {
-    margin: 28px 4px 10px;
-    font-size: 1.0625rem;
-    font-weight: 500;
-    color: var(--primary-text-color);
-  }
-  .pad {
-    padding: 4px 16px;
+  .narrow {
+    max-width: 40rem;
+    margin-inline: auto;
   }
   main {
     max-width: 72rem;
