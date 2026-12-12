@@ -172,18 +172,18 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    height: var(--header-height, 56px);
-    padding: 0 12px 0 16px;
+    box-sizing: border-box;
+    height: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px));
+    padding: var(--safe-area-inset-top, 0px) 12px 0 12px;
     background: var(--app-header-background-color, var(--primary-background-color));
     color: var(--app-header-text-color, var(--primary-text-color));
-    border-bottom: var(--app-header-border-bottom, 1px solid var(--divider-color));
+    border-bottom: var(--app-header-border-bottom, none);
   }
   .icon {
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    margin-left: -8px;
+    width: 48px;
+    height: 48px;
     border: 0;
     border-radius: 50%;
     background: none;
@@ -199,11 +199,12 @@
     fill: currentColor;
   }
   .title {
-    font-size: 1.25rem;
+    padding-inline-start: 12px;
+    font-size: var(--ha-font-size-xl, 1.25rem);
     font-weight: 400;
   }
   .end {
-    margin: 0 -4px 0 auto;
+    margin-left: auto;
   }
   .intro {
     max-width: 62ch;
