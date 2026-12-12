@@ -37,10 +37,16 @@ jobs:
         with:
           fetch-depth: 0
       - name: Check manifest version matches tag
-        run: test "v$(jq -r .version custom_components/ha_braun_ble/manifest.json)" = "$GITHUB_REF_NAME"
+        run: test "v$(jq -r .version custom_components/local_health/manifest.json)" = "$GITHUB_REF_NAME"
+      # A release published by hand with written notes is kept as it is.
       - run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then exit 0; fi
           previous=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^")
           git log --format='- %s' "$previous..$GITHUB_REF_NAME" > notes.md
-          gh release create "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          case "$GITHUB_REF_NAME" in
+            *a*|*b*|*rc*) flags="--prerelease --latest=false" ;;
+            *) flags="" ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag $flags
         env:
           GH_TOKEN: ${{ github.token }}
