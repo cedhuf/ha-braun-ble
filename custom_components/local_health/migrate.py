@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 import logging
 import os
+import unicodedata
 from types import MappingProxyType
 from typing import Any
 
@@ -36,6 +37,7 @@ from .const import (
 from .core.store import Store
 from .devices import PROFILES
 from .devices.device import statistic_id
+from .devices.kinds import Statistic
 
 _LOGGER = logging.getLogger(__name__)
 LEGACY = "ha_braun_ble"
@@ -61,10 +63,18 @@ async def async_import_legacy(
             if sub.subentry_type != "person":
                 continue
             name = sub.data.get("name") or sub.title
-            if ha_person := sub.data.get("person"):
+            ha_person = sub.data.get("person") or next(
+                (
+                    s.entity_id
+                    for s in hass.states.async_all("person")
+                    if fold(s.attributes.get("friendly_name", "")) == fold(name)
+                ),
+                None,
+            )
+            if ha_person:
                 pid = await hass.async_add_executor_job(store.person_for_ha, ha_person, name)
             else:
-                same = next((p for p in persons if p["name"] == name and not p["ha_person"]), None)
+                same = next((p for p in persons if fold(p["name"]) == fold(name)), None)
                 pid = same["id"] if same else await hass.async_add_executor_job(store.add_person, name)
             people[sub.subentry_id] = pid
             rows.append(
@@ -122,46 +132,16 @@ async def async_import_legacy(
                 disabled_by=er.RegistryEntryDisabler.USER if entity.disabled_by else None,
             )
 
-        # The recorder only renames its own statistics, so external ones are copied, then cleared.
-        recorder = get_instance(hass)
         for sub_id, pid in people.items():
             name = next(s.title for s in old.subentries.values() if s.subentry_id == sub_id)
             for statistic in profile.kind.statistics:
-                old_id = f"{LEGACY}:{sub_id.lower()}_{statistic.field}"
-                rows = await recorder.async_add_executor_job(
-                    statistics_during_period,
+                await _async_move_statistics(
                     hass,
-                    datetime(2000, 1, 1, tzinfo=UTC),
-                    None,
-                    {old_id},
-                    "hour",
-                    None,
-                    {"mean", "min", "max"},
+                    f"{LEGACY}:{sub_id.lower()}_{statistic.field}",
+                    statistic_id(pid, profile.kind.metrics[statistic.field]),
+                    f"{name} {old.title}{statistic.name_suffix}",
+                    statistic,
                 )
-                if not rows.get(old_id):
-                    continue
-                async_add_external_statistics(
-                    hass,
-                    StatisticMetaData(
-                        mean_type=StatisticMeanType.ARITHMETIC,
-                        has_sum=False,
-                        name=f"{name} {old.title}{statistic.name_suffix}",
-                        source=DOMAIN,
-                        statistic_id=statistic_id(pid, profile.kind.metrics[statistic.field]),
-                        unit_class=statistic.unit_class,
-                        unit_of_measurement=statistic.unit,
-                    ),
-                    [
-                        StatisticData(
-                            start=dt_util.utc_from_timestamp(r["start"]),
-                            mean=r["mean"],
-                            min=r["min"],
-                            max=r["max"],
-                        )
-                        for r in rows[old_id]
-                    ],
-                )
-                recorder.async_clear_statistics([old_id])
 
         imported[existing.subentry_id] = {
             "pending": state.get("pending", []),
@@ -183,3 +163,98 @@ async def async_import_legacy(
     else:
         ir.async_delete_issue(hass, DOMAIN, "legacy_folder")
     return imported
+
+
+def fold(name: str) -> str:
+    """A name compared without case or accents: "Cedric" is "Cédric"."""
+    return (
+        "".join(c for c in unicodedata.normalize("NFD", name) if not unicodedata.combining(c))
+        .casefold()
+        .strip()
+    )
+
+
+async def _async_move_statistics(
+    hass: HomeAssistant, old_id: str, new_id: str, name: str, statistic: Statistic
+) -> None:
+    """Copy hourly statistics to a new id, then clear the old one; external ones cannot be renamed."""
+    recorder = get_instance(hass)
+    rows = await recorder.async_add_executor_job(
+        statistics_during_period,
+        hass,
+        datetime(2000, 1, 1, tzinfo=UTC),
+        None,
+        {old_id},
+        "hour",
+        None,
+        {"mean", "min", "max"},
+    )
+    if not rows.get(old_id):
+        return
+    async_add_external_statistics(
+        hass,
+        StatisticMetaData(
+            mean_type=StatisticMeanType.ARITHMETIC,
+            has_sum=False,
+            name=name,
+            source=DOMAIN,
+            statistic_id=new_id,
+            unit_class=statistic.unit_class,
+            unit_of_measurement=statistic.unit,
+        ),
+        [
+            StatisticData(
+                start=dt_util.utc_from_timestamp(r["start"]), mean=r["mean"], min=r["min"], max=r["max"]
+            )
+            for r in rows[old_id]
+        ],
+    )
+    recorder.async_clear_statistics([old_id])
+
+
+async def async_merge_import_duplicates(hass: HomeAssistant, entry: ConfigEntry, store: Store) -> None:
+    """Merge people the first import created twice: "Cedric" next to the HA person "Cédric".
+
+    Runs once. Device people, entity unique ids and statistics follow the merged person.
+    """
+    if await hass.async_add_executor_job(store.setting, "import_duplicates_merged"):
+        return
+    persons = await hass.async_add_executor_job(store.persons)
+    linked = [p for p in persons if p["ha_person"]]
+    ent_reg = er.async_get(hass)
+    for dup in (p for p in persons if not p["ha_person"]):
+        matches = [p for p in linked if fold(p["name"]) == fold(dup["name"])]
+        if len(matches) != 1:
+            continue
+        target = matches[0]["id"]
+        await hass.async_add_executor_job(store.merge_person, dup["id"], target)
+        for subentry in entry.get_subentries_of_type(SUBENTRY_DEVICE):
+            data = dict(subentry.data)
+            rows = {}
+            for row in data.get(CONF_PEOPLE, []):
+                pid = target if row["person_id"] == dup["id"] else row["person_id"]
+                rows.setdefault(pid, {**row, "person_id": pid})
+            data[CONF_PEOPLE] = list(rows.values())
+            if data.get(CONF_DEFAULT_PERSON) == dup["id"]:
+                data[CONF_DEFAULT_PERSON] = target
+            if data != dict(subentry.data):
+                hass.config_entries.async_update_subentry(entry, subentry, data=data)
+            profile = PROFILES[data[CONF_MODEL]]
+            for statistic in profile.kind.statistics:
+                metric = profile.kind.metrics[statistic.field]
+                await _async_move_statistics(
+                    hass,
+                    statistic_id(dup["id"], metric),
+                    statistic_id(target, metric),
+                    f"{matches[0]['name']} {subentry.title}{statistic.name_suffix}",
+                    statistic,
+                )
+        for entity in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+            if f"_{dup['id']}_" in entity.unique_id:
+                new_unique_id = entity.unique_id.replace(dup["id"], target)
+                if ent_reg.async_get_entity_id(entity.domain, DOMAIN, new_unique_id):
+                    ent_reg.async_remove(entity.entity_id)
+                else:
+                    ent_reg.async_update_entity(entity.entity_id, new_unique_id=new_unique_id)
+        _LOGGER.info("Merged the imported person %s into %s", dup["name"], matches[0]["name"])
+    await hass.async_add_executor_job(store.set_setting, "import_duplicates_merged", "1")

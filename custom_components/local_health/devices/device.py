@@ -117,6 +117,8 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
         self._unsubscribe_actions = self.hass.bus.async_listen(
             "mobile_app_notification_action", self._async_handle_notification_action
         )
+        # Proxies restore the last advertisement across restarts, and an unchanged one fires no callback.
+        bluetooth.async_clear_advertisement_history(self.hass, self.address)
         self._unsubscribe_ble = bluetooth.async_register_callback(
             self.hass,
             self._async_handle_bluetooth_advertisement,
@@ -420,7 +422,10 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
         device = dr.async_get(self.hass).async_get_or_create(
             config_entry_id=self.entry.entry_id,
             config_subentry_id=self.subentry.subentry_id,
-            **self.device_info,
+            identifiers={(DOMAIN, self.address)},
+            name=self.title,
+            manufacturer=self.profile.manufacturer,
+            model=self.profile.name,
         )
         self.device_id = device.id
 

@@ -13,7 +13,7 @@ from .collector import Collector
 from .const import CONF_DISABLED, DATABASE, DOMAIN, SUBENTRY_DEVICE
 from .core.store import Store
 from .devices.device import Device
-from .migrate import async_import_legacy
+from .migrate import async_import_legacy, async_merge_import_duplicates
 from .panel import async_register_panel, async_remove_panel
 
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR]
@@ -45,6 +45,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) 
     store = await hass.async_add_executor_job(Store, hass.config.path(DATABASE))
     entry.runtime_data = LocalHealthData(store, Collector(hass, store))
     imported = await async_import_legacy(hass, entry, store)
+    await async_merge_import_duplicates(hass, entry, store)
 
     names = {p["id"]: p["name"] for p in await hass.async_add_executor_job(store.persons)}
     for subentry in entry.get_subentries_of_type(SUBENTRY_DEVICE):

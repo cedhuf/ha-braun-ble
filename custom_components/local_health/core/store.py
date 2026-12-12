@@ -169,6 +169,20 @@ class Store:
             self._log("add_person", person_id, None, {"name": name, "ha_person": ha_person})
         return person_id
 
+    def merge_person(self, source: str, target: str) -> None:
+        """Move everything of one person onto another, then delete the first."""
+        with self._lock, self._transaction():
+            if self._db.execute("SELECT 1 FROM series WHERE person_id = ?", (source,)).fetchone():
+                # shortcut: dense series would need their blocks merged; refused until someone needs it.
+                raise ValueError("cannot merge a person who has dense series")
+            row = self._db.execute("SELECT * FROM persons WHERE id = ?", (source,)).fetchone()
+            if row is None:
+                raise KeyError(source)
+            self._db.execute("UPDATE measurements SET person_id = ? WHERE person_id = ?", (target, source))
+            self._db.execute("UPDATE links SET person_id = ? WHERE person_id = ?", (target, source))
+            self._db.execute("DELETE FROM persons WHERE id = ?", (source,))
+            self._log("merge_person", source, dict(row), target)
+
     def link_person(self, person_id: str, ha_person: str | None) -> None:
         with self._lock, self._transaction():
             before = self._db.execute("SELECT ha_person FROM persons WHERE id = ?", (person_id,)).fetchone()

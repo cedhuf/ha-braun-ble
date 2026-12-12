@@ -189,3 +189,27 @@ def test_settings_round_trip(store):
     assert store.setting("onboarded") is None
     store.set_setting("onboarded", "1")
     assert store.setting("onboarded") == "1"
+
+
+def test_merge_person_moves_measurements_and_links(store):
+    target = store.person_for_ha("person.cedric", "Cédric")
+    duplicate = store.add_person("Cedric")
+    store.add_measurements(
+        [Measurement(id="m1", metric="pulse", value=60, source="braun", person_id=duplicate, measured_at=T0)]
+    )
+    store.link(
+        [
+            {
+                "entity_id": "sensor.w",
+                "config_entry_id": "c",
+                "platform": "withings",
+                "metric": "weight",
+                "person_id": duplicate,
+                "daily": False,
+            }
+        ]
+    )
+    store.merge_person(duplicate, target)
+    assert [p["id"] for p in store.persons()] == [target]
+    assert store.measurements(target, "pulse", T0, T0 + timedelta(hours=1))[0].id == "m1"
+    assert store.links()[0]["person_id"] == target

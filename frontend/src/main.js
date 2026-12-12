@@ -19,4 +19,5 @@ class LocalHealthPanel extends HTMLElement {
   }
 }
 
-customElements.define("local-health-panel", LocalHealthPanel);
+// A new bundle version loads as a new module in a page that already defined the element.
+if (!customElements.get("local-health-panel")) customElements.define("local-health-panel", LocalHealthPanel);
