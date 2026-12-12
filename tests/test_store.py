@@ -1,0 +1,114 @@
+from datetime import UTC, datetime, timedelta
+import random
+
+import pytest
+
+from local_health.core import series
+from local_health.core.model import Measurement
+from local_health.core.store import Store
+
+T0 = datetime(2026, 12, 12, 8, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = Store(tmp_path / "health.db")
+    yield s
+    s.close()
+
+
+def reading(i, value, person=None, metric="blood_pressure_systolic"):
+    return Measurement(
+        id=f"braun:{i}",
+        metric=metric,
+        value=value,
+        measured_at=T0 + timedelta(minutes=i),
+        source="braun",
+        person_id=person,
+        extra={"cuff": "left"},
+    )
+
+
+def test_measurements_are_deduplicated_and_kept_across_reopen(tmp_path):
+    store = Store(tmp_path / "health.db")
+    person = store.add_person("Cédric", "person.cedric")
+    assert len(store.add_measurements([reading(0, 120, person), reading(1, 130, person)])) == 2
+    assert store.add_measurements([reading(1, 130, person), reading(2, 140, person)]) == [
+        reading(2, 140, person)
+    ]
+    store.close()
+
+    store = Store(tmp_path / "health.db")
+    rows = store.measurements(person, "blood_pressure_systolic", T0, T0 + timedelta(hours=1))
+    assert [r.value for r in rows] == [120, 130, 140]
+    assert rows[0].extra == {"cuff": "left"} and rows[0].measured_at == T0
+    assert store.hour_summary(person, "blood_pressure_systolic", T0) == {
+        "count": 3,
+        "mean": 130,
+        "min": 120,
+        "max": 140,
+    }
+    store.close()
+
+
+def test_corrections_are_logged(store):
+    child = store.add_person("Child")
+    store.add_measurements([reading(0, 38.2, metric="body_temperature")])
+    assert store.reattribute("braun:0", child).person_id == child
+    store.delete_measurement("braun:0")
+    assert store.measurements(child, "body_temperature", T0, T0 + timedelta(hours=1)) == []
+    log = [r[0] for r in store._db.execute("SELECT operation FROM changes ORDER BY id")]
+    assert log == ["add_person", "reattribute", "delete_measurement"]
+
+
+def test_local_person_links_to_ha_person_later(store):
+    child = store.add_person("Child")
+    store.link_person(child, "person.child")
+    assert store.persons()[0]["ha_person"] == "person.child"
+
+
+def test_dense_samples_are_lossless_and_idempotent(store):
+    person = store.add_person("Cédric")
+    hr = store.series_id(person, "heart_rate", "espband")
+    assert store.series_id(person, "heart_rate", "espband") == hr
+    samples = [(T0 + timedelta(seconds=s), random.randint(50, 150)) for s in range(0, 7200)]
+    hours = store.add_samples(hr, samples)
+    assert hours == [T0, T0 + timedelta(hours=1)]
+    store.add_samples(hr, samples[100:200])
+    assert store.samples(hr, T0, T0 + timedelta(hours=2)) == samples
+
+    rows = store.rollups(hr, "hour", T0, T0 + timedelta(hours=2))
+    assert [r["count"] for r in rows] == [3600, 3600]
+    first = [v for _, v in samples[:3600]]
+    assert rows[0]["mean"] == pytest.approx(sum(first) / 3600)
+    assert rows[0]["min"] == min(first) and rows[0]["max"] == max(first)
+    assert len(store.rollups(hr, "minute", T0, T0 + timedelta(hours=2))) == 120
+
+
+def test_irregular_samples_keep_their_timestamps(store):
+    rr = store.series_id(None, "rr_interval", "espband")
+    assert store.series_id(None, "rr_interval", "espband") == rr
+    moment, samples = T0, []
+    for _ in range(500):
+        interval = random.randint(600, 1100)
+        moment += timedelta(milliseconds=interval)
+        samples.append((moment, interval))
+    store.add_samples(rr, samples)
+    assert store.samples(rr, T0, T0 + timedelta(hours=1)) == samples
+
+
+def test_a_value_finer_than_the_resolution_is_refused(store):
+    temperature = store.series_id(None, "body_temperature", "espband")
+    store.add_samples(temperature, [(T0, 36.57)])
+    with pytest.raises(ValueError):
+        store.add_samples(temperature, [(T0, 36.575)])
+    assert store.samples(temperature, T0, T0 + timedelta(minutes=1)) == [(T0, 36.57)]
+
+
+def test_same_time_different_values_are_both_kept():
+    assert series.merge([(0, 60)], [(0, 61), (0, 60)]) == [(0, 60), (0, 61)]
+
+
+def test_naive_time_is_refused():
+    with pytest.raises(ValueError):
+        Measurement(id="x", metric="weight", value=80, measured_at=datetime(2026, 1, 1), source="test")

@@ -1,0 +1,61 @@
+"""Canonical metrics and the measurement record shared by every source."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+
+@dataclass(frozen=True)
+class Metric:
+    """A canonical metric: its unit and, for dense series, its storage resolution."""
+
+    unit: str
+    # Dense samples are stored as integers of value * scale; anything finer is refused.
+    scale: int = 1
+
+
+METRICS: dict[str, Metric] = {
+    "body_temperature": Metric("°C", 100),
+    "blood_pressure_systolic": Metric("mmHg"),
+    "blood_pressure_diastolic": Metric("mmHg"),
+    "pulse": Metric("bpm"),
+    "heart_rate": Metric("bpm"),
+    "resting_heart_rate": Metric("bpm"),
+    "rr_interval": Metric("ms"),
+    "hrv_rmssd": Metric("ms", 10),
+    "hrv_sdnn": Metric("ms", 10),
+    "spo2": Metric("%", 10),
+    "respiratory_rate": Metric("/min", 10),
+    "weight": Metric("kg", 1000),
+    "body_fat": Metric("%", 10),
+    "steps": Metric("steps"),
+    "sleep_session": Metric("min"),
+}
+
+
+@dataclass
+class Measurement:
+    """One discrete reading, in the canonical unit of its metric."""
+
+    id: str
+    metric: str
+    value: float
+    measured_at: datetime
+    source: str
+    person_id: str | None = None
+    received_at: datetime | None = None
+    device_id: str | None = None
+    session_id: str | None = None
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.metric not in METRICS:
+            raise ValueError(f"unknown metric {self.metric!r}")
+        if self.measured_at.tzinfo is None:
+            raise ValueError("measured_at must be timezone-aware")
+
+    @property
+    def unit(self) -> str:
+        return METRICS[self.metric].unit

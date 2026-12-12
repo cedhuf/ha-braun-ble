@@ -1,0 +1,319 @@
+"""SQLite store: persons, discrete measurements, dense series and the change log.
+
+Synchronous and thread-safe; Home Assistant code calls it from the executor.
+Times are stored as integer milliseconds since the epoch, UTC.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import UTC, datetime
+import json
+from pathlib import Path
+import sqlite3
+import threading
+import time
+from typing import Any
+import uuid
+
+from . import series
+from .model import METRICS, Measurement
+
+_MIGRATIONS = [
+    """
+    CREATE TABLE persons (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        ha_person TEXT UNIQUE
+    );
+    CREATE TABLE measurements (
+        id TEXT PRIMARY KEY,
+        person_id TEXT REFERENCES persons(id),
+        metric TEXT NOT NULL,
+        value REAL NOT NULL,
+        unit TEXT NOT NULL,
+        measured_at INTEGER NOT NULL,
+        received_at INTEGER NOT NULL,
+        source TEXT NOT NULL,
+        device_id TEXT,
+        session_id TEXT,
+        extra TEXT
+    );
+    CREATE INDEX measurements_by_person ON measurements(person_id, metric, measured_at);
+    CREATE TABLE series (
+        id INTEGER PRIMARY KEY,
+        person_id TEXT REFERENCES persons(id),
+        metric TEXT NOT NULL,
+        source TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        scale INTEGER NOT NULL,
+        UNIQUE (person_id, metric, source)
+    );
+    CREATE TABLE blocks (
+        series_id INTEGER NOT NULL REFERENCES series(id),
+        hour INTEGER NOT NULL,
+        data BLOB NOT NULL,
+        PRIMARY KEY (series_id, hour)
+    ) WITHOUT ROWID;
+    CREATE TABLE rollups_minute (
+        series_id INTEGER NOT NULL, bucket INTEGER NOT NULL,
+        count INTEGER NOT NULL, mean REAL NOT NULL, min REAL NOT NULL, max REAL NOT NULL,
+        PRIMARY KEY (series_id, bucket)
+    ) WITHOUT ROWID;
+    CREATE TABLE rollups_hour (
+        series_id INTEGER NOT NULL, bucket INTEGER NOT NULL,
+        count INTEGER NOT NULL, mean REAL NOT NULL, min REAL NOT NULL, max REAL NOT NULL,
+        PRIMARY KEY (series_id, bucket)
+    ) WITHOUT ROWID;
+    CREATE TABLE changes (
+        id INTEGER PRIMARY KEY,
+        at INTEGER NOT NULL,
+        operation TEXT NOT NULL,
+        target TEXT NOT NULL,
+        before TEXT,
+        after TEXT
+    );
+    """,
+]
+
+
+def to_ms(moment: datetime) -> int:
+    return round(moment.timestamp() * 1000)
+
+
+def from_ms(ms: int) -> datetime:
+    return datetime.fromtimestamp(ms / 1000, UTC)
+
+
+class Store:
+    def __init__(self, path: Path | str) -> None:
+        if path != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=FULL")
+        self._db.execute("PRAGMA foreign_keys=ON")
+        self._migrate()
+
+    def _migrate(self) -> None:
+        version = self._db.execute("PRAGMA user_version").fetchone()[0]
+        for number, script in enumerate(_MIGRATIONS[version:], start=version + 1):
+            with self._transaction():
+                for statement in script.split(";"):
+                    if statement.strip():
+                        self._db.execute(statement)
+                self._db.execute(f"PRAGMA user_version={number}")
+
+    def _transaction(self):
+        db = self._db
+
+        class _Transaction:
+            def __enter__(self):
+                db.execute("BEGIN IMMEDIATE")
+
+            def __exit__(self, kind, *_):
+                db.execute("COMMIT" if kind is None else "ROLLBACK")
+
+        return _Transaction()
+
+    def close(self) -> None:
+        with self._lock:
+            self._db.close()
+
+    def checkpoint(self) -> None:
+        """Fold the WAL into the main file, so a file copy is complete on its own."""
+        with self._lock:
+            self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+    def _log(self, operation: str, target: str, before: Any, after: Any) -> None:
+        self._db.execute(
+            "INSERT INTO changes (at, operation, target, before, after) VALUES (?, ?, ?, ?, ?)",
+            (int(time.time() * 1000), operation, target, json.dumps(before), json.dumps(after)),
+        )
+
+    # Persons
+
+    def add_person(self, name: str, ha_person: str | None = None) -> str:
+        person_id = uuid.uuid4().hex
+        with self._lock, self._transaction():
+            self._db.execute(
+                "INSERT INTO persons (id, name, ha_person) VALUES (?, ?, ?)", (person_id, name, ha_person)
+            )
+            self._log("add_person", person_id, None, {"name": name, "ha_person": ha_person})
+        return person_id
+
+    def link_person(self, person_id: str, ha_person: str | None) -> None:
+        with self._lock, self._transaction():
+            before = self._db.execute("SELECT ha_person FROM persons WHERE id = ?", (person_id,)).fetchone()
+            if before is None:
+                raise KeyError(person_id)
+            self._db.execute("UPDATE persons SET ha_person = ? WHERE id = ?", (ha_person, person_id))
+            self._log("link_person", person_id, before[0], ha_person)
+
+    def persons(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(row) for row in self._db.execute("SELECT * FROM persons ORDER BY name")]
+
+    # Discrete measurements
+
+    def add_measurements(self, measurements: Iterable[Measurement]) -> list[Measurement]:
+        """Store new measurements and return those that were not already stored."""
+        now = to_ms(datetime.now(UTC))
+        added = []
+        with self._lock, self._transaction():
+            for m in measurements:
+                cursor = self._db.execute(
+                    "INSERT OR IGNORE INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        m.id,
+                        m.person_id,
+                        m.metric,
+                        m.value,
+                        m.unit,
+                        to_ms(m.measured_at),
+                        to_ms(m.received_at) if m.received_at else now,
+                        m.source,
+                        m.device_id,
+                        m.session_id,
+                        json.dumps(m.extra) if m.extra else None,
+                    ),
+                )
+                if cursor.rowcount:
+                    added.append(m)
+        return added
+
+    def measurements(
+        self, person_id: str | None, metric: str, start: datetime, end: datetime
+    ) -> list[Measurement]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM measurements WHERE person_id IS ? AND metric = ?"
+                " AND measured_at >= ? AND measured_at < ? ORDER BY measured_at",
+                (person_id, metric, to_ms(start), to_ms(end)),
+            ).fetchall()
+        return [_measurement(row) for row in rows]
+
+    def hour_summary(self, person_id: str, metric: str, hour: datetime) -> dict[str, float] | None:
+        """Count, mean, min and max of the measurements in the hour starting at `hour`."""
+        start = to_ms(hour)
+        with self._lock:
+            row = self._db.execute(
+                "SELECT count(*) AS count, avg(value) AS mean, min(value) AS min, max(value) AS max"
+                " FROM measurements WHERE person_id = ? AND metric = ?"
+                " AND measured_at >= ? AND measured_at < ?",
+                (person_id, metric, start, start + series.HOUR_MS),
+            ).fetchone()
+        return dict(row) if row["count"] else None
+
+    def reattribute(self, measurement_id: str, person_id: str | None) -> Measurement:
+        with self._lock, self._transaction():
+            before = self._db.execute(
+                "SELECT person_id FROM measurements WHERE id = ?", (measurement_id,)
+            ).fetchone()
+            if before is None:
+                raise KeyError(measurement_id)
+            self._db.execute(
+                "UPDATE measurements SET person_id = ? WHERE id = ?", (person_id, measurement_id)
+            )
+            self._log("reattribute", measurement_id, before[0], person_id)
+            row = self._db.execute("SELECT * FROM measurements WHERE id = ?", (measurement_id,)).fetchone()
+        return _measurement(row)
+
+    def delete_measurement(self, measurement_id: str) -> Measurement:
+        """Delete one measurement; the full row is kept in the change log."""
+        with self._lock, self._transaction():
+            row = self._db.execute("SELECT * FROM measurements WHERE id = ?", (measurement_id,)).fetchone()
+            if row is None:
+                raise KeyError(measurement_id)
+            self._db.execute("DELETE FROM measurements WHERE id = ?", (measurement_id,))
+            self._log("delete_measurement", measurement_id, dict(row), None)
+        return _measurement(row)
+
+    # Dense series
+
+    def series_id(self, person_id: str | None, metric: str, source: str) -> int:
+        definition = METRICS[metric]
+        with self._lock, self._transaction():
+            # Looked up first: UNIQUE does not catch a repeated NULL person.
+            row = self._db.execute(
+                "SELECT id FROM series WHERE person_id IS ? AND metric = ? AND source = ?",
+                (person_id, metric, source),
+            ).fetchone()
+            if row:
+                return row[0]
+            return self._db.execute(
+                "INSERT INTO series (person_id, metric, source, unit, scale) VALUES (?, ?, ?, ?, ?)",
+                (person_id, metric, source, definition.unit, definition.scale),
+            ).lastrowid
+
+    def add_samples(self, series_id: int, samples: Iterable[tuple[datetime, float]]) -> list[datetime]:
+        """Merge samples into their hourly blocks and rollups; return the hours touched."""
+        with self._lock:
+            scale = self._db.execute("SELECT scale FROM series WHERE id = ?", (series_id,)).fetchone()[0]
+            by_hour: dict[int, list[series.Sample]] = {}
+            for moment, value in samples:
+                ms = to_ms(moment)
+                by_hour.setdefault(ms - ms % series.HOUR_MS, []).append((ms, series.to_raw(value, scale)))
+            with self._transaction():
+                for hour, new in by_hour.items():
+                    row = self._db.execute(
+                        "SELECT data FROM blocks WHERE series_id = ? AND hour = ?", (series_id, hour)
+                    ).fetchone()
+                    merged = series.merge(series.decode(row[0]) if row else [], new)
+                    self._db.execute(
+                        "INSERT OR REPLACE INTO blocks VALUES (?, ?, ?)",
+                        (series_id, hour, series.encode(merged)),
+                    )
+                    for table, bucket in (
+                        ("rollups_minute", series.MINUTE_MS),
+                        ("rollups_hour", series.HOUR_MS),
+                    ):
+                        self._db.executemany(
+                            f"INSERT OR REPLACE INTO {table} VALUES (?, ?, ?, ?, ?, ?)",
+                            [(series_id, *r) for r in series.rollups(merged, bucket, scale)],
+                        )
+        return [from_ms(hour) for hour in sorted(by_hour)]
+
+    def samples(self, series_id: int, start: datetime, end: datetime) -> list[tuple[datetime, float]]:
+        start_ms, end_ms = to_ms(start), to_ms(end)
+        with self._lock:
+            scale = self._db.execute("SELECT scale FROM series WHERE id = ?", (series_id,)).fetchone()[0]
+            rows = self._db.execute(
+                "SELECT data FROM blocks WHERE series_id = ? AND hour > ? AND hour < ? ORDER BY hour",
+                (series_id, start_ms - series.HOUR_MS, end_ms),
+            ).fetchall()
+        return [
+            (from_ms(ms), raw / scale)
+            for row in rows
+            for ms, raw in series.decode(row[0])
+            if start_ms <= ms < end_ms
+        ]
+
+    def rollups(
+        self, series_id: int, resolution: str, start: datetime, end: datetime
+    ) -> list[dict[str, Any]]:
+        table = {"minute": "rollups_minute", "hour": "rollups_hour"}[resolution]
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT bucket, count, mean, min, max FROM {table}"
+                " WHERE series_id = ? AND bucket >= ? AND bucket < ? ORDER BY bucket",
+                (series_id, to_ms(start), to_ms(end)),
+            ).fetchall()
+        return [{**dict(row), "bucket": from_ms(row["bucket"])} for row in rows]
+
+
+def _measurement(row: sqlite3.Row) -> Measurement:
+    return Measurement(
+        id=row["id"],
+        person_id=row["person_id"],
+        metric=row["metric"],
+        value=row["value"],
+        measured_at=from_ms(row["measured_at"]),
+        received_at=from_ms(row["received_at"]),
+        source=row["source"],
+        device_id=row["device_id"],
+        session_id=row["session_id"],
+        extra=json.loads(row["extra"]) if row["extra"] else {},
+    )

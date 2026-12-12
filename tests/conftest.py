@@ -2,7 +2,9 @@ import sys
 import types
 from pathlib import Path
 
-# Load the protocol modules without running __init__.py, which needs Home Assistant.
-package = types.ModuleType("ha_braun_ble")
-package.__path__ = [str(Path(__file__).parents[1] / "custom_components" / "ha_braun_ble")]
-sys.modules["ha_braun_ble"] = package
+# Load the HA-free modules without running the packages' __init__.py, which need Home Assistant.
+root = Path(__file__).parents[1] / "custom_components"
+for name in ("ha_braun_ble", "local_health"):
+    package = types.ModuleType(name)
+    package.__path__ = [str(root / name)]
+    sys.modules[name] = package
