@@ -164,7 +164,8 @@ class Collector:
                 False,
                 False,
                 None,
-                True,
+                # The state at the start of the period would come back dated at that start.
+                False,
             )
             added += await self._async_store(states.get(entity_id, []))
         return added
