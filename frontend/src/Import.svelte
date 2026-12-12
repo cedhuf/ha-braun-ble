@@ -105,7 +105,7 @@
             <p class="muted">{t("importSkippedNote")}</p>
             <ul>
               {#each skipped as [name, n] (name)}
-                <li><span>{name.replace(/([a-z])([A-Z])/g, "$1 $2")}</span><span>{number.format(n)}</span></li>
+                <li><span>{name.replace(/([a-z])(?=[A-Z])|([A-Z])(?=[A-Z][a-z])/g, "$1$2 ")}</span><span>{number.format(n)}</span></li>
               {/each}
             </ul>
           </details>
