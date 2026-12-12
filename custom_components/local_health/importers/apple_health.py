@@ -116,9 +116,10 @@ def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
             )
     elif kind == "HKCategoryTypeIdentifierSleepAnalysis" and attrs.get("value") in ASLEEP:
         start, end = apple_time(attrs["startDate"]), apple_time(attrs["endDate"])
-        # A night belongs to the day one wakes up.
-        day = end.date().isoformat()
-        result.days.setdefault(day, end.replace(hour=0, minute=0, second=0))
+        # Sleep runs noon to noon: a night belongs to the day one wakes up, both halves of it.
+        wake = start + timedelta(hours=12)
+        day = wake.date().isoformat()
+        result.days.setdefault(day, wake.replace(hour=0, minute=0, second=0))
         result.sleep[day, source] = result.sleep.get((day, source), 0) + (end - start) / timedelta(minutes=1)
 
 

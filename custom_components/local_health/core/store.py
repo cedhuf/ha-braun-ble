@@ -407,6 +407,19 @@ class Store:
             row = self._db.execute("SELECT * FROM measurements WHERE id = ?", (measurement_id,)).fetchone()
         return _measurement(row)
 
+    def drop_daily_except(self, person_id: str, source: str, metric: str, keep: set[str]) -> int:
+        """Delete a source's daily rows of one metric that a fresh computation no longer has; logged."""
+        with self._lock, self._transaction():
+            rows = self._db.execute(
+                "SELECT * FROM measurements WHERE person_id = ? AND source = ? AND metric = ?",
+                (person_id, source, metric),
+            ).fetchall()
+            stale = [row for row in rows if row["id"] not in keep]
+            for row in stale:
+                self._db.execute("DELETE FROM measurements WHERE id = ?", (row["id"],))
+                self._log("drop_daily", row["id"], dict(row), None)
+        return len(stale)
+
     def delete_measurement(self, measurement_id: str) -> Measurement:
         """Delete one measurement; the full row is kept in the change log."""
         with self._lock, self._transaction():

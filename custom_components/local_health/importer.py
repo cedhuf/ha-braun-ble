@@ -101,9 +101,14 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
                 counts["heart_rate"] = counts.get("heart_rate", 0) + len(batch.heart_rate)
 
         result = apple_health.parse(path, person_id, on_batch, progress)
-        for m in apple_health.daily(person_id, result):
+        rows = apple_health.daily(person_id, result)
+        for m in rows:
             if store.put_daily(m):
                 counts[m.metric] = counts.get(m.metric, 0) + 1
+        # An export holds the whole history, so days it no longer has come from an earlier import.
+        for metric in ("steps", "sleep_session"):
+            keep = {m.id for m in rows if m.metric == metric}
+            store.drop_daily_except(person_id, apple_health.SOURCE, metric, keep)
 
     try:
         await hass.async_add_executor_job(work)

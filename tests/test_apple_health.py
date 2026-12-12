@@ -15,6 +15,7 @@ XML = """<?xml version="1.0" encoding="UTF-8"?>
  <Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone" unit="count" startDate="2025-10-15 13:30:59 +0100" endDate="2025-10-15 13:39:08 +0100" value="600"/>
  <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" unit="count" startDate="2025-10-15 13:30:59 +0100" endDate="2025-10-15 13:39:08 +0100" value="650"/>
  <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" unit="count" startDate="2025-10-15 18:00:00 +0100" endDate="2025-10-15 18:10:00 +0100" value="100"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="2025-10-15 22:00:00 +0100" endDate="2025-10-15 23:00:00 +0100" value="HKCategoryValueSleepAnalysisAsleepCore"/>
  <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="2025-10-15 23:00:00 +0100" endDate="2025-10-16 02:00:00 +0100" value="HKCategoryValueSleepAnalysisAsleepCore"/>
  <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="2025-10-16 02:00:00 +0100" endDate="2025-10-16 02:30:00 +0100" value="HKCategoryValueSleepAnalysisAwake"/>
  <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="2025-10-16 02:30:00 +0100" endDate="2025-10-16 06:30:00 +0100" value="HKCategoryValueSleepAnalysisAsleepDeep"/>
@@ -44,5 +45,7 @@ def test_parse_apple_health(tmp_path):
 
     rows = {(m.metric, m.measured_at.date().isoformat()): m.value for m in daily("person1234", result)}
     assert rows[("steps", "2025-10-15")] == 750
-    assert rows[("sleep_session", "2025-10-16")] == 420
+    # The hour before midnight counts for the night that ends on the 16th.
+    assert rows[("sleep_session", "2025-10-16")] == 480
+    assert ("sleep_session", "2025-10-15") not in rows
     assert progress[-1] == 1.0

@@ -252,3 +252,19 @@ def test_dense_series_in_latest_and_means(tmp_path):
     assert [v for _, v in hourly] == [70, 70]
     daily = store.dense_means(person, "heart_rate", None, 86_400_000)
     assert daily[0][1] == 70
+
+
+def test_drop_daily_except_keeps_listed_rows_and_logs(tmp_path):
+    store = Store(tmp_path / "h.db")
+    person = store.add_person("A")
+    day = datetime(2026, 1, 1, tzinfo=UTC)
+    for i in range(3):
+        store.put_daily(
+            Measurement(
+                id=f"d{i}", metric="steps", value=100, measured_at=day + timedelta(days=i),
+                source="apple_health", person_id=person,
+            )
+        )
+    assert store.drop_daily_except(person, "apple_health", "steps", {"d0", "d2"}) == 1
+    left = store.measurements(person, "steps", day, day + timedelta(days=5))
+    assert sorted(m.id for m in left) == ["d0", "d2"]
