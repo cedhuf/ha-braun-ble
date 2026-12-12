@@ -142,3 +142,44 @@ def test_latest_gives_the_newest_reading_per_person_and_metric(store):
             "measured_at": (T0 + timedelta(minutes=5)).isoformat(),
         }
     ]
+
+
+def test_daily_values_keep_one_row_per_day(store):
+    person = store.person_for_ha("person.cedric", "Cédric")
+    assert store.person_for_ha("person.cedric", "Cédric") == person
+
+    def steps(value, minutes):
+        return Measurement(
+            id="sensor.steps@2026-12-12",
+            metric="steps",
+            value=value,
+            source="withings",
+            person_id=person,
+            measured_at=T0 + timedelta(minutes=minutes),
+            extra={"entity_id": "sensor.steps"},
+        )
+
+    assert store.put_daily(steps(1200, 0))
+    assert store.put_daily(steps(4300, 90))
+    assert not store.put_daily(steps(4300, 95))
+    rows = store.measurements(person, "steps", T0, T0 + timedelta(days=1))
+    assert [(r.value, r.measured_at) for r in rows] == [(4300, T0 + timedelta(minutes=90))]
+    assert store.last_values() == {"sensor.steps": 4300}
+
+
+def test_links_are_logged_and_removable(store):
+    person = store.add_person("Cédric")
+    link = {
+        "entity_id": "sensor.w",
+        "config_entry_id": "c1",
+        "platform": "withings",
+        "metric": "weight",
+        "person_id": person,
+        "daily": False,
+    }
+    store.link([link])
+    assert store.links()[0]["metric"] == "weight"
+    store.unlink(["sensor.w", "sensor.unknown"])
+    assert store.links() == []
+    store.mark_seen(["c1", "c1"])
+    assert store.seen_entries() == {"c1"}

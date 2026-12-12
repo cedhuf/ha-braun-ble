@@ -4,7 +4,7 @@
   import Reading from "./Reading.svelte";
   import { ROWS, cell } from "./readings.js";
 
-  let { people, latest, now, t, lang, onOpen } = $props();
+  let { people, latest, now, t, lang, onOpen, quiet = false } = $props();
 
   const rows = $derived(
     ROWS.map((row) => ({ row, cells: people.map((p) => p.storeId && cell(latest, p.storeId, row, lang)) })).filter(
@@ -50,7 +50,7 @@
         {/if}
       </table>
     </div>
-    {#if !rows.length}
+    {#if !rows.length && !quiet}
       <Empty title={t("emptyTitle")} body={t("emptyBody")} />
     {/if}
   </div>

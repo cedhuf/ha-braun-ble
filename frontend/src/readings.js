@@ -10,9 +10,17 @@ export const ROWS = [
   { key: "hrv_rmssd", metrics: ["hrv_rmssd"], digits: 0, unit: "ms" },
   { key: "weight", metrics: ["weight"], digits: 1, unit: "kg" },
   { key: "body_fat", metrics: ["body_fat"], digits: 1, unit: "%" },
+  { key: "fat_mass", metrics: ["fat_mass"], digits: 1, unit: "kg" },
+  { key: "muscle_mass", metrics: ["muscle_mass"], digits: 1, unit: "kg" },
+  { key: "bone_mass", metrics: ["bone_mass"], digits: 1, unit: "kg" },
+  { key: "pulse_wave_velocity", metrics: ["pulse_wave_velocity"], digits: 1, unit: "m/s" },
+  { key: "vo2_max", metrics: ["vo2_max"], digits: 0, unit: "mL/kg/min" },
   { key: "steps", metrics: ["steps"], digits: 0, unit: "" },
-  { key: "sleep_session", metrics: ["sleep_session"], digits: 0, unit: "min" },
+  { key: "sleep_session", metrics: ["sleep_session"], duration: true },
 ];
+
+/** The board row a metric belongs to. */
+export const rowOf = (metric) => ROWS.find((row) => row.metrics.includes(metric));
 
 /** The latest reading of one row for one person, or null. */
 export function cell(latest, personId, row, lang) {
@@ -22,6 +30,14 @@ export function cell(latest, personId, row, lang) {
     minimumFractionDigits: row.digits,
     maximumFractionDigits: row.digits,
   });
+  if (row.duration) {
+    const minutes = Math.round(found[0].value);
+    return {
+      value: `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`,
+      unit: "",
+      at: new Date(found[0].measured_at),
+    };
+  }
   return {
     value: found.map((r) => (r ? format.format(r.value) : "–")).join("/"),
     unit: row.unit,
@@ -48,13 +64,14 @@ export function household(hass, persons) {
       return {
         key: stored?.id ?? s.entity_id,
         storeId: stored?.id ?? null,
+        haPerson: s.entity_id,
         name: s.attributes.friendly_name ?? s.entity_id,
         picture: s.attributes.entity_picture ?? null,
         isMe: s.attributes.user_id === hass.user?.id,
       };
     });
   for (const p of persons) {
-    if (!p.ha_person) people.push({ key: p.id, storeId: p.id, name: p.name, picture: null, isMe: false });
+    if (!p.ha_person) people.push({ key: p.id, storeId: p.id, haPerson: null, name: p.name, picture: null, isMe: false });
   }
   return people.sort((a, b) => b.isMe - a.isMe || a.name.localeCompare(b.name));
 }

@@ -61,13 +61,23 @@ def test_challenge_response_layout():
     [
         (
             "000000003f006acb658700014211f5c30b41c80000",
-            {"sequence": 0x3F, "timestamp": "2026-10-11T10:31:35+00:00", "temperature": 36.5,
-             "ambient_temperature": 25.0, "age_profile": "over_36_months"},
+            {
+                "sequence": 0x3F,
+                "timestamp": "2026-10-11T10:31:35+00:00",
+                "temperature": 36.5,
+                "ambient_temperature": 25.0,
+                "age_profile": "over_36_months",
+            },
         ),
         (
             "0200000045006acb697f000142123d710b41c66666",
-            {"sequence": 0x45, "timestamp": "2026-10-11T10:48:31+00:00", "temperature": 36.6,
-             "ambient_temperature": 24.8, "age_profile": "over_36_months"},
+            {
+                "sequence": 0x45,
+                "timestamp": "2026-10-11T10:48:31+00:00",
+                "temperature": 36.6,
+                "ambient_temperature": 24.8,
+                "age_profile": "over_36_months",
+            },
         ),
     ],
 )
@@ -124,13 +134,27 @@ PARIS = ZoneInfo("Europe/Paris")
     [
         (
             "1e740049005a00ea070a0b0f0f005b00000100",
-            {"systolic": 116, "diastolic": 73, "mean_arterial_pressure": 90, "pulse": 91, "user": "A",
-             "timestamp": "2026-10-11T13:15:00+00:00", "body_movement": True},
+            {
+                "systolic": 116,
+                "diastolic": 73,
+                "mean_arterial_pressure": 90,
+                "pulse": 91,
+                "user": "A",
+                "timestamp": "2026-10-11T13:15:00+00:00",
+                "body_movement": True,
+            },
         ),
         (
             "1e850046005a00ea070a0b0f13005a00010000",
-            {"systolic": 133, "diastolic": 70, "mean_arterial_pressure": 90, "pulse": 90, "user": "B",
-             "timestamp": "2026-10-11T13:19:00+00:00", "body_movement": False},
+            {
+                "systolic": 133,
+                "diastolic": 70,
+                "mean_arterial_pressure": 90,
+                "pulse": 90,
+                "user": "B",
+                "timestamp": "2026-10-11T13:19:00+00:00",
+                "body_movement": False,
+            },
         ),
     ],
 )

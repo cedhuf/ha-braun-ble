@@ -10,7 +10,7 @@ from .const import DOMAIN
 
 def _stores(hass: HomeAssistant):
     return [
-        entry.runtime_data
+        entry.runtime_data.store
         for entry in hass.config_entries.async_entries(DOMAIN)
         if entry.state is ConfigEntryState.LOADED
     ]

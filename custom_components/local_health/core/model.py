@@ -30,6 +30,11 @@ METRICS: dict[str, Metric] = {
     "respiratory_rate": Metric("/min", 10),
     "weight": Metric("kg", 1000),
     "body_fat": Metric("%", 10),
+    "fat_mass": Metric("kg", 1000),
+    "muscle_mass": Metric("kg", 1000),
+    "bone_mass": Metric("kg", 1000),
+    "pulse_wave_velocity": Metric("m/s", 100),
+    "vo2_max": Metric("mL/kg/min", 10),
     "steps": Metric("steps"),
     "sleep_session": Metric("min"),
 }

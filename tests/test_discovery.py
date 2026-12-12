@@ -1,0 +1,41 @@
+import pytest
+
+from local_health.core.discovery import recognize, to_canonical
+
+
+@pytest.mark.parametrize(
+    ("platform", "unique_id", "metric", "daily"),
+    [
+        ("withings", "withings_11541893_weight_kg", "weight", False),
+        ("withings", "withings_11541893_activity_steps_today", "steps", True),
+        ("withings", "withings_11541893_sleep_total_sleep_time_seconds", "sleep_session", True),
+        ("google_health", "01M9_resting_heart_rate", "resting_heart_rate", True),
+        ("google_health", "01M9_steps", "steps", True),
+        ("google_health", "01M9_oxygen_saturation", "spo2", True),
+    ],
+)
+def test_known_integrations_are_recognised(platform, unique_id, metric, daily):
+    found = recognize(platform, unique_id, None, None)
+    assert (found.metric, found.daily) == (metric, daily)
+
+
+def test_goals_and_unknown_suffixes_are_ignored():
+    assert recognize("withings", "withings_1_weight_goal", "weight", "kg") is None
+    assert recognize("google_health", "01M9_fat_burn_active_zone_minutes", None, "min") is None
+    assert recognize("ha_braun_ble", "x_temperature", "temperature", "°C") is None
+
+
+def test_other_integrations_fall_back_on_unit():
+    assert recognize("some_scale", "abc_weight", "weight", "kg").metric == "weight"
+    assert recognize("some_scale", "abc_weight_goal", "weight", "kg") is None
+    assert recognize("some_band", "abc_hr", None, "bpm").metric == "heart_rate"
+
+
+def test_units_convert_to_canonical():
+    assert to_canonical("sleep_session", 7.5, "h") == 450
+    assert to_canonical("weight", 176.37, "lb") == pytest.approx(80.0, abs=0.01)
+    assert to_canonical("body_temperature", 98.6, "°F") == pytest.approx(37.0)
+    assert to_canonical("respiratory_rate", 14.2, "br/min") == 14.2
+    assert to_canonical("steps", 8000, None) == 8000
+    with pytest.raises(ValueError):
+        to_canonical("weight", 3, "stone")

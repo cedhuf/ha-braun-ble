@@ -1,14 +1,18 @@
 <script>
+  import { untrack } from "svelte";
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
-  import { mdiArrowLeft, mdiMenu } from "@mdi/js";
+  import { mdiArrowLeft, mdiMenu, mdiTransitConnectionVariant } from "@mdi/js";
+  import Empty from "./Empty.svelte";
   import FamilyBoard from "./FamilyBoard.svelte";
   import PersonPage from "./PersonPage.svelte";
+  import Sources from "./Sources.svelte";
   import { panel } from "./state.svelte.js";
   import { household } from "./readings.js";
   import { language, t as translate } from "./i18n.js";
 
   let overview = $state(null);
+  let sources = $state([]);
   let failed = $state(false);
   let now = $state(Date.now());
   let root;
@@ -17,18 +21,32 @@
   const lang = $derived(language(hass));
   const t = $derived((key, vars) => translate(hass, key, vars));
   const people = $derived(hass && overview ? household(hass, overview.persons) : []);
+  const isAdmin = $derived(Boolean(hass?.user?.is_admin));
+  const onSources = $derived(panel.route?.path === "/sources");
+  const pending = $derived(sources.some((s) => s.entities.some((e) => !e.person_id)));
+  const onboarding = $derived(isAdmin && overview && !overview.latest.length && pending);
   const personKey = $derived(panel.route?.path?.match(/^\/person\/(.+)$/)?.[1] ?? null);
   const person = $derived(personKey ? people.find((p) => p.key === decodeURIComponent(personKey)) : null);
   const motion = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
 
-  let requested = false;
-  $effect(() => {
-    if (!hass || requested) return;
-    requested = true;
-    hass.connection
-      .sendMessagePromise({ type: "local_health/overview" })
-      .then((result) => (overview = result))
+  const conn = $derived(panel.hass?.connection);
+
+  function load() {
+    const ask = (type) => conn.sendMessagePromise({ type });
+    return Promise.all([ask("local_health/overview"), ask("local_health/sources")])
+      .then(([o, s]) => {
+        overview = o;
+        sources = s;
+      })
       .catch(() => (failed = true));
+  }
+
+  // Depends on the connection only: hass itself changes on every state change.
+  $effect(() => {
+    if (!conn) return;
+    untrack(load);
+    const unsubscribe = conn.subscribeMessage(load, { type: "local_health/subscribe" });
+    return () => unsubscribe.then((stop) => stop());
   });
 
   $effect(() => {
@@ -48,7 +66,7 @@
 
 <div class="app" bind:this={root}>
   <header class="toolbar">
-    {#if person}
+    {#if person || onSources}
       <button class="icon" onclick={() => navigate("")} aria-label={t("back")}>
         <svg viewBox="0 0 24 24"><path d={mdiArrowLeft} /></svg>
       </button>
@@ -57,19 +75,46 @@
         <svg viewBox="0 0 24 24"><path d={mdiMenu} /></svg>
       </button>
     {/if}
-    <span class="title">Local Health</span>
+    <span class="title">{onSources ? t("sources") : "Local Health"}</span>
+    {#if isAdmin && !onSources}
+      <button class="icon end" onclick={() => navigate("/sources")} aria-label={t("sources")} title={t("sources")}>
+        <svg viewBox="0 0 24 24"><path d={mdiTransitConnectionVariant} /></svg>
+      </button>
+    {/if}
   </header>
 
   <main>
     {#if failed}
       <p class="error" role="alert">{t("error")}</p>
     {:else if overview}
-      {#key person?.key}
+      {#key `${person?.key}${onSources}`}
         <div in:fly={{ y: 8, duration: 260 * motion, easing: cubicOut }}>
-          {#if person}
+          {#if onSources}
+            <p class="intro">{isAdmin ? t("sourcesIntro") : t("adminOnly")}</p>
+            {#if sources.length}
+              <Sources {hass} {sources} {people} {t} onChanged={load} />
+            {:else}
+              <div class="sheet"><Empty title={t("noSources")} body={t("noSourcesBody")} /></div>
+            {/if}
+          {:else if person}
             <PersonPage {person} latest={overview.latest} {now} {t} {lang} />
           {:else}
-            <FamilyBoard {people} latest={overview.latest} {now} {t} {lang} onOpen={(p) => navigate(`/person/${encodeURIComponent(p.key)}`)} />
+            <FamilyBoard
+              {people}
+              latest={overview.latest}
+              {now}
+              {t}
+              {lang}
+              quiet={onboarding}
+              onOpen={(p) => navigate(`/person/${encodeURIComponent(p.key)}`)}
+            />
+            {#if onboarding}
+              <section class="onboarding">
+                <h2>{t("foundTitle")}</h2>
+                <p>{t("foundBody")}</p>
+                <Sources {hass} {sources} {people} {t} onChanged={load} />
+              </section>
+            {/if}
           {/if}
         </div>
       {/key}
@@ -140,6 +185,38 @@
   .title {
     font-size: 1.25rem;
     font-weight: 400;
+  }
+  .end {
+    margin: 0 -4px 0 auto;
+  }
+  .intro {
+    max-width: 62ch;
+    margin: 4px 4px 20px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--secondary-text-color);
+  }
+  .sheet {
+    background: var(--card-background-color);
+    border: 1px solid var(--divider-color);
+    border-radius: var(--ha-card-border-radius, 12px);
+  }
+  .onboarding {
+    margin-top: 36px;
+  }
+  .onboarding h2 {
+    margin: 0 4px 6px;
+    font-size: 1.25rem;
+    font-weight: 500;
+    color: var(--primary-text-color);
+    text-wrap: balance;
+  }
+  .onboarding p {
+    max-width: 62ch;
+    margin: 0 4px 18px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--secondary-text-color);
   }
   main {
     max-width: 72rem;

@@ -74,6 +74,18 @@ _MIGRATIONS = [
         after TEXT
     );
     """,
+    """
+    CREATE TABLE links (
+        entity_id TEXT PRIMARY KEY,
+        config_entry_id TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        metric TEXT NOT NULL,
+        person_id TEXT NOT NULL REFERENCES persons(id),
+        daily INTEGER NOT NULL,
+        linked_at INTEGER NOT NULL
+    );
+    CREATE TABLE seen_entries (config_entry_id TEXT PRIMARY KEY);
+    """,
 ]
 
 
@@ -161,6 +173,12 @@ class Store:
             self._db.execute("UPDATE persons SET ha_person = ? WHERE id = ?", (ha_person, person_id))
             self._log("link_person", person_id, before[0], ha_person)
 
+    def person_for_ha(self, ha_person: str, name: str) -> str:
+        """The internal id of an HA person, created on first use."""
+        with self._lock:
+            row = self._db.execute("SELECT id FROM persons WHERE ha_person = ?", (ha_person,)).fetchone()
+        return row[0] if row else self.add_person(name, ha_person)
+
     def persons(self) -> list[dict[str, Any]]:
         with self._lock:
             return [dict(row) for row in self._db.execute("SELECT * FROM persons ORDER BY name")]
@@ -192,6 +210,82 @@ class Store:
                 if cursor.rowcount:
                     added.append(m)
         return added
+
+    def put_daily(self, measurement: Measurement) -> bool:
+        """Store or update the one row of a daily value; return whether anything changed."""
+        with self._lock, self._transaction():
+            cursor = self._db.execute(
+                "INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT(id) DO UPDATE SET value = excluded.value, measured_at = excluded.measured_at,"
+                " received_at = excluded.received_at WHERE value != excluded.value",
+                (
+                    measurement.id,
+                    measurement.person_id,
+                    measurement.metric,
+                    measurement.value,
+                    measurement.unit,
+                    to_ms(measurement.measured_at),
+                    to_ms(datetime.now(UTC)),
+                    measurement.source,
+                    measurement.device_id,
+                    measurement.session_id,
+                    json.dumps(measurement.extra) if measurement.extra else None,
+                ),
+            )
+        return cursor.rowcount > 0
+
+    def last_values(self) -> dict[str, float]:
+        """The latest stored value of each linked entity, by entity id."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT json_extract(extra, '$.entity_id') AS entity_id, value, max(measured_at)"
+                " FROM measurements WHERE json_extract(extra, '$.entity_id') IS NOT NULL"
+                " GROUP BY json_extract(extra, '$.entity_id')"
+            ).fetchall()
+        return {row[0]: row[1] for row in rows}
+
+    # Links to entities of other integrations
+
+    def links(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(row) for row in self._db.execute("SELECT * FROM links")]
+
+    def link(self, links: list[dict[str, Any]]) -> None:
+        now = int(time.time() * 1000)
+        with self._lock, self._transaction():
+            for link in links:
+                self._db.execute(
+                    "INSERT OR REPLACE INTO links VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        link["entity_id"],
+                        link["config_entry_id"],
+                        link["platform"],
+                        link["metric"],
+                        link["person_id"],
+                        int(link["daily"]),
+                        now,
+                    ),
+                )
+                self._log("link", link["entity_id"], None, link)
+
+    def unlink(self, entity_ids: list[str]) -> None:
+        """Stop collecting these entities; what was already stored stays."""
+        with self._lock, self._transaction():
+            for entity_id in entity_ids:
+                row = self._db.execute("SELECT * FROM links WHERE entity_id = ?", (entity_id,)).fetchone()
+                if row:
+                    self._db.execute("DELETE FROM links WHERE entity_id = ?", (entity_id,))
+                    self._log("unlink", entity_id, dict(row), None)
+
+    def seen_entries(self) -> set[str]:
+        with self._lock:
+            return {row[0] for row in self._db.execute("SELECT config_entry_id FROM seen_entries")}
+
+    def mark_seen(self, config_entry_ids: list[str]) -> None:
+        with self._lock, self._transaction():
+            self._db.executemany(
+                "INSERT OR IGNORE INTO seen_entries VALUES (?)", [(i,) for i in config_entry_ids]
+            )
 
     def measurements(
         self, person_id: str | None, metric: str, start: datetime, end: datetime
