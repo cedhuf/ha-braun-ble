@@ -22,9 +22,6 @@
     }
   }
 
-  const assign = (device, record, personId) =>
-    act(record.id, { type: "local_health/assign", subentry_id: device.subentry_id, record_id: record.id, person_id: personId });
-
   function remove(device) {
     if (!confirm(t("removeConfirm", { name: device.title }))) return;
     act(device.subentry_id, { type: "config_entries/subentries/delete", entry_id: devices.entry_id, subentry_id: device.subentry_id });
@@ -34,6 +31,7 @@
     if (device.disabled) return t("disabledDevice");
     const parts = [device.last_synced ? t("lastSynced", { age: age(new Date(device.last_synced), now, t).text }) : t("neverSynced")];
     if (device.battery != null) parts.push(t("battery", { n: device.battery }));
+    if (device.pending.length) parts.push(t("toAttributeCount", { n: device.pending.length }));
     return parts.join(", ");
   }
 </script>
@@ -53,25 +51,6 @@
           <span class="meta">{status(device)}</span>
         </div>
       </div>
-
-      {#if device.pending.length}
-        <div class="pending">
-          <span class="tag">{t("toAttributeCount", { n: device.pending.length })}</span>
-          {#each device.pending as record (record.id)}
-            <div class="record">
-              <span class="value">{record.text}</span>
-              {#if isAdmin}
-                <div class="who">
-                  {#each device.people as person (person.id)}
-                    <button class="chip" disabled={busy === record.id} onclick={() => assign(device, record, person.id)}>{person.name}</button>
-                  {/each}
-                  <button class="chip quiet" disabled={busy === record.id} onclick={() => assign(device, record, null)}>{t("ignore")}</button>
-                </div>
-              {/if}
-            </div>
-          {/each}
-        </div>
-      {/if}
 
       {#if isAdmin}
         <div class="actions">
@@ -182,31 +161,6 @@
     font-size: 0.8125rem;
     color: var(--secondary-text-color);
   }
-  .pending {
-    display: grid;
-    gap: 10px;
-    margin: 12px 0 0 50px;
-  }
-  .tag {
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    color: var(--primary-color);
-  }
-  .record {
-    display: grid;
-    gap: 6px;
-  }
-  .value {
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--primary-text-color);
-  }
-  .who {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
   .actions {
     display: flex;
     flex-wrap: wrap;
@@ -254,22 +208,6 @@
   }
   .danger:hover {
     background: color-mix(in srgb, var(--error-color, #db4437) 10%, transparent);
-  }
-  .chip {
-    min-height: 32px;
-    padding: 0 14px;
-    border: 1px solid var(--divider-color);
-    border-radius: 999px;
-    background: none;
-    color: var(--primary-text-color);
-    font-size: 0.875rem;
-  }
-  .chip:hover {
-    border-color: var(--primary-color);
-    color: var(--primary-color);
-  }
-  .chip.quiet {
-    color: var(--secondary-text-color);
   }
   .primary {
     min-height: 36px;

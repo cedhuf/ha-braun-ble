@@ -41,6 +41,8 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         ):
             websocket_api.async_register_command(hass, command)
         hass.data[f"{DOMAIN}_http"] = True
+    if PANEL_PATH in hass.data.get(frontend.DATA_PANELS, {}):
+        return
     version = int((await hass.async_add_executor_job(BUNDLE.stat)).st_mtime)
     await panel_custom.async_register_panel(
         hass,
@@ -55,7 +57,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
 
 
 def async_remove_panel(hass: HomeAssistant) -> None:
-    frontend.async_remove_panel(hass, PANEL_PATH)
+    frontend.async_remove_panel(hass, PANEL_PATH, warn_if_unknown=False)
 
 
 def _data(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]):

@@ -8,6 +8,7 @@
   import Empty from "./Empty.svelte";
   import Onboarding from "./Onboarding.svelte";
   import FamilyBoard from "./FamilyBoard.svelte";
+  import Pending from "./Pending.svelte";
   import PersonPage from "./PersonPage.svelte";
   import Sources from "./Sources.svelte";
   import { panel } from "./state.svelte.js";
@@ -37,9 +38,6 @@
         name: [NAMES[s.domain] ?? s.domain, s.title].filter((v, i, a) => a.indexOf(v) === i).join(", "),
         what: t("available", { n: open }),
       })),
-    ...devices.paired
-      .filter((d) => d.pending.length)
-      .map((d) => ({ key: d.subentry_id, name: d.title, what: t("toAttributeCount", { n: d.pending.length }) })),
     ...devices.nearby.map((d) => ({ key: d.address, name: d.model, what: t("inRange") })),
   ]);
   const personKey = $derived(panel.route?.path?.match(/^\/person\/(.+)$/)?.[1] ?? null);
@@ -123,6 +121,9 @@
           {:else if person}
             <PersonPage {person} latest={overview.latest} {now} {t} {lang} />
           {:else}
+            {#if isAdmin}
+              <Pending {hass} {devices} {t} onChanged={() => load()} />
+            {/if}
             <FamilyBoard
               {people}
               latest={overview.latest}

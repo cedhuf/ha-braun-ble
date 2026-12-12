@@ -69,11 +69,18 @@ async def _async_reload(hass: HomeAssistant, entry: LocalHealthConfigEntry) -> N
     await hass.config_entries.async_reload(entry.entry_id)
 
 
+async def async_remove_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) -> None:
+    """Take the panel away with the integration."""
+    async_remove_panel(hass)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) -> bool:
-    """Remove the panel, stop devices and collection, close the store."""
+    """Stop devices and collection, close the store."""
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
-    async_remove_panel(hass)
+    # A reload keeps the panel, so a page open on it stays there.
+    if entry.disabled_by:
+        async_remove_panel(hass)
     for device in entry.runtime_data.devices.values():
         await device.async_unload()
     entry.runtime_data.collector.async_stop()

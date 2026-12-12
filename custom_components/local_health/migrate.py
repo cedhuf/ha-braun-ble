@@ -34,6 +34,7 @@ from .const import (
     DOMAIN,
     SUBENTRY_DEVICE,
 )
+from .core.model import Measurement
 from .core.store import Store
 from .devices import PROFILES
 from .devices.device import statistic_id
@@ -135,12 +136,35 @@ async def async_import_legacy(
         for sub_id, pid in people.items():
             name = next(s.title for s in old.subentries.values() if s.subentry_id == sub_id)
             for statistic in profile.kind.statistics:
-                await _async_move_statistics(
+                metric = profile.kind.metrics[statistic.field]
+                rows = await _async_move_statistics(
                     hass,
                     f"{LEGACY}:{sub_id.lower()}_{statistic.field}",
-                    statistic_id(pid, profile.kind.metrics[statistic.field]),
+                    statistic_id(pid, metric),
                     f"{name} {old.title}{statistic.name_suffix}",
                     statistic,
+                )
+                # The old integration kept no individual readings, only these hourly means.
+                await hass.async_add_executor_job(
+                    store.add_measurements,
+                    [
+                        Measurement(
+                            id=f"{address}_{LEGACY}_{metric}_{int(r['start'])}",
+                            metric=metric,
+                            value=r["mean"],
+                            measured_at=dt_util.utc_from_timestamp(r["start"]),
+                            source=profile.manufacturer.lower(),
+                            person_id=pid,
+                            extra={
+                                "imported_from": LEGACY,
+                                "hourly_mean": True,
+                                "min": r["min"],
+                                "max": r["max"],
+                            },
+                        )
+                        for r in rows
+                        if r.get("mean") is not None
+                    ],
                 )
 
         imported[existing.subentry_id] = {
@@ -176,7 +200,7 @@ def fold(name: str) -> str:
 
 async def _async_move_statistics(
     hass: HomeAssistant, old_id: str, new_id: str, name: str, statistic: Statistic
-) -> None:
+) -> list[dict[str, Any]]:
     """Copy hourly statistics to a new id, then clear the old one; external ones cannot be renamed."""
     recorder = get_instance(hass)
     rows = await recorder.async_add_executor_job(
@@ -190,7 +214,7 @@ async def _async_move_statistics(
         {"mean", "min", "max"},
     )
     if not rows.get(old_id):
-        return
+        return []
     async_add_external_statistics(
         hass,
         StatisticMetaData(
@@ -210,6 +234,7 @@ async def _async_move_statistics(
         ],
     )
     recorder.async_clear_statistics([old_id])
+    return rows[old_id]
 
 
 async def async_merge_import_duplicates(hass: HomeAssistant, entry: ConfigEntry, store: Store) -> None:

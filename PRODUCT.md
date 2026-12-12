@@ -43,6 +43,11 @@ bad and unmaintained vendor apps, or of giving your data to vendor clouds that
 can shut their servers or stop you exporting your data when and where you want?
 Go local first with Local Health!"
 
+README argument to put forward: classic integrations keep only what the
+recorder keeps. ha-braun-ble stored hourly averages in long-term statistics and
+the last reading; every individual measurement was lost. Local Health keeps each
+measurement, with no time limit.
+
 ## Operating Context
 
 - Opened from the HA sidebar, the HA companion app on phones, or a standalone
