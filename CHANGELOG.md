@@ -39,7 +39,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### 0.2.0b4
 
 - **Export**: Settings > Export downloads your data as CSV files (everyone or one person) or the whole SQLite database.
 - **Clean up duplicates**: when an app shares its readings with another (Withings with Apple Health, Google Health with Apple Health), the same reading arrives twice. Settings > Clean up duplicates lists them per pair of sources; keep one side for a measurement or for all of them, or keep both. The copies are deleted (the change log keeps them) and a rule sets later ones aside, at import and from integrations.
