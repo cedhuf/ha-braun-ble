@@ -192,7 +192,7 @@
   "issues": {
     "legacy_folder": {
       "title": "Supprimer l'ancienne intégration Braun Health BLE",
-      "description": "Local Health a repris vos appareils Braun. Supprimez Braun Health BLE dans HACS (ou le dossier custom_components/ha_braun_ble), puis redémarrez Home Assistant."
+      "description": "Local Health a repris vos appareils Braun. Braun Health BLE n'apparaît plus dans Paramètres > Appareils et services, mais son code est toujours installé. Supprimez-le dans HACS (Braun Health BLE, menu, Supprimer), puis redémarrez Home Assistant."
     }
   },
   "services": {

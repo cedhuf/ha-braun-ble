@@ -1,5 +1,5 @@
 {
-  "name": "Braun Health BLE",
+  "name": "Local Health",
   "homeassistant": "2026.9.0",
   "zip_release": false,
   "render_readme": true

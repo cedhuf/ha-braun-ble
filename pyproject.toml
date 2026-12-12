@@ -1,7 +1,7 @@
 [project]
-name = "ha-braun-ble"
-version = "0.1.20"
-description = "Home Assistant custom integration for Braun BLE health devices"
+name = "ha-local-health"
+version = "0.2.0b1"
+description = "Home Assistant integration that keeps household health measurements locally, with no time limit"
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
