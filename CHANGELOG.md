@@ -39,7 +39,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### 0.2.0b5
 
 - **New home page and person page**: tiles with the latest value, a small chart and a one-line summary, the same on both pages. The home page shows what needs a look (a fever, a reading to attribute) and the latest readings of the household. Integrations with measurements left aside can be dismissed with *No thanks*.
 - **Sleep stages**: an Apple Health import now keeps each night's stages (awake, REM, light, deep), shown as last night's timeline on the person page.
