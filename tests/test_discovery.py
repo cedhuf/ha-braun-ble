@@ -12,6 +12,11 @@ from local_health.core.discovery import recognize, to_canonical
         ("google_health", "01M9_resting_heart_rate", "resting_heart_rate", True),
         ("google_health", "01M9_steps", "steps", True),
         ("google_health", "01M9_oxygen_saturation", "spo2", True),
+        ("google_health", "01M9_sleep_deep", "sleep_deep", True),
+        ("google_health", "01M9_distance", "distance", True),
+        ("withings", "withings_1_fat_free_mass_kg", "lean_body_mass", False),
+        ("withings", "withings_1_fat_mass_kg", "fat_mass", False),
+        ("withings", "withings_1_sleep_rem_duration_seconds", "sleep_rem", True),
     ],
 )
 def test_known_integrations_are_recognised(platform, unique_id, metric, daily):
@@ -37,5 +42,10 @@ def test_units_convert_to_canonical():
     assert to_canonical("body_temperature", 98.6, "°F") == pytest.approx(37.0)
     assert to_canonical("respiratory_rate", 14.2, "br/min") == 14.2
     assert to_canonical("steps", 8000, None) == 8000
+    assert to_canonical("sleep_deep", 0.25, "h") == 15
+    assert to_canonical("distance", 145.43, "m") == pytest.approx(0.14543)
+    assert to_canonical("height", 1.72, "m") == pytest.approx(172)
+    assert to_canonical("active_energy", 4.67, "calories") == 4.67
+    assert to_canonical("floors", 3, "") == 3
     with pytest.raises(ValueError):
         to_canonical("weight", 3, "stone")

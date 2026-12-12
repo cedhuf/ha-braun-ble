@@ -12,6 +12,7 @@ export const ROWS = [
   { key: "walking_heart_rate", metrics: ["walking_heart_rate"], digits: 0, unit: "bpm" },
   { key: "wrist_temperature", metrics: ["wrist_temperature"], digits: 1, unit: "°C" },
   { key: "breathing_disturbances", metrics: ["breathing_disturbances"], digits: 1, unit: "/h" },
+  { key: "apnea_hypopnea_index", metrics: ["apnea_hypopnea_index"], digits: 1, unit: "/h", daily: true },
   { key: "weight", metrics: ["weight"], digits: 1, unit: "kg" },
   { key: "body_fat", metrics: ["body_fat"], digits: 1, unit: "%" },
   { key: "fat_mass", metrics: ["fat_mass"], digits: 1, unit: "kg" },
@@ -27,6 +28,7 @@ export const ROWS = [
   { key: "distance", metrics: ["distance"], digits: 1, unit: "km", daily: true },
   { key: "floors", metrics: ["floors"], digits: 0, unit: "", daily: true },
   { key: "sleep_session", metrics: ["sleep_session"], duration: true, daily: true },
+  { key: "sleep_score", metrics: ["sleep_score"], digits: 0, unit: "", daily: true },
 ];
 
 /** The board row a metric belongs to. */
@@ -139,12 +141,37 @@ export const LOOKS = {
   walking_heart_rate: ["heart", "pink"],
   wrist_temperature: ["thermometer", "violet"],
   breathing_disturbances: ["lungs", "violet"],
+  apnea_hypopnea_index: ["lungs", "violet"],
+  sleep_score: ["sleep", "violet"],
   sleep_session: ["sleep", "violet"],
 };
 
 // Rows whose change over the period means more than their average.
 const TRENDING = new Set(["weight", "body_fat", "fat_mass", "muscle_mass", "bone_mass"]);
 export const FEVER = 38;
+
+const STAGE_METRICS = { awake: "sleep_awake", rem: "sleep_rem", core: "sleep_light", deep: "sleep_deep" };
+const localDay = (iso) => new Date(iso).toLocaleDateString("sv");
+
+/**
+ * A person's last night: its timeline when the stored one is that night, and minutes per stage,
+ * from the timeline or else from the totals integrations give.
+ */
+export function lastNight(night, latest, personId) {
+  const last = latest.find((r) => r.person_id === personId && r.metric === "sleep_session");
+  if (!last) return { night: null, totals: {} };
+  const day = localDay(last.measured_at);
+  const totals = {};
+  if (night?.night === day) {
+    for (const [a, b, stage] of night.segments) totals[stage] = (totals[stage] ?? 0) + (b - a) / 60000;
+    return { night, totals };
+  }
+  for (const [stage, metric] of Object.entries(STAGE_METRICS)) {
+    const r = latest.find((r) => r.person_id === personId && r.metric === metric);
+    if (r && localDay(r.measured_at) === day && r.value) totals[stage] = r.value;
+  }
+  return { night: null, totals };
+}
 
 /** A status badge for a reading, or null: fever, or the European blood pressure category. */
 export function status(row, values, at, now) {

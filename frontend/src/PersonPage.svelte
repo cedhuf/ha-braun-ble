@@ -8,7 +8,7 @@
   import SleepCard from "./SleepCard.svelte";
   import Spark from "./Spark.svelte";
   import Tile from "./Tile.svelte";
-  import { ROWS, USER_DATA, age, cell, formatValues, rowOf, sortRows, status } from "./readings.js";
+  import { ROWS, USER_DATA, age, cell, formatValues, lastNight, rowOf, sortRows, status } from "./readings.js";
 
   let { hass, person, latest, now, t, lang, onOpen } = $props();
 
@@ -76,7 +76,7 @@
   const heartRow = rowOf("heart_rate");
   const pressureRow = rowOf("blood_pressure_systolic");
   const lastSleep = $derived(latest.find((r) => r.person_id === person.storeId && r.metric === "sleep_session"));
-  const lastNight = $derived(nights[0] ?? null);
+  const sleep = $derived(lastNight(nights[0], latest, person.storeId));
 
   const week = $derived.by(() => {
     const sessions = (points.sleep_session ?? []).slice(-7);
@@ -164,7 +164,14 @@
     <div class="bento">
       {#if lastSleep}
         <div class={heart ? "s8" : "s12"}>
-          <SleepCard night={lastNight} minutes={lastSleep.value} {t} {lang} onOpen={() => onOpen("sleep_session")} />
+          <SleepCard
+            night={sleep.night}
+            totals={sleep.totals}
+            minutes={lastSleep.value}
+            {t}
+            {lang}
+            onOpen={() => onOpen("sleep_session")}
+          />
         </div>
       {/if}
       {#if heart}

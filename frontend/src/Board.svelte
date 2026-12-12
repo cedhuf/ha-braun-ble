@@ -5,7 +5,7 @@
   import Empty from "./Empty.svelte";
   import Icon from "./Icon.svelte";
   import Tile from "./Tile.svelte";
-  import { FEVER, ROWS, SOURCE_NAMES, USER_DATA, age, cell, formatValues, metricLabel, rowOf, sortRows } from "./readings.js";
+  import { FEVER, ROWS, SOURCE_NAMES, USER_DATA, age, cell, formatValues, metricLabel, rowOf, lastNight, sortRows } from "./readings.js";
 
   let { hass, people, overview, devices, sources, isAdmin, now, t, lang, navigate, onChanged } = $props();
 
@@ -106,15 +106,12 @@
   const open = (person, row) => navigate(`/person/${encodeURIComponent(person.key)}${row ? `/${row.key}` : ""}`);
 
   function sleepSpark(storeId) {
-    const night = stages[storeId];
-    if (!night) return null;
-    const totals = {};
-    for (const [a, b, stage] of night.segments) totals[stage] = (totals[stage] ?? 0) + (b - a) / 60000;
+    const totals = lastNight(stages[storeId], latest, storeId).totals;
     const order = ["awake", "rem", "core", "asleep", "deep"].filter((s) => totals[s]);
-    return { kind: "split", data: order.map((s) => [s, totals[s]]) };
+    return order.length ? { kind: "split", data: order.map((s) => [s, totals[s]]) } : null;
   }
   function sleepFoot(storeId) {
-    const deep = stages[storeId]?.segments.filter((s) => s[2] === "deep").reduce((sum, [a, b]) => sum + (b - a) / 60000, 0);
+    const deep = lastNight(stages[storeId], latest, storeId).totals.deep;
     return deep ? t("deepSleep", { value: formatValues(rowOf("sleep_session"), [deep], lang) }) : null;
   }
 </script>

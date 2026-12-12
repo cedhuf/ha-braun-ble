@@ -42,6 +42,8 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 #### Unreleased
 
 - **More from Apple Health**: lean body mass, BMI, height, walking heart rate, sleeping wrist temperature, breathing disturbances, and daily active energy, distance and floors. What the import leaves out is now listed at the end, with counts.
+- **More from Withings and Google Health**: deep, light and REM sleep, time awake in the night, sleep score, apnea-hypopnea index, lean body mass, BMI, height, and daily active energy, distance and floors. Without a timeline, last night's card shows the split of stages these integrations give.
+- **Duplicates of daily values found**: a value an integration gives per day (resting heart rate, SpO₂, sleep...) is now dated at midnight, like the same value imported from Apple Health, so the duplicate cleanup pairs them. Rows already stored move to midnight at the next update.
 
 #### 0.2.0b5
 

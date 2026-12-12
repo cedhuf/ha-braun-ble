@@ -46,6 +46,12 @@ METRICS: dict[str, Metric] = {
     "distance": Metric("km", 100),
     "floors": Metric("floors"),
     "sleep_session": Metric("min"),
+    "sleep_deep": Metric("min"),
+    "sleep_rem": Metric("min"),
+    "sleep_light": Metric("min"),
+    "sleep_awake": Metric("min"),
+    "sleep_score": Metric("points"),
+    "apnea_hypopnea_index": Metric("/h", 10),
 }
 
 

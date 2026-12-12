@@ -4,18 +4,10 @@
   import { formatValues, rowOf } from "./readings.js";
 
   // Last night in stages, on the dark card.
-  let { night, minutes, t, lang, onOpen } = $props();
+  let { night, totals, minutes, t, lang, onOpen } = $props();
 
   const row = rowOf("sleep_session");
   const STAGES = ["awake", "rem", "core", "deep"];
-  const totals = $derived.by(() => {
-    const out = {};
-    for (const [a, b, stage] of night?.segments ?? []) {
-      const key = stage === "asleep" ? "core" : stage;
-      out[key] = (out[key] ?? 0) + (b - a) / 60000;
-    }
-    return out;
-  });
   const time = (ms) => new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
   const span = $derived(
     night?.segments.length ? `${time(night.segments[0][0])} ${t("to")} ${time(Math.max(...night.segments.map((s) => s[1])))}` : "",
@@ -41,6 +33,12 @@
     <Spark kind="stages" data={night.segments} height={112} />
     <p class="legend">
       {#each STAGES as stage (stage)}<span style:--d="var(--lh-{stage})">{t(`stage_${stage}`)}</span>{/each}
+    </p>
+  {:else if Object.keys(totals).length}
+    {@const parts = STAGES.filter((s) => totals[s])}
+    <Spark kind="split" data={parts.map((s) => [s, totals[s]])} height={28} />
+    <p class="legend">
+      {#each parts as stage (stage)}<span style:--d="var(--lh-{stage})">{t(`stage_${stage}`)}</span>{/each}
     </p>
   {:else}
     <p class="legend">{t("noStages")}</p>
