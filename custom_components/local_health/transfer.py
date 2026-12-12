@@ -1,4 +1,4 @@
-"""Receive an exported health archive from the panel and import it in the background."""
+"""Imports from the panel, run in the background, and downloads of the data as a backup or as CSV."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ import os
 import tempfile
 from typing import Any
 
+from homeassistant.util import dt as dt_util
+
 from aiohttp import web
 import voluptuous as vol
 
@@ -14,6 +16,7 @@ from homeassistant.components import websocket_api
 from homeassistant.components.http import KEY_HASS, HomeAssistantView, require_admin
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import slugify
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
     async_dispatcher_send,
@@ -137,3 +140,58 @@ def ws_import_subscribe(
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_IMPORT, forward)
     connection.send_result(msg["id"])
     forward()
+
+
+class ExportView(HomeAssistantView):
+    """GET /api/local_health/export?format=sqlite|csv[&person_id=...]: a file download."""
+
+    url = "/api/local_health/export"
+    name = "api:local_health:export"
+
+    @require_admin
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        hass = request.app[KEY_HASS]
+        if (store := _store(hass)) is None:
+            return self.json_message("Local Health is not loaded", 503)
+        kind = request.query.get("format")
+        person_id = request.query.get("person_id") or None
+        if kind not in ("sqlite", "csv"):
+            return self.json_message("format must be sqlite or csv", 400)
+        persons = {p["id"]: p["name"] for p in await hass.async_add_executor_job(store.persons)}
+        if person_id and person_id not in persons:
+            return self.json_message("Unknown person", 400)
+
+        stamp = dt_util.now().strftime("%Y-%m-%d")
+        who = f"-{slugify(persons[person_id])}" if person_id else ""
+        name = f"local-health-{stamp}.db" if kind == "sqlite" else f"local-health{who}-{stamp}.zip"
+        path = await hass.async_add_executor_job(_temp_path, name)
+        try:
+            if kind == "sqlite":
+                await hass.async_add_executor_job(store.copy_to, path)
+            else:
+                await hass.async_add_executor_job(store.export_csv, path, person_id)
+            size = await hass.async_add_executor_job(os.path.getsize, path)
+            response = web.StreamResponse(
+                headers={
+                    "Content-Type": "application/octet-stream",
+                    "Content-Disposition": f'attachment; filename="{name}"',
+                    "Content-Length": str(size),
+                }
+            )
+            await response.prepare(request)
+            handle = await hass.async_add_executor_job(open, path, "rb")
+            try:
+                while chunk := await hass.async_add_executor_job(handle.read, _CHUNK):
+                    await response.write(chunk)
+            finally:
+                await hass.async_add_executor_job(handle.close)
+            await response.write_eof()
+            return response
+        finally:
+            await hass.async_add_executor_job(os.unlink, path)
+
+
+def _temp_path(name: str) -> str:
+    handle, path = tempfile.mkstemp(prefix="local_health_", suffix=os.path.splitext(name)[1])
+    os.close(handle)
+    return path

@@ -98,6 +98,15 @@ On the iPhone, open **Health**, tap your picture, then **Export All Health Data*
 
 Imported: heart rate, resting heart rate, HRV, SpO₂, respiratory rate, weight, body fat, VO₂ max, blood pressure, body temperature, steps per day and sleep per night. Importing the same export again adds nothing twice. Imported data is not added to Home Assistant's long-term statistics yet.
 
+---
+
+## 💾 Exporting your data
+
+In the panel, **Settings** > **Export**:
+
+- **Open format (CSV)**: a zip of CSV files for everyone or for one person, readable in any spreadsheet: `persons.csv`, `measurements.csv` and `samples.csv` (dense series such as heart rate). Values are in standard units, times in ISO 8601 UTC.
+- **Full backup (SQLite)**: a consistent copy of the whole database, history of corrections included. Home Assistant backups already include it.
+
 ### Sending readings to Apple Health
 
 The other direction: see [docs/apple-health-setup.md](docs/apple-health-setup.md) to log temperatures into the iOS Health app with Apple Shortcuts.

@@ -19,7 +19,7 @@ from .const import CONF_DISABLED, DOMAIN, SIGNAL_UPDATED
 from .core.model import METRICS
 from .core.series import HOUR_MS
 from .drivers import async_devices
-from .importer import ImportView, ws_import_subscribe
+from .transfer import ExportView, ImportView, ws_import_subscribe
 
 URL_BASE = "/local_health_panel"
 PANEL_PATH = "local-health"
@@ -48,6 +48,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         ):
             websocket_api.async_register_command(hass, command)
         hass.http.register_view(ImportView())
+        hass.http.register_view(ExportView())
         hass.data[f"{DOMAIN}_http"] = True
     if PANEL_PATH in hass.data.get(frontend.DATA_PANELS, {}):
         return

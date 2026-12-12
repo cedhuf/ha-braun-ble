@@ -7,6 +7,7 @@
   import DeviceDetail from "./DeviceDetail.svelte";
   import Onboarding from "./Onboarding.svelte";
   import FamilyBoard from "./FamilyBoard.svelte";
+  import Export from "./Export.svelte";
   import Import from "./Import.svelte";
   import Pending from "./Pending.svelte";
   import PersonPage from "./PersonPage.svelte";
@@ -30,7 +31,7 @@
   const isAdmin = $derived(Boolean(hass?.user?.is_admin));
   const path = $derived(panel.route?.path ?? "");
   const onSettings = $derived(path === "/settings" || path.startsWith("/settings/"));
-  const detail = $derived(path.match(/^\/settings\/(source|device)\/(.+)$/) ?? path.match(/^\/settings\/(import)$/));
+  const detail = $derived(path.match(/^\/settings\/(source|device)\/(.+)$/) ?? path.match(/^\/settings\/(import|export)$/));
   const openSource = $derived(
     detail?.[1] === "source" ? sources.find((s) => s.config_entry_id === decodeURIComponent(detail[2])) : null,
   );
@@ -42,8 +43,8 @@
       ? [NAMES[openSource.domain] ?? openSource.domain, openSource.title].filter((v, i, a) => a.indexOf(v) === i).join(", ")
       : openDevice
         ? openDevice.title
-        : detail?.[1] === "import"
-          ? t("import")
+        : detail?.[1] === "import" || detail?.[1] === "export"
+          ? t(detail[1])
           : onSettings
             ? t("settings")
           : "Local Health",
@@ -144,6 +145,8 @@
                 load();
               }}
             /></div>
+          {:else if detail?.[1] === "export"}
+            <div class="narrow"><Export {hass} {people} {t} /></div>
           {:else if detail?.[1] === "import"}
             <div class="narrow"><Import {hass} {people} {lang} {t} onChanged={() => load()} /></div>
           {:else if onSettings}

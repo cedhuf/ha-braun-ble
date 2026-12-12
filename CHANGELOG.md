@@ -39,6 +39,11 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- **Export**: Settings > Export downloads your data as CSV files (everyone or one person) or the whole SQLite database.
+- **Apple Health import fix**: a night of sleep counted only from midnight, the evening part went to the day before. Import the same export again to correct it.
+
 #### 0.2.0b3
 
 - **Import from Apple Health**: Settings > Import > Apple Health. Choose the person and the zip exported from the Health app; the import runs in the background with its progress shown. Heart rate, resting heart rate, HRV, SpO₂, respiratory rate, weight, body fat, VO₂ max, blood pressure, temperature, steps per day and sleep per night. Importing the same export again adds nothing twice.

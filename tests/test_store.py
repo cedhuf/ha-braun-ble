@@ -268,3 +268,37 @@ def test_drop_daily_except_keeps_listed_rows_and_logs(tmp_path):
     assert store.drop_daily_except(person, "apple_health", "steps", {"d0", "d2"}) == 1
     left = store.measurements(person, "steps", day, day + timedelta(days=5))
     assert sorted(m.id for m in left) == ["d0", "d2"]
+
+
+def test_copy_and_csv_export(tmp_path):
+    import csv
+    import io
+    import zipfile
+
+    store = Store(tmp_path / "h.db")
+    a, b = store.add_person("A"), store.add_person("B")
+    at = datetime(2026, 1, 1, 8, tzinfo=UTC)
+    store.add_measurements(
+        [
+            Measurement(id="w", metric="weight", value=60.5, measured_at=at, source="x", person_id=a),
+            Measurement(id="t", metric="body_temperature", value=37.1, measured_at=at, source="x", person_id=b),  # noqa: E501
+        ]
+    )
+    store.add_samples(store.series_id(a, "heart_rate", "x"), [(at, 61), (at + timedelta(seconds=1), 62)])
+
+    store.copy_to(tmp_path / "copy.db")
+    assert Store(tmp_path / "copy.db").persons() == store.persons()
+
+    store.export_csv(tmp_path / "a.zip", a)
+    with zipfile.ZipFile(tmp_path / "a.zip") as archive:
+        names = archive.namelist()
+        read = {n: list(csv.DictReader(io.TextIOWrapper(archive.open(n), "utf-8"))) for n in names}
+    assert [p["name"] for p in read["persons.csv"]] == ["A"]
+    assert [(m["metric"], m["value"], m["unit"], m["measured_at"]) for m in read["measurements.csv"]] == [
+        ("weight", "60.5", "kg", "2026-01-01T08:00:00Z")
+    ]
+    assert [s["value"] for s in read["samples.csv"]] == ["61", "62"]
+
+    store.export_csv(tmp_path / "all.zip")
+    with zipfile.ZipFile(tmp_path / "all.zip") as archive:
+        assert len(list(csv.DictReader(io.TextIOWrapper(archive.open("measurements.csv"), "utf-8")))) == 2

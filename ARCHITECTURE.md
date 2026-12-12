@@ -347,9 +347,15 @@ other integration.
   (`local_health/import/subscribe`) and are idempotent (deduplication by `id`).
   **Not built yet**: backfilling HA long-term statistics from imported data, and
   the Google Takeout importer.
-- **Export** (not built yet): action `local_health.export` and a panel button,
-  CSV or JSON per person and period, in canonical units with `measured_at` in
-  ISO 8601.
+- **Export** (built, `transfer.py`, `GET /api/local_health/export`, admin only):
+  - `format=csv`: a zip of `persons.csv`, `measurements.csv` and `samples.csv`,
+    for everyone or one person, canonical units, times in ISO 8601 UTC. CSV
+    rather than JSON: it opens in any spreadsheet, and a 1 Hz series stays a
+    flat table. Measured on the real Apple import: 1.7 s, 4.8 MB zipped (79 MB
+    of CSV).
+  - `format=sqlite`: a consistent copy through SQLite's backup API, taken while
+    the store keeps running.
+  Not built: a `local_health.export` action, and a period filter.
 
 ## 10. Panel
 
@@ -362,9 +368,9 @@ Built in 0.2.0b3:
   lines, steps and sleep are daily bars, dense series are hourly means up to a
   month and daily means beyond. *Edit* reorders and hides charts; the layout is
   saved in HA user data (`frontend/set_user_data`, key `local_health`).
-- **Settings** (admins): short lists of integrations, devices and imports, each
+- **Settings** (admins): short lists of integrations, devices and data, each
   opening its own page (linked sensors, device details and people, Apple Health
-  import).
+  import, export).
 
 The original plan follows.
 
@@ -519,7 +525,7 @@ worth covering later.
 
 1. Core: model, SQLite store (measurements, blocks, rollups, backup hooks),
    statistics recompute, export. Braun moved in as the first driver; tests ported
-   from `ha-braun-ble/tests`. **Done, except export.**
+   from `ha-braun-ble/tests`. **Done.**
 2. Panel: overview, metric detail, blood pressure view, devices page with the
    pairing wizard (Braun configurable from the panel only). **Done: overview,
    person charts, devices and pairing. Not built: metric detail, blood pressure

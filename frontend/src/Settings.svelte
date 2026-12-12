@@ -1,5 +1,12 @@
 <script>
-  import { mdiBluetooth, mdiChevronRight, mdiFileImportOutline, mdiPlus, mdiTransitConnectionVariant } from "@mdi/js";
+  import {
+    mdiBluetooth,
+    mdiChevronRight,
+    mdiDatabaseExportOutline,
+    mdiFileImportOutline,
+    mdiPlus,
+    mdiTransitConnectionVariant,
+  } from "@mdi/js";
   import FlowDialog from "./FlowDialog.svelte";
   import { age, SOURCE_NAMES as NAMES } from "./readings.js";
 
@@ -71,14 +78,24 @@
   </li>
 </ul>
 
-<h2>{t("import")}</h2>
+<h2>{t("data")}</h2>
 <ul class="list">
   <li>
     <button class="row" onclick={() => onOpen("/settings/import")}>
       <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiFileImportOutline} /></svg></span>
       <span class="body">
-        <span class="name">{t("importApple")}</span>
+        <span class="name">{t("importFromApple")}</span>
         <span class="meta">{t("importAppleMeta")}</span>
+      </span>
+      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
+    </button>
+  </li>
+  <li>
+    <button class="row" onclick={() => onOpen("/settings/export")}>
+      <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiDatabaseExportOutline} /></svg></span>
+      <span class="body">
+        <span class="name">{t("export")}</span>
+        <span class="meta">{t("exportMeta")}</span>
       </span>
       <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
     </button>

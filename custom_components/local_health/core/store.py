@@ -7,6 +7,8 @@ Times are stored as integer milliseconds since the epoch, UTC.
 from __future__ import annotations
 
 from collections.abc import Iterable
+import csv
+import io
 from datetime import UTC, datetime
 import json
 from pathlib import Path
@@ -15,6 +17,7 @@ import threading
 import time
 from typing import Any
 import uuid
+import zipfile
 
 from . import series
 from .model import METRICS, Measurement
@@ -406,6 +409,69 @@ class Store:
             self._log("reattribute", measurement_id, before[0], person_id)
             row = self._db.execute("SELECT * FROM measurements WHERE id = ?", (measurement_id,)).fetchone()
         return _measurement(row)
+
+    def copy_to(self, path: Path | str) -> None:
+        """A consistent copy of the whole database, taken while it stays in use."""
+        target = sqlite3.connect(path)
+        try:
+            with self._lock:
+                self._db.backup(target)
+        finally:
+            target.close()
+
+    def export_csv(self, path: Path | str, person_id: str | None = None) -> None:
+        """A zip of plain CSV files: persons, measurements and dense samples, times in ISO 8601 UTC."""
+        where, args = ("WHERE person_id = ?", (person_id,)) if person_id else ("", ())
+        with self._lock:
+            persons = self._db.execute(
+                f"SELECT id, name, ha_person FROM persons {where.replace('person_id', 'id')}", args
+            ).fetchall()
+            measurements = self._db.execute(
+                "SELECT person_id, metric, value, measured_at, source, device_id, session_id, extra"
+                f" FROM measurements {where} ORDER BY person_id, metric, measured_at",
+                args,
+            ).fetchall()
+            series_rows = self._db.execute(
+                f"SELECT id, person_id, metric, source, unit, scale FROM series {where}", args
+            ).fetchall()
+
+        def iso(ms: int) -> str:
+            return from_ms(ms).isoformat().replace("+00:00", "Z")
+
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+
+            def table(name: str, header: list[str], rows: Iterable[Iterable[Any]]) -> None:
+                with archive.open(name, "w") as raw, io.TextIOWrapper(raw, "utf-8", newline="") as text:
+                    writer = csv.writer(text)
+                    writer.writerow(header)
+                    writer.writerows(rows)
+
+            table("persons.csv", ["person_id", "name", "ha_person"], persons)
+            header = ["person_id", "metric", "value", "unit", "measured_at", "source", "device_id"]
+            table(
+                "measurements.csv",
+                [*header, "session", "extra"],
+                (
+                    (
+                        *(r["person_id"], r["metric"], r["value"], METRICS[r["metric"]].unit),
+                        *(iso(r["measured_at"]), r["source"], r["device_id"], r["session_id"], r["extra"]),
+                    )
+                    for r in measurements
+                ),
+            )
+
+            def samples() -> Iterable[tuple[Any, ...]]:
+                for s in series_rows:
+                    with self._lock:
+                        blocks = self._db.execute(
+                            "SELECT data FROM blocks WHERE series_id = ? ORDER BY hour", (s["id"],)
+                        ).fetchall()
+                    for block in blocks:
+                        for ms, raw in series.decode(block[0]):
+                            value = raw if s["scale"] == 1 else raw / s["scale"]
+                            yield (s["person_id"], s["metric"], value, s["unit"], iso(ms), s["source"])
+
+            table("samples.csv", ["person_id", "metric", "value", "unit", "time", "source"], samples())
 
     def drop_daily_except(self, person_id: str, source: str, metric: str, keep: set[str]) -> int:
         """Delete a source's daily rows of one metric that a fresh computation no longer has; logged."""
