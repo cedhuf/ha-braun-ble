@@ -19,6 +19,8 @@ Sick of vendor apps that are bad or no longer maintained? Of handing your vitals
 - **Your other health integrations** (Withings, Google Health and others): link their sensors and every value is kept, instead of what the recorder still holds.
 - **A sidebar panel**: the whole family on one board, a page per person, readings to attribute.
 
+Integrations Local Health recognises today are Withings and Google Health, plus weight and heart rate sensors from any integration: see [docs/integrations.md](docs/integrations.md). To add another one, open an issue first, the document explains why.
+
 Classic integrations keep only what the recorder keeps. Braun Health BLE itself stored hourly averages and the last reading: every individual measurement was lost. Local Health stores each one, in a local SQLite database included in your Home Assistant backups.
 
 ### Coming from Braun Health BLE
