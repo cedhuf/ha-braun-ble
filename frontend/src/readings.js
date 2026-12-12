@@ -35,6 +35,16 @@ export function originLabel(origin, t) {
   return cut < 0 ? name : `${name} (${origin.slice(cut + 1)})`;
 }
 
+/** Values of one row as text, such as "120/80" or "7 h 05". */
+export function formatValues(row, values, lang) {
+  if (row.duration) {
+    const minutes = Math.round(values[0]);
+    return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+  }
+  const format = new Intl.NumberFormat(lang, { minimumFractionDigits: row.digits, maximumFractionDigits: row.digits });
+  return values.map((v) => (v == null ? "-" : format.format(v))).join("/");
+}
+
 /** The latest reading of one row for one person, or null. */
 export function cell(latest, personId, row, lang) {
   const found = row.metrics.map((m) => latest.find((r) => r.person_id === personId && r.metric === m));
@@ -89,4 +99,4 @@ export function household(hass, persons) {
   return people.sort((a, b) => b.isMe - a.isMe || a.name.localeCompare(b.name));
 }
 
-export const SOURCE_NAMES = { withings: "Withings", google_health: "Google Health", fitbit: "Fitbit", garmin_connect: "Garmin" };
+export const SOURCE_NAMES = { braun: "Braun", withings: "Withings", google_health: "Google Health", fitbit: "Fitbit", garmin_connect: "Garmin" };

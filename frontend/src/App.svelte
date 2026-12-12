@@ -10,12 +10,13 @@
   import Cleanup from "./Cleanup.svelte";
   import Export from "./Export.svelte";
   import Import from "./Import.svelte";
+  import MetricPage from "./MetricPage.svelte";
   import Pending from "./Pending.svelte";
   import PersonPage from "./PersonPage.svelte";
   import Settings from "./Settings.svelte";
   import Sources from "./Sources.svelte";
   import { panel } from "./state.svelte.js";
-  import { household, SOURCE_NAMES as NAMES } from "./readings.js";
+  import { household, ROWS, SOURCE_NAMES as NAMES } from "./readings.js";
   import { language, t as translate } from "./i18n.js";
 
   let overview = $state(null);
@@ -40,7 +41,9 @@
     detail?.[1] === "device" ? devices.paired.find((d) => d.subentry_id === decodeURIComponent(detail[2])) : null,
   );
   const title = $derived(
-    openSource
+    metricRow && person
+      ? `${t(metricRow.key)}, ${person.name}`
+      : openSource
       ? [NAMES[openSource.domain] ?? openSource.domain, openSource.title].filter((v, i, a) => a.indexOf(v) === i).join(", ")
       : openDevice
         ? openDevice.title
@@ -64,7 +67,9 @@
       })),
     ...devices.nearby.map((d) => ({ key: d.address, name: d.model, what: t("inRange") })),
   ]);
-  const personKey = $derived(panel.route?.path?.match(/^\/person\/(.+)$/)?.[1] ?? null);
+  const personMatch = $derived(panel.route?.path?.match(/^\/person\/([^/]+)(?:\/([^/]+))?$/));
+  const personKey = $derived(personMatch?.[1] ?? null);
+  const metricRow = $derived(personMatch?.[2] ? ROWS.find((r) => r.key === personMatch[2]) : null);
   const person = $derived(personKey ? people.find((p) => p.key === decodeURIComponent(personKey)) : null);
   const motion = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
 
@@ -109,7 +114,11 @@
 <div class="app" bind:this={root}>
   <header class="toolbar">
     {#if person || onSettings}
-      <button class="icon" onclick={() => navigate(detail ? "/settings" : "")} aria-label={t("back")}>
+      <button
+        class="icon"
+        onclick={() => navigate(detail ? "/settings" : metricRow ? `/person/${personKey}` : "")}
+        aria-label={t("back")}
+      >
         <svg viewBox="0 0 24 24"><path d={mdiArrowLeft} /></svg>
       </button>
     {:else if panel.narrow}
@@ -160,8 +169,18 @@
             </div>
           {:else if onboarding}
             <Onboarding {hass} {sources} {devices} {people} {now} {t} onChanged={() => load()} onDone={() => load()} />
+          {:else if person && metricRow}
+            <div class="narrow"><MetricPage {hass} {person} row={metricRow} latest={overview.latest} {isAdmin} {t} {lang} /></div>
           {:else if person}
-            <PersonPage {hass} {person} latest={overview.latest} {now} {t} {lang} />
+            <PersonPage
+              {hass}
+              {person}
+              latest={overview.latest}
+              {now}
+              {t}
+              {lang}
+              onOpen={(key) => navigate(`/person/${encodeURIComponent(person.key)}/${key}`)}
+            />
           {:else}
             {#if isAdmin}
               <Pending {hass} {devices} {t} onChanged={() => load()} />

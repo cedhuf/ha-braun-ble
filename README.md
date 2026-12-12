@@ -90,6 +90,8 @@ Events for automations: `local_health_measurement`, `local_health_attribution`, 
 
 Each person's page has a chart for every measurement they have, over 7 days, 30 days, a year or everything. Steps and sleep show one bar per day; heart rate shows hourly means up to a month and daily means beyond. **Edit** reorders or hides charts, and the layout follows your Home Assistant user.
 
+Tap a chart to open that measurement: a larger chart with the lowest, average and highest value of the period, where its readings came from (each source with its count and time span), and every reading, newest first, grouped by day. Tap a reading for its details (source, device, when it was received); admins can delete it, with a few seconds to undo. Heart rate is listed hour by hour, and an hour can be deleted the same way. Every deletion is kept in the change log.
+
 ---
 
 ## 📥 Importing Apple Health

@@ -4,17 +4,12 @@
   import Avatar from "./Avatar.svelte";
   import Chart from "./Chart.svelte";
   import Empty from "./Empty.svelte";
+  import Ranges from "./Ranges.svelte";
   import Reading from "./Reading.svelte";
   import { ROWS, cell } from "./readings.js";
 
-  let { hass, person, latest, now, t, lang } = $props();
+  let { hass, person, latest, now, t, lang, onOpen } = $props();
 
-  const RANGES = [
-    { days: 7, key: "range7" },
-    { days: 30, key: "range30" },
-    { days: 365, key: "range365" },
-    { days: null, key: "rangeAll" },
-  ];
   const USER_DATA = "local_health";
 
   let days = $state(30);
@@ -85,18 +80,15 @@
 </header>
 
 {#if readings.length}
-  <div class="ranges" hidden={editing} role="radiogroup" aria-label={t("period")}>
-    {#each RANGES as range (range.key)}
-      <button role="radio" aria-checked={days === range.days} class:active={days === range.days} onclick={() => (days = range.days)}>
-        {t(range.key)}
-      </button>
-    {/each}
-  </div>
+  {#if !editing}<Ranges bind:days {t} />{/if}
 
   <div class="charts">
     {#each shown as { row, reading }, i (row.key)}
       {@const off = layout.hidden.includes(row.key)}
       <section class="card" class:off class:editing>
+        {#if !editing}
+          <button class="open" aria-label={t("openMetric", { name: t(row.key) })} onclick={() => onOpen(row.key)}></button>
+        {/if}
         <header>
           <h2>{t(row.key)}{#if editing && off}<span class="state"> · {t("hidden")}</span>{/if}</h2>
           {#if editing}
@@ -183,33 +175,6 @@
     height: 18px;
     fill: currentColor;
   }
-  .ranges[hidden] {
-    display: none;
-  }
-  .ranges {
-    display: inline-flex;
-    gap: 2px;
-    margin: 0 0 16px;
-    padding: 3px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
-  }
-  .ranges button {
-    min-height: 32px;
-    padding: 0 14px;
-    border: 0;
-    border-radius: 999px;
-    background: none;
-    color: var(--secondary-text-color);
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .ranges button.active {
-    background: var(--card-background-color);
-    color: var(--primary-text-color);
-    font-weight: 500;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  }
   .charts {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
@@ -222,7 +187,26 @@
     border-radius: var(--ha-card-border-radius, 12px);
   }
   .card {
+    position: relative;
     padding: 14px 16px 12px;
+  }
+  .open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: inherit;
+    cursor: pointer;
+  }
+  .open:hover {
+    background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+  }
+  .open:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
   }
   .card.editing {
     padding-block: 10px;

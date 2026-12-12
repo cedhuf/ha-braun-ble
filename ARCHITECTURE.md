@@ -394,6 +394,14 @@ Built in 0.2.0b4:
   lines, steps and sleep are daily bars, dense series are hourly means up to a
   month and daily means beyond. *Edit* reorders and hides charts; the layout is
   saved in HA user data (`frontend/set_user_data`, key `local_health`).
+- **Metric page** (`/person/<id>/<row>`, from a chart): larger chart with the
+  period's lowest, average and highest value; origins with count and span
+  (`local_health/metric`); readings newest first by day, 100 at a time
+  (`local_health/readings`), blood pressure halves joined by time and origin;
+  dense series hour by hour (`local_health/hours`). Admins delete a reading
+  (`local_health/readings/delete`) or an hour (`local_health/hours/delete`),
+  each logged in `changes` with what it removed; the panel waits five seconds
+  before sending, which is the undo.
 - **Settings** (admins), short lists that each open their own page:
   - *Integrations*: the sensors to link, per integration.
   - *Devices*: details, people and phones, pairing a new one.
@@ -557,7 +565,7 @@ worth covering later.
    from `ha-braun-ble/tests`. **Done.**
 2. Panel: overview, metric detail, blood pressure view, devices page with the
    pairing wizard (Braun configurable from the panel only). **Done: overview,
-   person charts, devices and pairing. Not built: metric detail, blood pressure
+   person charts, metric pages, devices and pairing. Not built: blood pressure
    view.**
 3. Sources page and collector for installed integrations (section 7). **Done**;
    recognised integrations are listed in `docs/integrations.md`.

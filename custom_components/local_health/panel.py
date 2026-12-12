@@ -47,6 +47,11 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_subscribe,
             ws_import_subscribe,
             ws_duplicates,
+            ws_metric,
+            ws_readings,
+            ws_hours,
+            ws_delete_readings,
+            ws_delete_hour,
             ws_settle,
             ws_unsettle,
         ):
@@ -362,3 +367,119 @@ async def ws_unsettle(
         data.store.unsettle, msg["person_id"], msg["metric"], msg["origin_a"], msg["origin_b"]
     )
     connection.send_result(msg["id"])
+
+
+_METRICS = vol.All([vol.In(METRICS)], vol.Length(min=1))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/metric",
+        vol.Required("person_id"): str,
+        vol.Required("metrics"): _METRICS,
+    }
+)
+@websocket_api.async_response
+async def ws_metric(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Where one person's readings of a metric came from."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    origins = await hass.async_add_executor_job(data.store.origins, msg["person_id"], msg["metrics"])
+    connection.send_result(msg["id"], {"origins": origins})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/readings",
+        vol.Required("person_id"): str,
+        vol.Required("metrics"): _METRICS,
+        vol.Optional("before"): int,
+        vol.Optional("limit", default=100): vol.All(int, vol.Range(min=1, max=500)),
+    }
+)
+@websocket_api.async_response
+async def ws_readings(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """A page of one person's readings, newest first."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    rows = await hass.async_add_executor_job(
+        data.store.readings, msg["person_id"], msg["metrics"], msg.get("before"), msg["limit"]
+    )
+    connection.send_result(msg["id"], rows)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/hours",
+        vol.Required("person_id"): str,
+        vol.Required("metric"): vol.In(METRICS),
+        vol.Optional("before"): int,
+        vol.Optional("limit", default=100): vol.All(int, vol.Range(min=1, max=500)),
+    }
+)
+@websocket_api.async_response
+async def ws_hours(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """A page of hourly summaries of a dense series, newest first."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    rows = await hass.async_add_executor_job(
+        data.store.hours, msg["person_id"], msg["metric"], msg.get("before"), msg["limit"]
+    )
+    connection.send_result(msg["id"], rows)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "local_health/readings/delete", vol.Required("ids"): [str]}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_delete_readings(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Delete readings; each stays in the change log."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    store = data.store
+
+    def delete() -> int:
+        done = 0
+        for measurement_id in msg["ids"]:
+            try:
+                store.delete_measurement(measurement_id)
+                done += 1
+            except KeyError:
+                pass
+        return done
+
+    deleted = await hass.async_add_executor_job(delete)
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
+    connection.send_result(msg["id"], {"deleted": deleted})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/hours/delete",
+        vol.Required("person_id"): str,
+        vol.Required("metric"): vol.In(METRICS),
+        vol.Required("hour"): int,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_delete_hour(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Delete one hour of a dense series; its samples stay in the change log."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    deleted = await hass.async_add_executor_job(
+        data.store.delete_hour, msg["person_id"], msg["metric"], msg["hour"]
+    )
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
+    connection.send_result(msg["id"], {"deleted": deleted})

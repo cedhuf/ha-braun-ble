@@ -435,6 +435,100 @@ class Store:
             row = self._db.execute("SELECT * FROM measurements WHERE id = ?", (measurement_id,)).fetchone()
         return _measurement(row)
 
+    def origins(self, person_id: str, metrics: list[str]) -> list[dict[str, Any]]:
+        """Where one person's readings of some metrics came from: count and time span per origin."""
+        marks = ",".join("?" * len(metrics))
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT source, json_extract(extra, '$.app') AS app, count(*) AS count,"
+                " min(measured_at) AS first, max(measured_at) AS last FROM measurements"
+                f" WHERE person_id = ? AND metric IN ({marks}) GROUP BY source, app",
+                (person_id, *metrics),
+            ).fetchall()
+            dense = self._db.execute(
+                "SELECT s.source, sum(r.count) AS count, min(r.bucket) AS first, max(r.bucket) AS last"
+                " FROM series s JOIN rollups_hour r ON r.series_id = s.id"
+                f" WHERE s.person_id = ? AND s.metric IN ({marks}) GROUP BY s.id",
+                (person_id, *metrics),
+            ).fetchall()
+        found = [
+            {
+                "origin": f"{r['source']}/{r['app']}" if r["app"] else r["source"],
+                **{k: r[k] for k in ("count", "first", "last")},
+            }
+            for r in rows
+        ]
+        found += [
+            {"origin": r["source"], "count": r["count"], "first": r["first"], "last": r["last"]}
+            for r in dense
+        ]
+        return sorted(found, key=lambda r: -r["count"])
+
+    def readings(
+        self, person_id: str, metrics: list[str], before_ms: int | None, limit: int
+    ) -> list[dict[str, Any]]:
+        """One person's readings of some metrics, newest first, older than before_ms."""
+        marks = ",".join("?" * len(metrics))
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT id, metric, value, measured_at, received_at, source, device_id, extra"
+                f" FROM measurements WHERE person_id = ? AND metric IN ({marks}) AND measured_at < ?"
+                " ORDER BY measured_at DESC LIMIT ?",
+                (person_id, *metrics, before_ms if before_ms is not None else 2**62, limit),
+            ).fetchall()
+        return [
+            {
+                **dict(r),
+                "extra": json.loads(r["extra"]) if r["extra"] else {},
+                "origin": duplicates.origin(r["source"], r["extra"]),
+            }
+            for r in rows
+        ]
+
+    def hours(self, person_id: str, metric: str, before_ms: int | None, limit: int) -> list[dict[str, Any]]:
+        """Hourly summaries of one person's dense series of a metric, newest first."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT r.bucket AS hour, sum(r.count) AS count,"
+                " sum(r.mean * r.count) / sum(r.count) AS mean, min(r.min) AS min, max(r.max) AS max,"
+                " group_concat(DISTINCT s.source) AS sources"
+                " FROM rollups_hour r JOIN series s ON s.id = r.series_id"
+                " WHERE s.person_id = ? AND s.metric = ? AND r.bucket < ?"
+                " GROUP BY r.bucket ORDER BY r.bucket DESC LIMIT ?",
+                (person_id, metric, before_ms if before_ms is not None else 2**62, limit),
+            ).fetchall()
+        return [{**dict(r), "sources": r["sources"].split(",")} for r in rows]
+
+    def delete_hour(self, person_id: str, metric: str, hour_ms: int) -> int:
+        """Delete one hour of a person's dense series of a metric; its samples go to the change log."""
+        deleted = 0
+        with self._lock, self._transaction():
+            for row in self._db.execute(
+                "SELECT id, scale, source FROM series WHERE person_id = ? AND metric = ?", (person_id, metric)
+            ).fetchall():
+                block = self._db.execute(
+                    "SELECT data FROM blocks WHERE series_id = ? AND hour = ?", (row["id"], hour_ms)
+                ).fetchone()
+                if block is None:
+                    continue
+                samples = series.decode(block[0])
+                deleted += len(samples)
+                self._db.execute("DELETE FROM blocks WHERE series_id = ? AND hour = ?", (row["id"], hour_ms))
+                self._db.execute(
+                    "DELETE FROM rollups_hour WHERE series_id = ? AND bucket = ?", (row["id"], hour_ms)
+                )
+                self._db.execute(
+                    "DELETE FROM rollups_minute WHERE series_id = ? AND bucket >= ? AND bucket < ?",
+                    (row["id"], hour_ms, hour_ms + series.HOUR_MS),
+                )
+                self._log(
+                    "delete_hour",
+                    f"{row['id']}@{hour_ms}",
+                    {"source": row["source"], "samples": [[ms, raw / row["scale"]] for ms, raw in samples]},
+                    None,
+                )
+        return deleted
+
     def copy_to(self, path: Path | str) -> None:
         """A consistent copy of the whole database, taken while it stays in use."""
         target = sqlite3.connect(path)
@@ -579,7 +673,9 @@ class Store:
         rules = [
             r
             for r in self._rules
-            if r["preferred"] and r["person_id"] == m.person_id and r["metric"] == m.metric
+            if r["preferred"]
+            and r["person_id"] == m.person_id
+            and r["metric"] == m.metric
             and mine in (r["origin_a"], r["origin_b"])
         ]
         if not rules:

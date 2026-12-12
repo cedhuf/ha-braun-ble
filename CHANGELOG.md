@@ -39,6 +39,10 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- **A page per measurement**: tap a chart on a person's page. Larger chart with the lowest, average and highest value, the sources of the readings, and every reading by day, with its details. Admins can delete a reading (or an hour of heart rate), with a few seconds to undo.
+
 #### 0.2.0b4
 
 - **Export**: Settings > Export downloads your data as CSV files (everyone or one person) or the whole SQLite database.

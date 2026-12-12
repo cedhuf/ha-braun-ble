@@ -1,5 +1,5 @@
 <script>
-  let { row, points, days, t, lang } = $props();
+  let { row, points, days, t, lang, height = 180 } = $props();
 
   let el;
   let chart = $state(null);
@@ -86,11 +86,10 @@
   });
 </script>
 
-<div class="chart" bind:this={el} role="img" aria-label={t(row.key)}></div>
+<div class="chart" style:height="{height}px" bind:this={el} role="img" aria-label={t(row.key)}></div>
 
 <style>
   .chart {
     width: 100%;
-    height: 180px;
   }
 </style>

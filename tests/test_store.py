@@ -261,8 +261,12 @@ def test_drop_daily_except_keeps_listed_rows_and_logs(tmp_path):
     for i in range(3):
         store.put_daily(
             Measurement(
-                id=f"d{i}", metric="steps", value=100, measured_at=day + timedelta(days=i),
-                source="apple_health", person_id=person,
+                id=f"d{i}",
+                metric="steps",
+                value=100,
+                measured_at=day + timedelta(days=i),
+                source="apple_health",
+                person_id=person,
             )
         )
     assert store.drop_daily_except(person, "apple_health", "steps", {"d0", "d2"}) == 1
@@ -281,7 +285,9 @@ def test_copy_and_csv_export(tmp_path):
     store.add_measurements(
         [
             Measurement(id="w", metric="weight", value=60.5, measured_at=at, source="x", person_id=a),
-            Measurement(id="t", metric="body_temperature", value=37.1, measured_at=at, source="x", person_id=b),  # noqa: E501
+            Measurement(
+                id="t", metric="body_temperature", value=37.1, measured_at=at, source="x", person_id=b
+            ),  # noqa: E501
         ]
     )
     store.add_samples(store.series_id(a, "heart_rate", "x"), [(at, 61), (at + timedelta(seconds=1), 62)])
@@ -302,3 +308,42 @@ def test_copy_and_csv_export(tmp_path):
     store.export_csv(tmp_path / "all.zip")
     with zipfile.ZipFile(tmp_path / "all.zip") as archive:
         assert len(list(csv.DictReader(io.TextIOWrapper(archive.open("measurements.csv"), "utf-8")))) == 2
+
+
+def test_origins_readings_and_hours(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    at = datetime(2026, 1, 1, 8, tzinfo=UTC)
+    store.add_measurements(
+        [
+            Measurement(
+                id=f"w{i}",
+                metric="weight",
+                value=60 + i,
+                measured_at=at + timedelta(days=i),
+                source="apple_health",
+                person_id=p,
+                extra={"app": "Withings"},
+            )
+            for i in range(5)
+        ]
+        + [Measurement(id="b", metric="weight", value=61, measured_at=at, source="braun", person_id=p)]
+    )
+    origins = {o["origin"]: o["count"] for o in store.origins(p, ["weight"])}
+    assert origins == {"apple_health/Withings": 5, "braun": 1}
+
+    page = store.readings(p, ["weight"], None, 3)
+    assert [r["id"] for r in page] == ["w4", "w3", "w2"]
+    assert page[0]["origin"] == "apple_health/Withings"
+    older = store.readings(p, ["weight"], page[-1]["measured_at"], 10)
+    assert {r["id"] for r in older} == {"w1", "w0", "b"}
+
+    hr = store.series_id(p, "heart_rate", "apple_health")
+    store.add_samples(hr, [(at, 60), (at + timedelta(minutes=10), 70), (at + timedelta(hours=1), 80)])
+    hours = store.hours(p, "heart_rate", None, 10)
+    assert [(h["count"], h["mean"]) for h in hours] == [(1, 80), (2, 65)]
+    assert store.delete_hour(p, "heart_rate", hours[1]["hour"]) == 2
+    assert [h["count"] for h in store.hours(p, "heart_rate", None, 10)] == [1]
+    assert store.samples(hr, at - timedelta(hours=1), at + timedelta(hours=3)) == [
+        (at + timedelta(hours=1), 80)
+    ]
