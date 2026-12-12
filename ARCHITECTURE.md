@@ -195,6 +195,29 @@ Raspberry Pi.
   to settle during phase 1).
 - All database work runs in the executor, never in the event loop.
 
+### Duplicates across sources
+
+Apps forward readings to each other (Withings and Google Health to Apple
+Health), so one reading can arrive through two paths. Built in 0.2.0b4
+(`core/duplicates.py`):
+
+- An **origin** is a source plus, for an import, the app behind it
+  (`apple_health/Withings`).
+- Two readings are the same when they share person and metric, come from two
+  origins, are at most 5 minutes apart, and differ by at most 1% plus the
+  metric's resolution. Steps and sleep (one value per day) match on the local
+  day alone.
+- Settling a pair (person, metric, two origins) either keeps both, or keeps
+  one: the other side's copies are deleted, each logged in `changes`, and a row
+  in `rules` makes every later insert (import or collector) skip a copy of the
+  preferred origin, or replace a copy of the other one. Readings found under
+  one origin only are never touched, so years of Apple-only history stay.
+- Nothing is merged silently: the panel lists the pairs and the user decides.
+
+Minute means (`rollups_minute`) are written only for hours with more than 120
+samples. An Apple Watch measures every few minutes, so for it they copied each
+sample; dropping them halved the real database (28 to 13 MB).
+
 ## 6. Long-term statistics
 
 The store is the source of truth. HA statistics are a derived view, so the

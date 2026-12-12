@@ -1,6 +1,7 @@
 <script>
   import {
     mdiBluetooth,
+    mdiBroom,
     mdiChevronRight,
     mdiDatabaseExportOutline,
     mdiFileImportOutline,
@@ -10,7 +11,15 @@
   import FlowDialog from "./FlowDialog.svelte";
   import { age, SOURCE_NAMES as NAMES } from "./readings.js";
 
-  let { hass, sources, devices, now, t, onOpen, onChanged } = $props();
+  let { hass, sources, devices, imports, now, lang, t, onOpen, onChanged } = $props();
+
+  const appleStatus = $derived.by(() => {
+    const last = imports?.apple_health;
+    if (!last) return t("neverImported");
+    const n = Object.values(last.counts).reduce((a, b) => a + b, 0);
+    const date = new Date(last.at).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" });
+    return t("importedOn", { date, n: new Intl.NumberFormat(lang).format(n) });
+  });
 
   // { address? } while the add dialog is open
   let flow = $state(null);
@@ -78,14 +87,28 @@
   </li>
 </ul>
 
-<h2>{t("data")}</h2>
+<h2>{t("importedFiles")}</h2>
 <ul class="list">
   <li>
     <button class="row" onclick={() => onOpen("/settings/import")}>
       <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiFileImportOutline} /></svg></span>
       <span class="body">
-        <span class="name">{t("importFromApple")}</span>
-        <span class="meta">{t("importAppleMeta")}</span>
+        <span class="name">{t("importApple")}</span>
+        <span class="meta">{appleStatus}</span>
+      </span>
+      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
+    </button>
+  </li>
+</ul>
+
+<h2>{t("yourData")}</h2>
+<ul class="list">
+  <li>
+    <button class="row" onclick={() => onOpen("/settings/cleanup")}>
+      <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiBroom} /></svg></span>
+      <span class="body">
+        <span class="name">{t("cleanup")}</span>
+        <span class="meta">{t("cleanupMeta")}</span>
       </span>
       <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
     </button>

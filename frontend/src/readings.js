@@ -23,6 +23,18 @@ export const ROWS = [
 /** The board row a metric belongs to. */
 export const rowOf = (metric) => ROWS.find((row) => row.metrics.includes(metric));
 
+/** A metric's name, blood pressure halves included. */
+export const metricLabel = (metric, t) =>
+  metric.startsWith("blood_pressure") ? t(metric) : t(rowOf(metric)?.key ?? metric);
+
+/** Where readings came from, such as "Apple Health (Withings)" for an app behind an import. */
+export function originLabel(origin, t) {
+  const cut = origin.indexOf("/");
+  const source = cut < 0 ? origin : origin.slice(0, cut);
+  const name = source === "apple_health" ? t("appleHealth") : (SOURCE_NAMES[source] ?? source);
+  return cut < 0 ? name : `${name} (${origin.slice(cut + 1)})`;
+}
+
 /** The latest reading of one row for one person, or null. */
 export function cell(latest, personId, row, lang) {
   const found = row.metrics.map((m) => latest.find((r) => r.person_id === personId && r.metric === m));

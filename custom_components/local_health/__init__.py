@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
+from homeassistant.util import dt as dt_util
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 
@@ -42,7 +43,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) -> bool:
     """Open the store, take over legacy devices, start devices and collection, show the panel."""
-    store = await hass.async_add_executor_job(Store, hass.config.path(DATABASE))
+    tz = dt_util.get_default_time_zone()
+    store = await hass.async_add_executor_job(Store, hass.config.path(DATABASE), tz)
     entry.runtime_data = LocalHealthData(store, Collector(hass, store))
     imported = await async_import_legacy(hass, entry, store)
     await async_merge_import_duplicates(hass, entry, store)

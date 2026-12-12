@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import tempfile
@@ -116,6 +117,8 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
     try:
         await hass.async_add_executor_job(work)
         job["state"] = "done"
+        summary = {"at": dt_util.utcnow().isoformat(), "person_id": person_id, "counts": counts}
+        await hass.async_add_executor_job(store.set_setting, "import_apple_health", json.dumps(summary))
     except Exception as err:  # noqa: BLE001  the panel shows why; the log has the trace
         _LOGGER.exception("Import failed")
         job["state"], job["error"] = "failed", str(err)

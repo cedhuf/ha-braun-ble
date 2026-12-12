@@ -42,6 +42,9 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 #### Unreleased
 
 - **Export**: Settings > Export downloads your data as CSV files (everyone or one person) or the whole SQLite database.
+- **Clean up duplicates**: when an app shares its readings with another (Withings with Apple Health, Google Health with Apple Health), the same reading arrives twice. Settings > Clean up duplicates lists them per pair of sources; keep one side for a measurement or for all of them, or keep both. The copies are deleted (the change log keeps them) and a rule sets later ones aside, at import and from integrations.
+- **Settings reorganised**: integrations, devices, imported files (with the date of the last import), then your data (clean up, export).
+- **Smaller database**: minute means are now kept only for hours denser than two readings a minute. An Apple Health import drops from about 28 MB to about 13 MB, once, at the first start.
 - **Apple Health import fix**: a night of sleep counted only from midnight, the evening part went to the day before. Import the same export again to correct it.
 
 #### 0.2.0b3

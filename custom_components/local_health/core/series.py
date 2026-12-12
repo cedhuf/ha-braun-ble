@@ -14,6 +14,8 @@ import zlib
 
 HOUR_MS = 3_600_000
 MINUTE_MS = 60_000
+# Minute means are kept only for hours denser than this; sparser hours are cheaper read raw.
+DENSE_HOUR = 120
 _VERSION = 1
 
 Sample = tuple[int, int]

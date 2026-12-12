@@ -11,7 +11,7 @@
 >
 > If you would rather have Braun Health BLE stay a simple integration of its own, tell me in the [issues](https://github.com/cedhuf/ha-braun-ble/issues). Maintaining two integrations is a lot of work, though, and so far I see no good reason not to upgrade.
 
-Sick of vendor apps that are bad or no longer maintained? Of handing your vitals to a vendor cloud that can shut down, or that won't let you export your data when and where you want? Go local first.
+Sick of vendor apps that are bad or no longer maintained? Of handing your vitals to a vendor cloud that can shut down, or that won't let you export your data when and where you want? (We see you, Withings 👀) Go local first.
 
 **Local Health** keeps your household's health measurements in Home Assistant, with no time limit:
 
@@ -97,6 +97,12 @@ Each person's page has a chart for every measurement they have, over 7 days, 30 
 On the iPhone, open **Health**, tap your picture, then **Export All Health Data**, and keep the zip. In the panel, open **Settings** > **Import** > **Apple Health**, choose the person and the file, then **Import**. It runs in the background and shows its progress.
 
 Imported: heart rate, resting heart rate, HRV, SpO₂, respiratory rate, weight, body fat, VO₂ max, blood pressure, body temperature, steps per day and sleep per night. Importing the same export again adds nothing twice. Imported data is not added to Home Assistant's long-term statistics yet.
+
+---
+
+## 🧹 Cleaning up duplicates
+
+Apps share their readings with each other: Withings sends your weight to Apple Health, Google Health sends SpO₂ there too. Import Apple Health while Withings is linked, and the same weighing arrives twice. **Settings** > **Clean up duplicates** finds readings of the same measurement, less than 5 minutes apart with the same value (or the same day, for steps and sleep), under two sources. For each pair of sources, keep one side for one measurement or for all of them, or keep both. Copies are deleted (the change log keeps them), and a rule sets later ones aside as they arrive. Rules are listed on the same page and can be removed.
 
 ---
 

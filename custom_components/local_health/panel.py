@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import json
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +46,9 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_onboarded,
             ws_subscribe,
             ws_import_subscribe,
+            ws_duplicates,
+            ws_settle,
+            ws_unsettle,
         ):
             websocket_api.async_register_command(hass, command)
         hass.http.register_view(ImportView())
@@ -88,10 +92,23 @@ async def ws_overview(
     if (data := _data(hass, connection, msg)) is None:
         return
     store = data.store
-    persons, latest, onboarded = await hass.async_add_executor_job(
-        lambda: (store.persons(), store.latest(), store.setting("onboarded") == "1")
+    persons, latest, onboarded, imported = await hass.async_add_executor_job(
+        lambda: (
+            store.persons(),
+            store.latest(),
+            store.setting("onboarded") == "1",
+            store.setting("import_apple_health"),
+        )
     )
-    connection.send_result(msg["id"], {"persons": persons, "latest": latest, "onboarded": onboarded})
+    connection.send_result(
+        msg["id"],
+        {
+            "persons": persons,
+            "latest": latest,
+            "onboarded": onboarded,
+            "imports": {"apple_health": json.loads(imported) if imported else None},
+        },
+    )
 
 
 @websocket_api.websocket_command(
@@ -257,4 +274,91 @@ def ws_subscribe(
         connection.send_message(websocket_api.event_message(msg["id"], {}))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_UPDATED, forward)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): "local_health/duplicates"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_duplicates(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Readings stored under two origins, with a few examples each, and the rules already set."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    store = data.store
+    groups, rules = await hass.async_add_executor_job(lambda: (store.duplicates(), store.rules()))
+
+    def example(pair: tuple[dict[str, Any], dict[str, Any]]) -> dict[str, Any]:
+        a, b = pair
+        return {"at": a["measured_at"], "a": a["value"], "b": b["value"]}
+
+    connection.send_result(
+        msg["id"],
+        {
+            "groups": [
+                {
+                    "person_id": g.person_id,
+                    "metric": g.metric,
+                    "origin_a": g.origin_a,
+                    "origin_b": g.origin_b,
+                    "count": len(g.pairs),
+                    "examples": [example(p) for p in g.pairs[-3:]],
+                }
+                for g in groups
+            ],
+            "rules": rules,
+        },
+    )
+
+
+_PAIR = {
+    vol.Required("person_id"): str,
+    vol.Required("metric"): vol.In(METRICS),
+    vol.Required("origin_a"): str,
+    vol.Required("origin_b"): str,
+}
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/duplicates/settle",
+        vol.Required("items"): [{**_PAIR, vol.Required("preferred"): vol.Any(None, str)}],
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_settle(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Keep both origins of each pair, or one: its duplicates are dropped now and from now on."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    store = data.store
+    try:
+        dropped = await hass.async_add_executor_job(
+            lambda: sum(
+                store.settle(i["person_id"], i["metric"], i["origin_a"], i["origin_b"], i["preferred"])
+                for i in msg["items"]
+            )
+        )
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
+    connection.send_result(msg["id"], {"dropped": dropped})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "local_health/duplicates/unsettle", **_PAIR})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_unsettle(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Forget a rule; the readings it dropped stay dropped."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    await hass.async_add_executor_job(
+        data.store.unsettle, msg["person_id"], msg["metric"], msg["origin_a"], msg["origin_b"]
+    )
     connection.send_result(msg["id"])

@@ -1,6 +1,6 @@
 <script>
   import { onMount } from "svelte";
-  import { rowOf } from "./readings.js";
+  import { metricLabel } from "./readings.js";
 
   let { hass, people, lang, t, onChanged } = $props();
 
@@ -12,7 +12,6 @@
 
   const busy = $derived(status?.phase === "sending" || status?.phase === "reading");
   const number = $derived(new Intl.NumberFormat(lang));
-  const label = (metric) => (metric.startsWith("blood_pressure") ? t(metric) : t(rowOf(metric)?.key ?? metric));
 
   onMount(() => {
     const unsubscribe = hass.connection.subscribeMessage(
@@ -57,7 +56,6 @@
 </script>
 
 <section class="card">
-  <h2>{t("importApple")}</h2>
   <p>{t("importIntro")}</p>
   <p>{t("importHow")}</p>
   <p class="muted">{t("importWhat")}</p>
@@ -94,7 +92,7 @@
         {#if counts.length}
           <ul>
             {#each counts as [metric, n] (metric)}
-              <li><span>{label(metric)}</span><span>{number.format(n)}</span></li>
+              <li><span>{metricLabel(metric, t)}</span><span>{number.format(n)}</span></li>
             {/each}
           </ul>
         {:else}
@@ -111,11 +109,6 @@
     background: var(--card-background-color);
     border: 1px solid var(--divider-color);
     border-radius: var(--ha-card-border-radius, 12px);
-  }
-  h2 {
-    margin: 0 0 8px;
-    font-size: 1.125rem;
-    font-weight: 500;
   }
   p {
     margin: 0 0 10px;
