@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers import config_validation as cv
+from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 
 from .collector import Collector
 from .const import CONF_DISABLED, DATABASE, DOMAIN, SUBENTRY_DEVICE
@@ -57,11 +57,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) 
             await device.async_import(kept["pending"], kept["latest"], kept["last_synced"])
         entry.runtime_data.devices[subentry.subentry_id] = device
 
+    _async_remove_stale_entities(hass, entry)
+    for flow in hass.config_entries.flow.async_progress_by_handler(DOMAIN):
+        if flow["context"].get("unique_id") in {d.address for d in entry.runtime_data.devices.values()}:
+            hass.config_entries.flow.async_abort(flow["flow_id"])
     await entry.runtime_data.collector.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await async_register_panel(hass)
     return True
+
+
+@callback
+def _async_remove_stale_entities(hass: HomeAssistant, entry: LocalHealthConfigEntry) -> None:
+    """Drop the entities of people taken off a device."""
+    ent_reg = er.async_get(hass)
+    for subentry_id, device in entry.runtime_data.devices.items():
+        kind = device.profile.kind
+        keys = [d.key for d in (*kind.device_sensors, *device.profile.common_sensors)]
+        expected = {f"{device.address}_{key}" for key in (*keys, "pending", "ignore")}
+        for person in device.people:
+            prefix = f"{device.address}_{person['person_id']}_"
+            expected |= {prefix + d.key for d in kind.person_sensors} | {prefix + "assign"}
+        for entity in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+            if entity.config_subentry_id == subentry_id and entity.unique_id not in expected:
+                ent_reg.async_remove(entity.entity_id)
 
 
 async def _async_reload(hass: HomeAssistant, entry: LocalHealthConfigEntry) -> None:

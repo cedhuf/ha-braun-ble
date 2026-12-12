@@ -130,7 +130,10 @@ async def async_import_legacy(
                 suggested_object_id=entity.entity_id.split(".", 1)[1],
                 config_entry=entry,
                 config_subentry_id=existing.subentry_id,
-                disabled_by=er.RegistryEntryDisabler.USER if entity.disabled_by else None,
+                # Disabled with the old entry means nothing once the device is imported.
+                disabled_by=None
+                if entity.disabled_by in (None, er.RegistryEntryDisabler.CONFIG_ENTRY)
+                else entity.disabled_by,
             )
 
         for sub_id, pid in people.items():

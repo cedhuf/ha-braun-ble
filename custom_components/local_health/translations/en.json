@@ -4,11 +4,17 @@
       "user": {
         "title": "Local Health",
         "description": "Keep every health measurement in a local database, in your Home Assistant configuration folder."
+      },
+      "bluetooth_confirm": {
+        "title": "{name} is in range",
+        "description": "Add it to Local Health from the [Local Health panel](/local-health/sources): it asks who uses it and, if needed, its PIN."
       }
     },
     "abort": {
-      "already_configured": "Local Health is already set up: add the device from the Local Health panel."
-    }
+      "already_configured": "This device is already in Local Health.",
+      "add_in_panel": "Open the [Local Health panel](/local-health/sources) to add {name}."
+    },
+    "flow_title": "{name}"
   },
   "config_subentries": {
     "device": {
