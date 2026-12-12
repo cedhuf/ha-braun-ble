@@ -38,6 +38,11 @@ device drivers (Braun ThermoScan and ExactFit first, an open bracelet later) and
 automatic collection from health integrations already installed. Every reading
 stays on the user's own hardware.
 
+README pitch, draft kept for the public README (Cedric, 2026-12-12): "Sick of
+bad and unmaintained vendor apps, or of giving your data to vendor clouds that
+can shut their servers or stop you exporting your data when and where you want?
+Go local first with Local Health!"
+
 ## Operating Context
 
 - Opened from the HA sidebar, the HA companion app on phones, or a standalone
