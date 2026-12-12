@@ -17,7 +17,8 @@ Sick of vendor apps that are bad or no longer maintained? Of handing your vitals
 
 - **Its own devices**, read over local Bluetooth: Braun ThermoScan and ExactFit, with more to come.
 - **Your other health integrations** (Withings, Google Health and others): link their sensors and every value is kept, instead of what the recorder still holds.
-- **A sidebar panel**: the whole family on one board, a page per person, readings to attribute.
+- **A sidebar panel**: the whole family on one board, a page per person with a chart for each measurement, readings to attribute.
+- **Imports**: years of history from an Apple Health export.
 
 Integrations Local Health recognises today are Withings and Google Health, plus weight and heart rate sensors from any integration: see [docs/integrations.md](docs/integrations.md). To add another one, open an issue first, the document explains why.
 
@@ -60,7 +61,7 @@ Manual installation: copy `custom_components/local_health` from a [release](http
 
 ## 🔄 Adding a Device
 
-Open the **Local Health** panel, then the sources and devices page (top right). A supported device in range is listed with an **Add** button, and Home Assistant also shows it under **Discovered**. **Add a device** works for one not seen yet.
+Open the **Local Health** panel, then **Settings** (cog, top right). A supported device in range is listed with an **Add** button, and Home Assistant also shows it under **Discovered**. **Add a device** works for one not seen yet.
 
 > [!IMPORTANT]
 > A ThermoScan **must** be put into pairing mode from the **powered-off** state: hold the power button for about 5 seconds until the display turns **blue** with **`bt`** flashing. Then type the 6-digit PIN it shows.
@@ -83,8 +84,23 @@ Each person gets per-device sensors (latest reading) and long-term statistics `l
 
 Events for automations: `local_health_measurement`, `local_health_attribution`, `local_health_ignored`, `local_health_failed_reading`.
 
-### Apple Health (HealthKit)
-See [docs/apple-health-setup.md](docs/apple-health-setup.md) to log temperatures into the iOS Health app with Apple Shortcuts.
+---
+
+## 📈 Charts
+
+Each person's page has a chart for every measurement they have, over 7 days, 30 days, a year or everything. Steps and sleep show one bar per day; heart rate shows hourly means up to a month and daily means beyond. **Edit** reorders or hides charts, and the layout follows your Home Assistant user.
+
+---
+
+## 📥 Importing Apple Health
+
+On the iPhone, open **Health**, tap your picture, then **Export All Health Data**, and keep the zip. In the panel, open **Settings** > **Import** > **Apple Health**, choose the person and the file, then **Import**. It runs in the background and shows its progress.
+
+Imported: heart rate, resting heart rate, HRV, SpO₂, respiratory rate, weight, body fat, VO₂ max, blood pressure, body temperature, steps per day and sleep per night. Importing the same export again adds nothing twice. Imported data is not added to Home Assistant's long-term statistics yet.
+
+### Sending readings to Apple Health
+
+The other direction: see [docs/apple-health-setup.md](docs/apple-health-setup.md) to log temperatures into the iOS Health app with Apple Shortcuts.
 
 ---
 
@@ -94,7 +110,10 @@ What is known about each device, with captured bytes and evidence levels:
 
 - [ThermoScan 7+ Connect (IRT6575)](docs/irt6575-support.md): supported.
 - [ExactFit 5 Connect (BUA6350)](docs/bua6350-support.md): experimental.
+- [Recognised integrations](docs/integrations.md): which sensors of other integrations Local Health keeps.
 - [Scope policy](docs/scope-policy.md): what the integration will not do, such as firmware updates.
+- [Architecture](ARCHITECTURE.md): storage, model and what is built so far.
+- [Changelog](CHANGELOG.md).
 
 ---
 

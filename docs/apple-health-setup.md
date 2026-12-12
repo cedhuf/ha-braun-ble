@@ -33,11 +33,15 @@ Whenever a new measurement arrives in Home Assistant, an actionable push notific
 In Home Assistant, configure an automation to send a notification linking to the shortcut:
 
 ```yaml
-alias: "Braun BLE - Log to Apple Health"
+alias: "Local Health - Log temperature to Apple Health"
 description: "Send push notification to iPhone with a direct shortcut link"
 trigger:
   - platform: event
     event_type: local_health_measurement
+condition:
+  # The event also fires for blood pressure readings.
+  - condition: template
+    value_template: "{{ trigger.event.data.temperature is defined }}"
 action:
   - service: notify.notify
     data:

@@ -1,7 +1,8 @@
 # Local Health: architecture note
 
-Status: proposal, 2026-12-12. No code yet. Written to hand over to the agent that
-will build it; every decision marked **Open** must be settled with Cédric first.
+Status: in beta (0.2.0b3), 2026-12-12. Written first as a proposal; each
+section now says what is built and what is still planned. Every decision marked
+**Open** must be settled with Cédric first.
 
 ## 1. Goal
 
@@ -165,7 +166,11 @@ Benchmark on 2026-12-12: one week of 1 Hz heart rate for one person.
 | Hourly compressed blocks | 0.11 MB | ~0.3 GB |
 
 The test used random values; real heart rate changes little from one second to
-the next and should compress better. Inserts reached 2 M rows/s and a one-day
+the next and should compress better.
+
+Real data, 2026-12-12: a nine-year Apple Health export (874,000 heart rate
+samples, 21,000 discrete measurements, 4,500 daily steps and sleep rows) imports
+in 17 s on a laptop into a 28 MB database; importing it again adds nothing. Inserts reached 2 M rows/s and a one-day
 range query took 2 ms on the narrow table: speed is not the constraint, size is.
 Still to measure: compression on real data, and block decompression cost on a
 Raspberry Pi.
@@ -317,20 +322,51 @@ other integration.
 
 ## 9. Imports and export
 
-- **Apple Health**: `export.xml` from the Health app. Stream-parse it (the file is
-  several GB uncompressed); map record types (`HKQuantityTypeIdentifierHeartRate`,
-  `...BodyMass`, `HKCategoryTypeIdentifierSleepAnalysis`...) to metrics; keep
-  `sourceName` in `extra`.
+- **Apple Health** (built, 0.2.0b3, `importers/apple_health.py`): the zip from
+  the Health app, read without unzipping, `export.xml` stream-parsed (1.8 GB
+  uncompressed on a real export). Mapping:
+  - heart rate goes to a dense series, rounded to the series resolution (some
+    sources write fractional bpm);
+  - resting heart rate, HRV (SDNN), SpO₂, respiratory rate, weight, body fat,
+    VO₂ max, blood pressure and body temperature become measurements, with
+    `sourceName` in `extra`;
+  - steps and sleep are summed per day and per source, and the largest total is
+    kept (iPhone and Watch count the same steps); a night belongs to the day one
+    wakes up;
+  - records repeated inside a correlation or a workout are skipped.
+  Sleep stages (core, deep, REM, awake) are in the export but only the nightly
+  total is kept today (question 6).
+- **Upload**: the panel posts the raw zip to `/api/local_health/import` (admin
+  only), streamed to a temporary file. HA's `file_upload` is not used: it caps
+  files at 100 MB and a Takeout export is several hundred.
 - **Google Health / Fitbit Takeout**: per-type CSV folders. Known traps found on a
   real export: sleep sessions appear twice (`sleep_session_v1` and `v2`
   algorithms, keep one); minute calories before the user owned a device are
   basal-rate filler (about 1.05 kcal/min), not measurements.
-- Imports run as a background job with progress in the panel, are idempotent
-  (deduplication by `id`), and backfill statistics at the end.
-- **Export**: action `local_health.export` and a panel button, CSV or JSON per
-  person and period, in canonical units with `measured_at` in ISO 8601.
+- Imports run as a background job with progress in the panel
+  (`local_health/import/subscribe`) and are idempotent (deduplication by `id`).
+  **Not built yet**: backfilling HA long-term statistics from imported data, and
+  the Google Takeout importer.
+- **Export** (not built yet): action `local_health.export` and a panel button,
+  CSV or JSON per person and period, in canonical units with `measured_at` in
+  ISO 8601.
 
 ## 10. Panel
+
+Built in 0.2.0b3:
+
+- **Home**: readings waiting for a person (admins), then the family board with
+  each person's latest values.
+- **Person page**: one chart per metric with data (ECharts, loaded as a separate
+  chunk), over 7 days, 30 days, a year or everything. Discrete readings are
+  lines, steps and sleep are daily bars, dense series are hourly means up to a
+  month and daily means beyond. *Edit* reorders and hides charts; the layout is
+  saved in HA user data (`frontend/set_user_data`, key `local_health`).
+- **Settings** (admins): short lists of integrations, devices and imports, each
+  opening its own page (linked sensors, device details and people, Apple Health
+  import).
+
+The original plan follows.
 
 - Registered by the integration as a sidebar panel ("Santé" / "Health"),
   admin-configurable visibility per HA user.
@@ -483,12 +519,17 @@ worth covering later.
 
 1. Core: model, SQLite store (measurements, blocks, rollups, backup hooks),
    statistics recompute, export. Braun moved in as the first driver; tests ported
-   from `ha-braun-ble/tests`.
+   from `ha-braun-ble/tests`. **Done, except export.**
 2. Panel: overview, metric detail, blood pressure view, devices page with the
-   pairing wizard (Braun configurable from the panel only).
-3. Sources page and collector for installed integrations (section 7).
-4. Importers (Apple Health, Google Takeout).
+   pairing wizard (Braun configurable from the panel only). **Done: overview,
+   person charts, devices and pairing. Not built: metric detail, blood pressure
+   view.**
+3. Sources page and collector for installed integrations (section 7). **Done**;
+   recognised integrations are listed in `docs/integrations.md`.
+4. Importers (Apple Health, Google Takeout). **Apple Health done; Google Takeout
+   not started.**
 5. Repository rename and migration of `ha_braun_ble` entries (section 11).
+   **Migration done; rename not yet.**
 6. ESPBand driver, in step with the band's firmware.
 
 ## 16. Decisions
@@ -515,3 +556,7 @@ worth covering later.
    (section 5).
 5. Whether backfilling older HA long-term statistics at link time is on or off
    by default (section 7).
+6. Sleep stages: Apple Health and Google Takeout exports carry a timeline of
+   stages per night, enough for a hypnogram. Where to store it (a dense series of
+   stage codes, or one measurement per stage interval) is not decided. HA
+   integrations expose only nightly totals.
