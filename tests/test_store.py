@@ -271,7 +271,9 @@ def test_drop_daily_except_keeps_listed_rows_and_logs(tmp_path):
                 person_id=person,
             )
         )
-    assert store.drop_daily_except(person, "apple_health", "steps", {"d0", "d2"}) == 1
+    span = (day + timedelta(days=1), day + timedelta(days=2))
+    # d0 is outside the new export's span: kept even though the export lacks it.
+    assert store.drop_daily_except(person, "apple_health", "steps", {"d2"}, span) == 1
     left = store.measurements(person, "steps", day, day + timedelta(days=5))
     assert sorted(m.id for m in left) == ["d0", "d2"]
 

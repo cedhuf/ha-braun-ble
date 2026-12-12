@@ -762,12 +762,15 @@ class Store:
             for r in rows
         ]
 
-    def drop_daily_except(self, person_id: str, source: str, metric: str, keep: set[str]) -> int:
-        """Delete a source's daily rows of one metric that a fresh computation no longer has; logged."""
+    def drop_daily_except(
+        self, person_id: str, source: str, metric: str, keep: set[str], span: tuple[datetime, datetime]
+    ) -> int:
+        """Delete a source's daily rows of one metric within span that a fresh computation no longer has."""
         with self._lock, self._transaction():
             rows = self._db.execute(
-                "SELECT * FROM measurements WHERE person_id = ? AND source = ? AND metric = ?",
-                (person_id, source, metric),
+                "SELECT * FROM measurements WHERE person_id = ? AND source = ? AND metric = ?"
+                " AND measured_at BETWEEN ? AND ?",
+                (person_id, source, metric, to_ms(span[0]), to_ms(span[1])),
             ).fetchall()
             stale = [row for row in rows if row["id"] not in keep]
             for row in stale:

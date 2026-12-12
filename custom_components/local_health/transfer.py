@@ -110,10 +110,13 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
         for m in rows:
             if store.put_daily(m):
                 counts[m.metric] = counts.get(m.metric, 0) + 1
-        # An export holds the whole history, so days it no longer has come from an earlier import.
-        for metric in (*apple_health.DAILY.values(), "sleep_session"):
-            keep = {m.id for m in rows if m.metric == metric}
-            store.drop_daily_except(person_id, apple_health.SOURCE, metric, keep)
+        # Days inside the export's span that it no longer has come from an earlier import;
+        # days outside it are kept, an export from a new phone may hold only recent months.
+        if result.days:
+            span = (min(result.days.values()), max(result.days.values()))
+            for metric in (*apple_health.DAILY.values(), "sleep_session"):
+                keep = {m.id for m in rows if m.metric == metric}
+                store.drop_daily_except(person_id, apple_health.SOURCE, metric, keep, span)
         for night, (app, segments) in apple_health.nights(result).items():
             store.put_sleep(person_id, night, f"{apple_health.SOURCE}/{app}", segments)
 
