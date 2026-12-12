@@ -160,8 +160,10 @@ def test_daily_values_keep_one_row_per_day(store):
         )
 
     assert store.put_daily(steps(1200, 0))
+    assert store.put_daily(steps(4300, 0))
+    assert not store.put_daily(steps(4300, 0))
+    # A row stored under an older timestamp moves to the new one.
     assert store.put_daily(steps(4300, 90))
-    assert not store.put_daily(steps(4300, 95))
     rows = store.measurements(person, "steps", T0, T0 + timedelta(days=1))
     assert [(r.value, r.measured_at) for r in rows] == [(4300, T0 + timedelta(minutes=90))]
     assert store.last_values() == {"sensor.steps": 4300}

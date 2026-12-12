@@ -282,7 +282,10 @@ Limits to state in the panel, not hide:
   minutes and gives daily totals and daily resting heart rate, not minute data.
   Fine-grained history comes from the importers (section 9).
 - For third-party entities, `measured_at` is the HA state change time unless the
-  entity carries a timestamp attribute that the mapping table knows.
+  entity carries a timestamp attribute that the mapping table knows. A value
+  recognised as daily (a day's total, a night's sleep, a daily resting heart
+  rate) is one row per day, dated at local midnight like Apple Health's daily
+  summaries, so duplicate detection pairs the two.
 - Identical consecutive values do not produce a state change in HA, so they are
   not seen. Acceptable for daily totals; this is why first-party drivers emit
   events instead (section 8).

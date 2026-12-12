@@ -274,7 +274,8 @@ class Store:
             cursor = self._db.execute(
                 "INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT(id) DO UPDATE SET value = excluded.value, measured_at = excluded.measured_at,"
-                " received_at = excluded.received_at WHERE value != excluded.value",
+                " received_at = excluded.received_at"
+                " WHERE value != excluded.value OR measured_at != excluded.measured_at",
                 (
                     measurement.id,
                     measurement.person_id,

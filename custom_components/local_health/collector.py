@@ -213,7 +213,10 @@ class Collector:
             _LOGGER.debug("Skipping %s: %s", state.entity_id, err)
             return None
         at = state.last_changed
-        key = dt_util.as_local(at).date().isoformat() if link["daily"] else str(int(at.timestamp() * 1000))
+        if link["daily"]:
+            # A daily value belongs to its day, stamped at midnight like the Apple Health daily summaries.
+            at = dt_util.start_of_local_day(dt_util.as_local(at))
+        key = at.date().isoformat() if link["daily"] else str(int(at.timestamp() * 1000))
         return Measurement(
             id=f"{state.entity_id}@{key}",
             metric=link["metric"],
