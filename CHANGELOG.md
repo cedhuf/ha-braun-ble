@@ -39,6 +39,11 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### 0.2.0b3
+
+- **Import from Apple Health**: Settings > Import > Apple Health. Choose the person and the zip exported from the Health app; the import runs in the background with its progress shown. Heart rate, resting heart rate, HRV, SpO₂, respiratory rate, weight, body fat, VO₂ max, blood pressure, temperature, steps per day and sleep per night. Importing the same export again adds nothing twice.
+- **Heart rate on the charts**, shown as hourly means up to a month and daily means beyond.
+
 #### 0.2.0b2
 
 - **Charts on each person's page**: one chart per measurement, over 7 days, 30 days, a year or everything. Steps and sleep show one bar per day. *Edit* reorders or hides charts; the layout follows your Home Assistant user.
