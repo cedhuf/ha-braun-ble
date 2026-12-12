@@ -1,0 +1,46 @@
+# Changelog
+
+## 0.2.0 (beta)
+
+> [!WARNING]
+> **Work in progress, early stage.** Braun Health BLE is becoming Local Health. If you want to keep the simpler Braun Health BLE for your devices, do not upgrade: stay on 0.1.21.
+>
+> If you would rather have Braun Health BLE stay a simple integration of its own, tell me in the issues. Maintaining two integrations is a lot of work, though, and so far I see no good reason not to upgrade.
+
+**Braun Health BLE is becoming Local Health**: one integration that keeps your household's vitals in Home Assistant, with a real history and no time limit, from its own devices and from your other health integrations, in a sidebar panel.
+
+Braun Health BLE kept hourly averages and the last reading; every individual measurement was lost. Local Health stores each one.
+
+### Before installing
+
+- **Make a Home Assistant backup.** On first start, Local Health imports your Braun devices and then **deletes the Braun Health BLE entries**. There is no going back without the backup.
+- Once Home Assistant has restarted, a repair asks you to remove Braun Health BLE in HACS. It no longer appears under Settings > Devices & services, which is expected.
+
+### What moves over
+
+- Each Braun device, with its keys (no new pairing), its people, its A/B buttons, its notified phones and its pending measurements.
+- Entity ids stay the same, so dashboards and automations using them keep working.
+- Long-term statistics are copied to `local_health:<person>_<metric>`; *Statistics graph* cards that used the old `ha_braun_ble:` ids need updating. They are also copied into the Local Health database, one reading per hour.
+- People become Local Health people, linked to their Home Assistant person when they had one.
+
+### What changes
+
+- Events are now `local_health_measurement`, `local_health_attribution`, `local_health_ignored` and `local_health_failed_reading`. Automations listening to `ha_braun_ble_*` events need updating.
+- The service is now `local_health.sync`.
+- Devices are added, configured, turned off and removed from the Local Health panel (or the integration page). A device in range still shows under Discovered.
+
+### New
+
+- **Sidebar panel**: the household's latest measurements, a page per person, first-run setup.
+- **Health integrations**: Local Health finds health sensors of Withings, Google Health and others, and keeps the ones you link, with what the recorder still holds.
+- **Local storage**: a SQLite database in your configuration folder, included in Home Assistant backups.
+
+Please report anything odd in the issues, with the logs filtered on `local_health`.
+
+### Changes during the beta
+
+#### 0.2.0b2
+
+- **Charts on each person's page**: one chart per measurement, over 7 days, 30 days, a year or everything. Steps and sleep show one bar per day. *Edit* reorders or hides charts; the layout follows your Home Assistant user.
+- **Settings reworked**: short lists of integrations and devices, with a page for each one.
+- **Recognised integrations** are listed in [docs/integrations.md](https://github.com/cedhuf/ha-braun-ble/blob/local-health/docs/integrations.md). To get another one recognised, open an issue first: the page explains why.
