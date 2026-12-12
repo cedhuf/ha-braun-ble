@@ -112,3 +112,18 @@ def test_same_time_different_values_are_both_kept():
 def test_naive_time_is_refused():
     with pytest.raises(ValueError):
         Measurement(id="x", metric="weight", value=80, measured_at=datetime(2026, 1, 1), source="test")
+
+
+def test_pause_holds_writes_until_resume(store):
+    import threading
+
+    store.pause()
+    done = threading.Event()
+    writer = threading.Thread(target=lambda: (store.add_person("Late"), done.set()))
+    writer.start()
+    assert not done.wait(0.2)
+    store.resume()
+    assert done.wait(2)
+    writer.join()
+    store.resume()
+    assert [p["name"] for p in store.persons()] == ["Late"]

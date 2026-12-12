@@ -90,6 +90,7 @@ class Store:
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        self._paused = False
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
@@ -122,10 +123,18 @@ class Store:
         with self._lock:
             self._db.close()
 
-    def checkpoint(self) -> None:
-        """Fold the WAL into the main file, so a file copy is complete on its own."""
-        with self._lock:
-            self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    def pause(self) -> None:
+        """Fold the WAL into the main file and hold every write until resume()."""
+        # shortcut: writers block in their executor thread during a backup;
+        # buffer them once sources write often
+        self._lock.acquire()
+        self._paused = True
+        self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+    def resume(self) -> None:
+        if self._paused:
+            self._paused = False
+            self._lock.release()
 
     def _log(self, operation: str, target: str, before: Any, after: Any) -> None:
         self._db.execute(

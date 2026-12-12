@@ -1,0 +1,10 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Local Health",
+        "description": "Keep every health measurement in a local database, in your Home Assistant configuration folder."
+      }
+    }
+  }
+}

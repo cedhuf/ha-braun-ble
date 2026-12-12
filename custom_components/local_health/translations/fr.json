@@ -1,0 +1,10 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Local Health",
+        "description": "Conserve chaque mesure de santé dans une base de données locale, dans le dossier de configuration de Home Assistant."
+      }
+    }
+  }
+}
