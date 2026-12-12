@@ -52,6 +52,7 @@ from .const import (
     EVENT_BRAUN_MEASUREMENT,
     SUBENTRY_PERSON,
 )
+from .hourly import add_reading
 from .kinds import Statistic
 from .messages import text
 from .models import BraunModelProfile, SUPPORTED_MODELS, get_model_profile_by_name
@@ -91,6 +92,8 @@ class BraunDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         # Measurements waiting to be attributed, oldest first
         self.pending: list[dict[str, Any]] = []
+        # Readings behind each hourly statistic row: {statistic_id: {hour: [count, total]}}
+        self.hourly: dict[str, dict[str, list[float]]] = {}
 
         # In-memory sensor state cache
         self.data: dict[str, Any] = {
@@ -112,6 +115,7 @@ class BraunDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.pending = stored.get("pending", [])
         self.data["latest_record"] = stored.get("latest_record", {})
         self.data["last_synced"] = stored.get("last_synced")
+        self.hourly = stored.get("hourly", {})
         for record in self.pending:
             record.setdefault("id", _record_id(record))
         self._async_update_pending_notification()
@@ -249,6 +253,7 @@ class BraunDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "pending": self.pending,
                 "latest_record": self.data["latest_record"],
                 "last_synced": self.data["last_synced"],
+                "hourly": self.hourly,
             }
         )
 
@@ -333,6 +338,7 @@ class BraunDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         hour = datetime.fromisoformat(record["timestamp"]).replace(minute=0, second=0, microsecond=0)
         for statistic in self.profile.kind.statistics:
             await self._async_add_statistic(person, statistic, hour, record[statistic.field])
+        await self._async_save()
 
     async def _async_add_statistic(
         self, person: ConfigSubentry, statistic: Statistic, hour: datetime, value: float
@@ -348,11 +354,11 @@ class BraunDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             None,
             {"mean", "min", "max"},
         )
-        low = high = mean = value
-        if rows := existing.get(statistic_id):
-            low, high = min(rows[0]["min"], value), max(rows[0]["max"], value)
-            # ponytail: mean of the stored mean and the new value, exact only for two per hour
-            mean = (rows[0]["mean"] + value) / 2
+        rows = existing.get(statistic_id)
+        tallies = self.hourly.setdefault(statistic_id, {})
+        tallies[hour.isoformat()], row = add_reading(
+            tallies.get(hour.isoformat()), rows[0] if rows else None, value
+        )
         async_add_external_statistics(
             self.hass,
             StatisticMetaData(
@@ -364,7 +370,7 @@ class BraunDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 unit_class=statistic.unit_class,
                 unit_of_measurement=statistic.unit,
             ),
-            [StatisticData(start=hour, mean=mean, min=low, max=high)],
+            [StatisticData(start=hour, **row)],
         )
 
     def _async_dispatch_measurement_event(self, record: dict[str, Any]) -> None:
