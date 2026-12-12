@@ -54,12 +54,22 @@ class ImportView(HomeAssistantView):
             return self.json_message("Local Health is not loaded", 503)
         if hass.data.get(_JOB, {}).get("state") == "running":
             return self.json_message("An import is already running", 409)
+        # Claimed before the upload, which takes a while: a second click is refused above.
+        hass.data[_JOB] = {"state": "running", "progress": 0.0}
+        try:
+            return await self._start(hass, store, request)
+        except BaseException:
+            hass.data.pop(_JOB, None)
+            raise
+
+    async def _start(self, hass: HomeAssistant, store: Store, request: web.Request) -> web.Response:
         person_id = request.query.get("person_id", "")
         if (ha_person := request.query.get("ha_person")) and (state := hass.states.get(ha_person)):
             name = state.attributes.get("friendly_name", ha_person)
             person_id = await hass.async_add_executor_job(store.person_for_ha, ha_person, name)
         persons = await hass.async_add_executor_job(store.persons)
         if person_id not in {p["id"] for p in persons}:
+            hass.data.pop(_JOB, None)
             return self.json_message("Unknown person", 400)
 
         handle = await hass.async_add_executor_job(
