@@ -39,7 +39,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### 0.2.0b7
 
 - **Person page in two parts**: *Last few days* (last night, the last seven nights, steps and other daily totals, always over a week) and *Measurements*, where the period applies. When Withings or Google Health give the night's stages but they are not added yet, last night's card says so.
 - **Import page**: lists everything the import keeps.
