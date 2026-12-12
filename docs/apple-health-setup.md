@@ -37,7 +37,7 @@ alias: "Braun BLE - Log to Apple Health"
 description: "Send push notification to iPhone with a direct shortcut link"
 trigger:
   - platform: event
-    event_type: ha_braun_ble_measurement
+    event_type: local_health_measurement
 action:
   - service: notify.notify
     data:

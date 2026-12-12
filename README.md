@@ -1,34 +1,40 @@
-<p align="center"><img src="site/assets/og.png" alt="Braun Health BLE: every Braun reading, filed for the right person. Home Assistant device page and attribution notification."></p>
+<p align="center"><img src="assets/banner.png" alt="Local Health: every reading, kept, for the whole family. The Local Health panel in Home Assistant, with a reading to attribute and the family board."></p>
 
-# Braun Health BLE for Home Assistant
+# Local Health for Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
-[![GitHub Release](https://img.shields.io/github/v/release/cedhuf/ha-braun-ble?color=blue)](https://github.com/cedhuf/ha-braun-ble/releases)
+[![GitHub Release](https://img.shields.io/github/v/release/cedhuf/ha-braun-ble?color=blue&include_prereleases)](https://github.com/cedhuf/ha-braun-ble/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**[Project page](https://cedhuf.github.io/ha-braun-ble/)**
+> [!WARNING]
+> **Work in progress, early stage.** Braun Health BLE is becoming Local Health. If you want to keep the simpler Braun Health BLE for your devices, do not upgrade past 0.1.21.
+>
+> If you would rather have Braun Health BLE stay a simple integration of its own, tell me in the [issues](https://github.com/cedhuf/ha-braun-ble/issues). Maintaining two integrations is a lot of work, though, and so far I see no good reason not to upgrade.
 
-A Home Assistant custom integration for **Braun connected health devices** over local Bluetooth Low Energy (BLE), requiring **no cloud** and **no mobile app accounts**.
+Sick of vendor apps that are bad or no longer maintained? Of handing your vitals to a vendor cloud that can shut down, or that won't let you export your data when and where you want? Go local first.
 
-Tested and verified on the **Braun ThermoScan 7+ Connect (`IRT6575`)** and built so that each Braun model is a self-contained profile (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+**Local Health** keeps your household's health measurements in Home Assistant, with no time limit:
+
+- **Its own devices**, read over local Bluetooth: Braun ThermoScan and ExactFit, with more to come.
+- **Your other health integrations** (Withings, Google Health and others): link their sensors and every value is kept, instead of what the recorder still holds.
+- **A sidebar panel**: the whole family on one board, a page per person, readings to attribute.
+
+Classic integrations keep only what the recorder keeps. Braun Health BLE itself stored hourly averages and the last reading: every individual measurement was lost. Local Health stores each one, in a local SQLite database included in your Home Assistant backups.
+
+### Coming from Braun Health BLE
+
+Make a Home Assistant backup first. On the first start, Local Health takes over your Braun devices, then deletes the Braun Health BLE entries:
+
+- devices keep their keys (no new pairing), their people, A/B buttons, phones and pending readings;
+- entity ids stay the same;
+- long-term statistics move to `local_health:<person>_<metric>` (update *Statistics graph* cards that used the old `ha_braun_ble:` ids);
+- events become `local_health_measurement`, `local_health_attribution`, `local_health_ignored`, and the service `local_health.sync`.
+
+A repair then asks you to remove Braun Health BLE in HACS.
 
 ---
 
-## ✨ Features
-
-- **100% Local & Private**: Direct BLE communication. No cloud dependency or Braun Family Care account required.
-- **ESPHome Proxy Support**: Seamlessly syncs via local Bluetooth or any ESPHome Bluetooth Proxy.
-- **Guided Onboarding**: Interactive pairing wizard in Home Assistant that decrypts AES keys directly using the on-screen 6-digit PIN.
-- **Automatic Sync**: Passively listens for Bluetooth wake-up advertisements and retrieves new measurements automatically when you use the device.
-- **Live Sync**: Stays connected while the thermometer is on, so each reading reaches Home Assistant within a second.
-- **Clock Kept Right**: Sets the thermometer's clock from Home Assistant whenever it drifts or after a battery change, and corrects the time of readings already stored on it.
-- **Failed Readings Filtered**: Readings that showed `LO`, `HI` or an error screen are noted in the device activity instead of being filed as temperatures.
-- **Per-Person Readings**: Declare the people who use the device; each gets their own device with a temperature sensor and long-term statistics at the real measurement time.
-- **Apple Health (HealthKit) Bridge**: Seamlessly export readings into Apple Health via native iOS Shortcuts.
-
----
-
-## 🩺 Supported Hardware
+## 🩺 Supported Devices
 
 | Model | Device Type | Status | Contributors |
 |---|---|---|---|
@@ -36,88 +42,47 @@ Tested and verified on the **Braun ThermoScan 7+ Connect (`IRT6575`)** and built
 | **Braun ThermoScan 4 Connect (`IRT3575`)** | Ear Thermometer | 🧪 Untested | Nobody yet |
 | **Braun ExactFit 5 Connect (`BUA6350`)** | Blood Pressure Monitor | 🧪 Experimental | [1 person](CONTRIBUTORS.md#braun-exactfit-5-connect-bua6350) |
 
-> Have another Braun BLE device? Check our [Contributing Guide](CONTRIBUTING.md) to add your model, and say how it went in the [Home Assistant forum thread](https://community.home-assistant.io/t/braun-thermoscan-exactfit-over-ble-looking-for-testers/1028728).
+Everything stays local: direct Bluetooth, or any ESPHome Bluetooth proxy, and no vendor account. Each reading reaches Home Assistant within a second, the thermometer's clock is kept right, and failed readings (`LO`, `HI`, error screens) are logged instead of filed.
+
+> Have another health device? The [Contributing Guide](CONTRIBUTING.md) explains how to add a model, and the [forum thread](https://community.home-assistant.io/t/braun-thermoscan-exactfit-over-ble-looking-for-testers/1028728) is the place to say how it went.
 
 ---
 
 ## 📦 Installation
 
-### Option 1: Via the Marketplace or HACS (Recommended)
+The 0.2 versions are pre-releases. In HACS, open the repository, choose **Redownload** and pick the version, or turn on **Show beta versions**. Restart Home Assistant, then add **Local Health** under **Settings** -> **Devices & services**.
 
-[![Open your Home Assistant instance and open this repository in the Marketplace or HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=cedhuf&repository=ha-braun-ble&category=integration)
-
-1. Open **Settings** -> **Marketplace** (Home Assistant 2026.11 and later), or **HACS** on older versions.
-2. Search for **Braun Health BLE** and click **Download**.
-3. Restart Home Assistant.
-
-### Option 2: Manual Installation
-
-1. Download the latest release `.zip` from [Releases](https://github.com/cedhuf/ha-braun-ble/releases).
-2. Copy the `custom_components/ha_braun_ble` folder into your Home Assistant `<config_dir>/custom_components/` directory.
-3. Restart Home Assistant.
+Manual installation: copy `custom_components/local_health` from a [release](https://github.com/cedhuf/ha-braun-ble/releases) into `<config_dir>/custom_components/`, then restart.
 
 ---
 
-## 🔄 Pairing Walkthrough
+## 🔄 Adding a Device
+
+Open the **Local Health** panel, then the sources and devices page (top right). A supported device in range is listed with an **Add** button, and Home Assistant also shows it under **Discovered**. **Add a device** works for one not seen yet.
 
 > [!IMPORTANT]
-> The thermometer **must** be put into pairing mode from the **powered-off** state. Turning it on normally will only attempt to sync with already-paired devices.
+> A ThermoScan **must** be put into pairing mode from the **powered-off** state: hold the power button for about 5 seconds until the display turns **blue** with **`bt`** flashing. Then type the 6-digit PIN it shows.
 
-1. In Home Assistant, go to **Settings** -> **Devices & Services** -> **Add Integration** -> **Braun Health BLE**.
-2. Select your discovered thermometer or enter its MAC address.
-3. **Enter Pairing Mode on the device**:
-   - Ensure the thermometer is **completely powered off**.
-   - Press and **HOLD** the Power button for ~5 seconds until the display turns **BLUE** with the Bluetooth icon and **`bt`** flashing.
-   - Click **Submit** in Home Assistant.
-4. **Enter the 6-Digit PIN**:
-   - The thermometer screen will display a 6-digit number.
-   - Type these 6 digits into the Home Assistant prompt.
-   - Home Assistant will derive the session AES keys, verify the connection, and finalize setup!
+The last step asks who uses the device and which phones to notify. **People and phones** changes that later.
 
 ---
 
 ## 👨‍👩‍👧‍👦 People & Attribution
 
-The thermometer does not know who is being measured, so every reading waits to be attributed.
+A thermometer does not know who is being measured, so each reading waits to be attributed. It is stored right away; attributing it only files it under someone.
 
-1. **Declare people** at the end of the pairing wizard, or later with **Add person** on the thermometer's device page. A person only needs a first name; linking a Home Assistant person is optional, so children need no account.
-2. **Take readings** as usual. Each one lands in the **Pending measurement** sensor (the oldest waiting reading, with its time and the number still waiting).
-3. **Attribute them**, right away or the next day:
-   - **On your phone**: pick the phones in the device options (or at the end of pairing). Each new reading sends a notification such as *"36.7 °C measured 11/10 13:35. Who was it for?"* with one button per person and **Ignore**. The notification disappears from every phone once the reading is attributed.
-   - **In Home Assistant**: a notification (the bell) lists every reading still waiting, with a link to the thermometer.
-   - **On the device page**: press **Assign to <name>**, or **Ignore pending measurement** for a failed reading. This always applies to the oldest waiting reading, shown by the **Pending measurement** sensor; the next one then shows up.
+- **On your phone**: each new reading sends a notification such as *"36.7 °C measured 11/10 13:35. Who was it for?"* with one button per person and **Ignore**. Android shows three buttons at most.
+- **In the panel**: readings to attribute are at the top of the home page.
+- **On the device page**: **Assign to <name>** and **Ignore pending measurement** apply to the oldest waiting reading.
 
-Phone buttons need the Home Assistant Companion app. Android shows at most three buttons per notification, so with more than two people use the device page.
+To skip attribution, choose a person to receive every reading. On a blood pressure monitor, a **button (A or B) with a name** sends its readings straight to that person, and a button without one asks; **Always ask** asks every time.
 
-Each person appears as their own device with a **Temperature** sensor (latest reading, kept across restarts) and a long-term statistic `ha_braun_ble:<id>_temperature` dated at the real measurement time, for the *Statistics graph* card. The sensor's own history is dated when the reading was attributed.
+Each person gets per-device sensors (latest reading) and long-term statistics `local_health:<person>_<metric>`, dated at the real measurement time, shared by every device that measures them.
 
-To skip attribution, pick a person under **Attribute every measurement automatically to** in the device options: every reading then goes straight to them. It is empty by default so that a guest's reading never lands in someone's history.
-
-### Device sensors
-
-| Sensor | Content |
-|---|---|
-| Last measurement | Latest reading, whoever it was for |
-| Pending measurement | Oldest reading waiting, as text such as `36.7 °C · 11/10 13:35` |
-| Battery | Battery level |
-| Ambient temperature | Ambient temperature at the last reading (disabled by default) |
-| Model, Firmware | Diagnostic |
-
-**Pending measurement is text, not a number**, so it has no graph or statistics: it is a waiting list. Temperature curves live on **Last measurement** (every reading, whoever it was for) and on each person's **Temperature**. Without any person declared, readings are never queued and only **Last measurement** is updated, which is all you need for live use.
-
-**Blood pressure monitors** have two user buttons, A and B, and report which one was used:
-
-- a **button with a name** sends its readings straight to that person;
-- a **button without a name** sends each reading to the attribution queue, offering every person declared on the monitor.
-
-For example: button A for you, button B shared by the rest of the family. Name button A, leave button B without a name, and add each family member as another person. To be asked about every reading whatever the button, turn on **Always ask who the measurement was for** in the device options.
-
-**Upgrading from 0.1.8:** person temperature sensors had a state class for one release. Home Assistant then reports that the entity *no longer has a state class*; deleting those old statistics is safe, as the real per-person curve is the `ha_braun_ble:<id>_temperature` statistic.
-
-Events for custom automations: `ha_braun_ble_measurement` (every reading), `ha_braun_ble_attribution` and `ha_braun_ble_ignored`. They also appear in the device activity log.
+Events for automations: `local_health_measurement`, `local_health_attribution`, `local_health_ignored`, `local_health_failed_reading`.
 
 ### Apple Health (HealthKit)
-See our step-by-step guide in [docs/apple-health-setup.md](docs/apple-health-setup.md) to log temperature measurements directly into the iOS Health app via Apple Shortcuts.
+See [docs/apple-health-setup.md](docs/apple-health-setup.md) to log temperatures into the iOS Health app with Apple Shortcuts.
 
 ---
 
@@ -133,7 +98,7 @@ What is known about each device, with captured bytes and evidence levels:
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on submitting pull requests and adding support for additional Braun BLE health devices.
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on submitting pull requests and adding support for more health devices.
 
 ## 📄 License
 
