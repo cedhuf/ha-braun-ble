@@ -127,3 +127,18 @@ def test_pause_holds_writes_until_resume(store):
     writer.join()
     store.resume()
     assert [p["name"] for p in store.persons()] == ["Late"]
+
+
+def test_latest_gives_the_newest_reading_per_person_and_metric(store):
+    person = store.add_person("Cédric")
+    store.add_measurements([reading(0, 120, person), reading(5, 135, person), reading(2, 128, person)])
+    store.add_measurements([reading(9, 37.2, None, "body_temperature")])
+    assert store.latest() == [
+        {
+            "person_id": person,
+            "metric": "blood_pressure_systolic",
+            "value": 135,
+            "unit": "mmHg",
+            "measured_at": (T0 + timedelta(minutes=5)).isoformat(),
+        }
+    ]

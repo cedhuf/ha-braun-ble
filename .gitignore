@@ -43,3 +43,5 @@ htmlcov/
 *state.json
 uv.lock
 _local/
+
+node_modules/

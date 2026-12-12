@@ -204,6 +204,15 @@ class Store:
             ).fetchall()
         return [_measurement(row) for row in rows]
 
+    def latest(self) -> list[dict[str, Any]]:
+        """The most recent measurement of each person and metric."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT person_id, metric, value, unit, max(measured_at) AS measured_at"
+                " FROM measurements WHERE person_id IS NOT NULL GROUP BY person_id, metric"
+            ).fetchall()
+        return [{**dict(row), "measured_at": from_ms(row["measured_at"]).isoformat()} for row in rows]
+
     def hour_summary(self, person_id: str, metric: str, hour: datetime) -> dict[str, float] | None:
         """Count, mean, min and max of the measurements in the hour starting at `hour`."""
         start = to_ms(hour)
