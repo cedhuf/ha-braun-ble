@@ -2,6 +2,7 @@
   "domain": "local_health",
   "name": "Local Health",
   "codeowners": ["@cedhuf"],
+  "after_dependencies": ["bluetooth"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "recorder", "websocket_api"],
   "documentation": "https://github.com/cedhuf/ha-braun-ble",

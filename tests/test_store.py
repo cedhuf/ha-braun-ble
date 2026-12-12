@@ -183,3 +183,9 @@ def test_links_are_logged_and_removable(store):
     assert store.links() == []
     store.mark_seen(["c1", "c1"])
     assert store.seen_entries() == {"c1"}
+
+
+def test_settings_round_trip(store):
+    assert store.setting("onboarded") is None
+    store.set_setting("onboarded", "1")
+    assert store.setting("onboarded") == "1"

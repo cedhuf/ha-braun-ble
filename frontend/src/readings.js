@@ -75,3 +75,5 @@ export function household(hass, persons) {
   }
   return people.sort((a, b) => b.isMe - a.isMe || a.name.localeCompare(b.name));
 }
+
+export const SOURCE_NAMES = { withings: "Withings", google_health: "Google Health", fitbit: "Fitbit", garmin_connect: "Garmin" };

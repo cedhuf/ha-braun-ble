@@ -86,6 +86,10 @@ _MIGRATIONS = [
     );
     CREATE TABLE seen_entries (config_entry_id TEXT PRIMARY KEY);
     """,
+    """
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    INSERT INTO settings SELECT 'onboarded', '1' WHERE EXISTS (SELECT 1 FROM links);
+    """,
 ]
 
 
@@ -276,6 +280,15 @@ class Store:
                 if row:
                     self._db.execute("DELETE FROM links WHERE entity_id = ?", (entity_id,))
                     self._log("unlink", entity_id, dict(row), None)
+
+    def setting(self, key: str) -> str | None:
+        with self._lock:
+            row = self._db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self._lock, self._transaction():
+            self._db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, value))
 
     def seen_entries(self) -> set[str]:
         with self._lock:

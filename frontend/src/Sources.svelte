@@ -1,10 +1,9 @@
 <script>
   import { mdiCheck } from "@mdi/js";
   import { SvelteSet } from "svelte/reactivity";
+  import { SOURCE_NAMES as NAMES } from "./readings.js";
 
-  let { hass, sources, people, t, onChanged } = $props();
-
-  const NAMES = { withings: "Withings", google_health: "Google Health", fitbit: "Fitbit", garmin_connect: "Garmin" };
+  let { hass, sources, people, t, onChanged, flat = false } = $props();
   const choosable = $derived(people.filter((p) => p.haPerson));
   const me = $derived(choosable.find((p) => p.isMe) ?? choosable[0]);
 
@@ -48,21 +47,26 @@
     }
   }
 
-  async function unlink(entity) {
-    await hass.connection.sendMessagePromise({ type: "local_health/unlink", entity_ids: [entity.entity_id] });
+  async function unlink(entities) {
+    const entity_ids = entities.map((e) => e.entity_id);
+    await hass.connection.sendMessagePromise({ type: "local_health/unlink", entity_ids });
     onChanged();
   }
 </script>
 
-<div class="sources">
+<div class="sources" class:flat>
   {#each sources as source (source.config_entry_id)}
     {@const pick = picks[source.config_entry_id]}
     {#if pick}
       {@const open = source.entities.filter((e) => !e.person_id)}
+      {@const kept = source.entities.filter((e) => e.person_id)}
       <section class="source">
         <header>
           <h2>{NAMES[source.domain] ?? source.domain}</h2>
           {#if source.title !== NAMES[source.domain]}<span class="account">{source.title}</span>{/if}
+          {#if kept.length > 1}
+            <button class="text end" onclick={() => unlink(kept)}>{t("stopAll")}</button>
+          {/if}
         </header>
 
         <ul>
@@ -85,7 +89,7 @@
               </label>
               {#if entity.person_id}
                 <span class="who">{personName(entity.person_id)}</span>
-                <button class="text" onclick={() => unlink(entity)}>{t("unlink")}</button>
+                <button class="text" onclick={() => unlink([entity])}>{t("unlink")}</button>
               {/if}
             </li>
           {/each}
@@ -118,6 +122,30 @@
   .sources {
     display: grid;
     gap: 16px;
+  }
+  .flat {
+    gap: 0;
+  }
+  .flat .source {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .flat .source + .source {
+    border-top: 1px solid var(--divider-color);
+  }
+  .flat header,
+  .flat footer {
+    padding-inline: 4px;
+  }
+  .flat ul {
+    padding: 0;
+  }
+  .flat footer {
+    border-top: 0;
+  }
+  .end {
+    margin-left: auto;
   }
   .source {
     background: var(--card-background-color);

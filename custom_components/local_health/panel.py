@@ -11,9 +11,10 @@ from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 
 from .const import DOMAIN, SIGNAL_UPDATED
+from .drivers import async_drivers
 
 URL_BASE = "/local_health_panel"
 PANEL_PATH = "local-health"
@@ -27,7 +28,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(URL_BASE, str(BUNDLE.parent), cache_headers=True)]
         )
-        for command in (ws_overview, ws_sources, ws_link, ws_unlink, ws_subscribe):
+        for command in (ws_overview, ws_sources, ws_drivers, ws_link, ws_unlink, ws_onboarded, ws_subscribe):
             websocket_api.async_register_command(hass, command)
         hass.data[f"{DOMAIN}_http"] = True
     version = int((await hass.async_add_executor_job(BUNDLE.stat)).st_mtime)
@@ -66,8 +67,30 @@ async def ws_overview(
     if (data := _data(hass, connection, msg)) is None:
         return
     store = data.store
-    persons, latest = await hass.async_add_executor_job(lambda: (store.persons(), store.latest()))
-    connection.send_result(msg["id"], {"persons": persons, "latest": latest})
+    persons, latest, onboarded = await hass.async_add_executor_job(
+        lambda: (store.persons(), store.latest(), store.setting("onboarded") == "1")
+    )
+    connection.send_result(msg["id"], {"persons": persons, "latest": latest, "onboarded": onboarded})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "local_health/drivers"})
+@callback
+def ws_drivers(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Devices Local Health drives itself, with those seen nearby."""
+    connection.send_result(msg["id"], async_drivers(hass))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "local_health/onboarded"})
+@websocket_api.async_response
+async def ws_onboarded(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Remember that the first-run screen was completed or skipped."""
+    if (data := _data(hass, connection, msg)) is not None:
+        await hass.async_add_executor_job(data.store.set_setting, "onboarded", "1")
+        async_dispatcher_send(hass, SIGNAL_UPDATED)
+        connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command({vol.Required("type"): "local_health/sources"})

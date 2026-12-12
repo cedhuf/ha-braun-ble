@@ -3,16 +3,20 @@
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { mdiArrowLeft, mdiMenu, mdiTransitConnectionVariant } from "@mdi/js";
+  import AddData from "./AddData.svelte";
+  import Devices from "./Devices.svelte";
   import Empty from "./Empty.svelte";
+  import Onboarding from "./Onboarding.svelte";
   import FamilyBoard from "./FamilyBoard.svelte";
   import PersonPage from "./PersonPage.svelte";
   import Sources from "./Sources.svelte";
   import { panel } from "./state.svelte.js";
-  import { household } from "./readings.js";
+  import { household, SOURCE_NAMES as NAMES } from "./readings.js";
   import { language, t as translate } from "./i18n.js";
 
   let overview = $state(null);
   let sources = $state([]);
+  let drivers = $state([]);
   let failed = $state(false);
   let now = $state(Date.now());
   let root;
@@ -23,8 +27,20 @@
   const people = $derived(hass && overview ? household(hass, overview.persons) : []);
   const isAdmin = $derived(Boolean(hass?.user?.is_admin));
   const onSources = $derived(panel.route?.path === "/sources");
-  const pending = $derived(sources.some((s) => s.entities.some((e) => !e.person_id)));
-  const onboarding = $derived(isAdmin && overview && !overview.latest.length && pending);
+  const onboarding = $derived(isAdmin && overview && !overview.onboarded && !onSources);
+  const offers = $derived([
+    ...sources
+      .map((s) => ({ s, open: s.entities.filter((e) => !e.person_id).length }))
+      .filter(({ open }) => open)
+      .map(({ s, open }) => ({
+        key: s.config_entry_id,
+        name: [NAMES[s.domain] ?? s.domain, s.title].filter((v, i, a) => a.indexOf(v) === i).join(", "),
+        what: t("available", { n: open }),
+      })),
+    ...drivers
+      .filter((d) => d.nearby.length)
+      .map((d) => ({ key: d.id, name: d.name, what: t("nearby", { names: d.nearby.join(", ") }) })),
+  ]);
   const personKey = $derived(panel.route?.path?.match(/^\/person\/(.+)$/)?.[1] ?? null);
   const person = $derived(personKey ? people.find((p) => p.key === decodeURIComponent(personKey)) : null);
   const motion = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
@@ -33,10 +49,11 @@
 
   function load() {
     const ask = (type) => conn.sendMessagePromise({ type });
-    return Promise.all([ask("local_health/overview"), ask("local_health/sources")])
-      .then(([o, s]) => {
+    return Promise.all([ask("local_health/overview"), ask("local_health/sources"), ask("local_health/drivers")])
+      .then(([o, s, d]) => {
         overview = o;
         sources = s;
+        drivers = d;
       })
       .catch(() => (failed = true));
   }
@@ -76,7 +93,7 @@
       </button>
     {/if}
     <span class="title">{onSources ? t("sources") : "Local Health"}</span>
-    {#if isAdmin && !onSources}
+    {#if isAdmin && !onSources && !onboarding}
       <button class="icon end" onclick={() => navigate("/sources")} aria-label={t("sources")} title={t("sources")}>
         <svg viewBox="0 0 24 24"><path d={mdiTransitConnectionVariant} /></svg>
       </button>
@@ -87,7 +104,7 @@
     {#if failed}
       <p class="error" role="alert">{t("error")}</p>
     {:else if overview}
-      {#key `${person?.key}${onSources}`}
+      {#key `${person?.key}${onSources}${onboarding}`}
         <div in:fly={{ y: 8, duration: 260 * motion, easing: cubicOut }}>
           {#if onSources}
             <p class="intro">{isAdmin ? t("sourcesIntro") : t("adminOnly")}</p>
@@ -96,6 +113,10 @@
             {:else}
               <div class="sheet"><Empty title={t("noSources")} body={t("noSourcesBody")} /></div>
             {/if}
+            <h2 class="section">{t("devicesTitle")}</h2>
+            <div class="sheet pad"><Devices {drivers} {t} /></div>
+          {:else if onboarding}
+            <Onboarding {hass} {sources} {drivers} {people} {t} onChanged={load} onDone={load} />
           {:else if person}
             <PersonPage {person} latest={overview.latest} {now} {t} {lang} />
           {:else}
@@ -105,15 +126,10 @@
               {now}
               {t}
               {lang}
-              quiet={onboarding}
               onOpen={(p) => navigate(`/person/${encodeURIComponent(p.key)}`)}
             />
-            {#if onboarding}
-              <section class="onboarding">
-                <h2>{t("foundTitle")}</h2>
-                <p>{t("foundBody")}</p>
-                <Sources {hass} {sources} {people} {t} onChanged={load} />
-              </section>
+            {#if isAdmin && offers.length}
+              <AddData {offers} {t} onOpen={() => navigate("/sources")} />
             {/if}
           {/if}
         </div>
@@ -201,22 +217,14 @@
     border: 1px solid var(--divider-color);
     border-radius: var(--ha-card-border-radius, 12px);
   }
-  .onboarding {
-    margin-top: 36px;
-  }
-  .onboarding h2 {
-    margin: 0 4px 6px;
-    font-size: 1.25rem;
+  .section {
+    margin: 28px 4px 10px;
+    font-size: 1.0625rem;
     font-weight: 500;
     color: var(--primary-text-color);
-    text-wrap: balance;
   }
-  .onboarding p {
-    max-width: 62ch;
-    margin: 0 4px 18px;
-    font-size: 0.9375rem;
-    line-height: 1.5;
-    color: var(--secondary-text-color);
+  .pad {
+    padding: 4px 16px;
   }
   main {
     max-width: 72rem;
