@@ -34,6 +34,19 @@ DISCRETE: dict[str, tuple[str, float]] = {
     "BloodPressureSystolic": ("blood_pressure_systolic", 1),
     "BloodPressureDiastolic": ("blood_pressure_diastolic", 1),
     "BodyTemperature": ("body_temperature", 1),
+    "LeanBodyMass": ("lean_body_mass", 1),
+    "BodyMassIndex": ("bmi", 1),
+    "Height": ("height", 1),
+    "AppleSleepingWristTemperature": ("wrist_temperature", 1),
+    "AppleSleepingBreathingDisturbances": ("breathing_disturbances", 1),
+    "WalkingHeartRateAverage": ("walking_heart_rate", 1),
+}
+# Apple type summed per day: metric
+DAILY = {
+    "StepCount": "steps",
+    "ActiveEnergyBurned": "active_energy",
+    "DistanceWalkingRunning": "distance",
+    "FlightsClimbed": "floors",
 }
 STAGES = {
     "HKCategoryValueSleepAnalysisAwake": "awake",
@@ -58,23 +71,31 @@ def apple_time(text: str) -> datetime:
 
 
 def convert(kind: str, unit: str | None, value: float) -> float:
-    if kind == "BodyMass" and unit == "lb":
+    if unit == "lb":
         return value * 0.45359237
-    if kind == "BodyTemperature" and unit == "degF":
+    if unit == "degF":
         return (value - 32) / 1.8
-    return value * DISCRETE[kind][1]
+    if unit == "mi":
+        return value * 1.609344
+    if unit == "kJ":
+        return value / 4.184
+    if unit in ("m", "in") and kind == "Height":
+        return value * (100 if unit == "m" else 2.54)
+    return value * DISCRETE[kind][1] if kind in DISCRETE else value
 
 
 @dataclass
 class Result:
     measurements: list[Measurement] = field(default_factory=list)
     heart_rate: list[tuple[datetime, float]] = field(default_factory=list)
-    # (local day, source): total
-    steps: dict[tuple[str, str], float] = field(default_factory=dict)
+    # metric: {(local day, source): total}
+    totals: dict[str, dict[tuple[str, str], float]] = field(default_factory=dict)
     sleep: dict[tuple[str, str], float] = field(default_factory=dict)
     days: dict[str, datetime] = field(default_factory=dict)
     # (night, source): [(start ms, end ms, stage)]
     stages: dict[tuple[str, str], list[tuple[int, int, str]]] = field(default_factory=dict)
+    # Apple types left out: name: count
+    skipped: dict[str, int] = field(default_factory=dict)
 
 
 class _Counting:
@@ -94,6 +115,12 @@ def _id(person_id: str, *parts: str) -> str:
     return f"{SOURCE}_{person_id[:8]}_" + hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
 
 
+def _skip(result: Result, name: str) -> None:
+    for prefix in ("HKCategoryTypeIdentifier", "HKDataType", "HKQuantityTypeIdentifier"):
+        name = name.removeprefix(prefix)
+    result.skipped[name] = result.skipped.get(name, 0) + 1
+
+
 def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
     kind = attrs.get("type", "")
     source = attrs.get("sourceName", "")
@@ -107,11 +134,12 @@ def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
             # Some sources average beats into fractions; the series keeps the metric's resolution.
             scale = METRICS["heart_rate"].scale
             result.heart_rate.append((apple_time(attrs["startDate"]), round(value * scale) / scale))
-        elif kind == "StepCount":
+        elif kind in DAILY:
             start = apple_time(attrs["startDate"])
             day = start.date().isoformat()
             result.days.setdefault(day, start.replace(hour=0, minute=0, second=0))
-            result.steps[day, source] = result.steps.get((day, source), 0) + value
+            totals = result.totals.setdefault(DAILY[kind], {})
+            totals[day, source] = totals.get((day, source), 0) + convert(kind, attrs.get("unit"), value)
         elif kind in DISCRETE:
             metric = DISCRETE[kind][0]
             result.measurements.append(
@@ -125,6 +153,8 @@ def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
                     extra={"app": source} if source else {},
                 )
             )
+        else:
+            _skip(result, kind)
     elif kind == "HKCategoryTypeIdentifierSleepAnalysis" and attrs.get("value") in STAGES:
         start, end = apple_time(attrs["startDate"]), apple_time(attrs["endDate"])
         # Sleep runs noon to noon: a night belongs to the day one wakes up, both halves of it.
@@ -135,6 +165,10 @@ def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
         if attrs["value"] in ASLEEP:
             minutes = (end - start) / timedelta(minutes=1)
             result.sleep[day, source] = result.sleep.get((day, source), 0) + minutes
+    elif kind == "HKCategoryTypeIdentifierSleepAnalysis":
+        _skip(result, "SleepAnalysisInBed")
+    else:
+        _skip(result, kind)
 
 
 def _best(totals: dict[tuple[str, str], float]) -> dict[str, float]:
@@ -145,15 +179,16 @@ def _best(totals: dict[tuple[str, str], float]) -> dict[str, float]:
 
 
 def daily(person_id: str, result: Result) -> list[Measurement]:
-    """One steps row per day and one sleep row per night."""
+    """One row per day for each daily total, and one sleep row per night."""
     rows = []
-    for metric, totals in (("steps", result.steps), ("sleep_session", result.sleep)):
+    for metric, totals in (*result.totals.items(), ("sleep_session", result.sleep)):
+        scale = METRICS[metric].scale
         for day, total in _best(totals).items():
             rows.append(
                 Measurement(
                     id=f"{SOURCE}_{person_id[:8]}_{metric}_{day}",
                     metric=metric,
-                    value=round(total),
+                    value=round(total * scale) / scale,
                     measured_at=result.days[day],
                     source=SOURCE,
                     person_id=person_id,
@@ -214,6 +249,8 @@ def parse(
                 if depth == 1:
                     if element.tag == "Record":
                         _record(person_id, element.attrib, result)
+                    elif element.tag not in ("Me", "ExportDate", "Correlation"):
+                        _skip(result, element.tag)
                     root.clear()
                     if len(result.measurements) + len(result.heart_rate) >= batch:
                         on_batch(Result(result.measurements, result.heart_rate))

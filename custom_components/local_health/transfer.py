@@ -105,12 +105,13 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
                 counts["heart_rate"] = counts.get("heart_rate", 0) + len(batch.heart_rate)
 
         result = apple_health.parse(path, person_id, on_batch, progress)
+        job["skipped"] = dict(sorted(result.skipped.items(), key=lambda item: -item[1]))
         rows = apple_health.daily(person_id, result)
         for m in rows:
             if store.put_daily(m):
                 counts[m.metric] = counts.get(m.metric, 0) + 1
         # An export holds the whole history, so days it no longer has come from an earlier import.
-        for metric in ("steps", "sleep_session"):
+        for metric in (*apple_health.DAILY.values(), "sleep_session"):
             keep = {m.id for m in rows if m.metric == metric}
             store.drop_daily_except(person_id, apple_health.SOURCE, metric, keep)
         for night, (app, segments) in apple_health.nights(result).items():
@@ -119,7 +120,12 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
     try:
         await hass.async_add_executor_job(work)
         job["state"] = "done"
-        summary = {"at": dt_util.utcnow().isoformat(), "person_id": person_id, "counts": counts}
+        summary = {
+            "at": dt_util.utcnow().isoformat(),
+            "person_id": person_id,
+            "counts": counts,
+            "skipped": job.get("skipped", {}),
+        }
         await hass.async_add_executor_job(store.set_setting, "import_apple_health", json.dumps(summary))
     except Exception as err:  # noqa: BLE001  the panel shows why; the log has the trace
         _LOGGER.exception("Import failed")

@@ -35,7 +35,16 @@ METRICS: dict[str, Metric] = {
     "bone_mass": Metric("kg", 1000),
     "pulse_wave_velocity": Metric("m/s", 100),
     "vo2_max": Metric("mL/kg/min", 10),
+    "lean_body_mass": Metric("kg", 1000),
+    "bmi": Metric("kg/m²", 10),
+    "height": Metric("cm", 10),
+    "wrist_temperature": Metric("°C", 100),
+    "breathing_disturbances": Metric("/h", 10),
+    "walking_heart_rate": Metric("bpm"),
     "steps": Metric("steps"),
+    "active_energy": Metric("kcal"),
+    "distance": Metric("km", 100),
+    "floors": Metric("floors"),
     "sleep_session": Metric("min"),
 }
 

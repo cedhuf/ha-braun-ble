@@ -21,7 +21,7 @@
           job.state === "running"
             ? { phase: "reading", progress: job.progress }
             : job.state === "done"
-              ? { phase: "done", counts: job.counts }
+              ? { phase: "done", counts: job.counts, skipped: job.skipped ?? {} }
               : { phase: "failed", error: job.error };
         if (job.state !== "running") onChanged();
       },
@@ -97,6 +97,18 @@
           </ul>
         {:else}
           <p>{t("importNothing")}</p>
+        {/if}
+        {@const skipped = Object.entries(status.skipped)}
+        {#if skipped.length}
+          <details>
+            <summary>{t("importSkipped", { n: skipped.length })}</summary>
+            <p class="muted">{t("importSkippedNote")}</p>
+            <ul>
+              {#each skipped as [name, n] (name)}
+                <li><span>{name.replace(/([a-z])([A-Z])/g, "$1 $2")}</span><span>{number.format(n)}</span></li>
+              {/each}
+            </ul>
+          </details>
         {/if}
       {/if}
     </div>
@@ -175,6 +187,14 @@
     height: 100%;
     background: var(--primary-color);
     transition: width 0.3s;
+  }
+  details {
+    margin-top: 16px;
+  }
+  summary {
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 500;
   }
   .error {
     color: var(--error-color);

@@ -350,13 +350,19 @@ other integration.
   uncompressed on a real export). Mapping:
   - heart rate goes to a dense series, rounded to the series resolution (some
     sources write fractional bpm);
-  - resting heart rate, HRV (SDNN), SpO₂, respiratory rate, weight, body fat,
-    VO₂ max, blood pressure and body temperature become measurements, with
-    `sourceName` in `extra`;
-  - steps and sleep are summed per day and per source, and the largest total is
-    kept (iPhone and Watch count the same steps); a night belongs to the day one
-    wakes up;
-  - records repeated inside a correlation or a workout are skipped.
+  - resting and walking heart rate, HRV (SDNN), SpO₂, respiratory rate,
+    weight, body fat, lean body mass, BMI, height, VO₂ max, blood pressure, body
+    temperature, sleeping wrist temperature and breathing disturbances become
+    measurements, with `sourceName` in `extra`;
+  - steps, active energy, walking and running distance, floors and sleep are
+    summed per day and per source, and the largest total is kept (iPhone and
+    Watch count the same steps); a night belongs to the day one wakes up;
+  - records repeated inside a correlation or a workout are skipped;
+  - every other record type, workouts and activity summaries are counted, not
+    stored: the counts go with the import result (`skipped`) and the panel
+    lists them. Measured on a real export: 3.2 M records left out, mostly
+    basal energy, walking metrics and sound exposure; the store is 20 MB after
+    a full import, in 23 s.
   Sleep stages (core, deep, REM, awake) of the source kept for a night go to
   `sleep_stages` (person, night, origin, start, end, stage), replaced night by
   night on each import; nights whose best source has no stages keep only the

@@ -9,6 +9,10 @@ XML = """<?xml version="1.0" encoding="UTF-8"?>
 <!ATTLIST HealthData locale CDATA #REQUIRED>
 ]>
 <HealthData locale="fr_FR">
+ <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="Watch" unit="mi" startDate="2025-10-15 10:00:00 +0100" endDate="2025-10-15 10:10:00 +0100" value="1"/>
+ <Record type="HKQuantityTypeIdentifierWalkingSpeed" sourceName="Watch" unit="km/hr" startDate="2025-10-15 10:00:00 +0100" endDate="2025-10-15 10:10:00 +0100" value="4.2"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="iPhone" startDate="2025-10-15 22:00:00 +0100" endDate="2025-10-16 07:00:00 +0100" value="HKCategoryValueSleepAnalysisInBed"/>
+ <Workout workoutActivityType="HKWorkoutActivityTypeWalking" duration="10" startDate="2025-10-15 10:00:00 +0100" endDate="2025-10-15 10:10:00 +0100"/>
  <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Watch" unit="count/min" startDate="2025-09-29 06:35:18 +0100" endDate="2025-09-29 06:35:18 +0100" value="56"/>
  <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Scale" unit="lb" startDate="2025-09-30 13:33:06 +0100" endDate="2025-09-30 13:33:06 +0100" value="132"/>
  <Record type="HKQuantityTypeIdentifierOxygenSaturation" sourceName="Watch" unit="%" startDate="2023-03-10 07:46:00 +0100" endDate="2023-03-10 07:46:00 +0100" value="0.98"/>
@@ -45,6 +49,8 @@ def test_parse_apple_health(tmp_path):
 
     rows = {(m.metric, m.measured_at.date().isoformat()): m.value for m in daily("person1234", result)}
     assert rows[("steps", "2025-10-15")] == 750
+    assert rows[("distance", "2025-10-15")] == 1.61
+    assert result.skipped == {"WalkingSpeed": 1, "SleepAnalysisInBed": 1, "Workout": 1}
     # The hour before midnight counts for the night that ends on the 16th.
     assert rows[("sleep_session", "2025-10-16")] == 480
     assert ("sleep_session", "2025-10-15") not in rows

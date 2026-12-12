@@ -1,6 +1,10 @@
 <script>
   import {
     mdiArmFlex,
+    mdiFire,
+    mdiMapMarkerDistance,
+    mdiRuler,
+    mdiStairs,
     mdiBone,
     mdiHeart,
     mdiHeartPulse,
@@ -21,6 +25,10 @@
 
   const PATHS = {
     arm: mdiArmFlex,
+    fire: mdiFire,
+    map: mdiMapMarkerDistance,
+    ruler: mdiRuler,
+    stairs: mdiStairs,
     bone: mdiBone,
     heart: mdiHeart,
     heartPulse: mdiHeartPulse,

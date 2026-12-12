@@ -12,7 +12,7 @@ from .model import METRICS
 
 WINDOW_MS = 5 * 60_000
 # One value per day: two origins on the same day are the same day counted twice.
-DAILY = {"steps", "sleep_session"}
+DAILY = {"steps", "active_energy", "distance", "floors", "sleep_session"}
 
 
 def origin(source: str, extra: str | dict[str, Any] | None) -> str:
