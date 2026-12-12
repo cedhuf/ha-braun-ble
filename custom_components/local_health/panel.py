@@ -52,6 +52,9 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_hours,
             ws_delete_readings,
             ws_delete_hour,
+            ws_sleep,
+            ws_recent,
+            ws_dismiss,
             ws_settle,
             ws_unsettle,
         ):
@@ -97,12 +100,13 @@ async def ws_overview(
     if (data := _data(hass, connection, msg)) is None:
         return
     store = data.store
-    persons, latest, onboarded, imported = await hass.async_add_executor_job(
+    persons, latest, onboarded, imported, dismissed = await hass.async_add_executor_job(
         lambda: (
             store.persons(),
             store.latest(),
             store.setting("onboarded") == "1",
             store.setting("import_apple_health"),
+            store.setting("dismissed_entities"),
         )
     )
     connection.send_result(
@@ -112,6 +116,7 @@ async def ws_overview(
             "latest": latest,
             "onboarded": onboarded,
             "imports": {"apple_health": json.loads(imported) if imported else None},
+            "dismissed": json.loads(dismissed) if dismissed else [],
         },
     )
 
@@ -483,3 +488,59 @@ async def ws_delete_hour(
     )
     async_dispatcher_send(hass, SIGNAL_UPDATED)
     connection.send_result(msg["id"], {"deleted": deleted})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/sleep",
+        vol.Required("person_id"): str,
+        vol.Optional("days", default=7): vol.All(int, vol.Range(min=1, max=3660)),
+    }
+)
+@websocket_api.async_response
+async def ws_sleep(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Sleep stages of one person's recent nights, newest first."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    since = (dt_util.now().date() - timedelta(days=msg["days"] - 1)).isoformat()
+    nights = await hass.async_add_executor_job(data.store.sleep, msg["person_id"], since)
+    connection.send_result(msg["id"], nights)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/recent",
+        vol.Optional("limit", default=20): vol.All(int, vol.Range(min=1, max=100)),
+    }
+)
+@websocket_api.async_response
+async def ws_recent(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """The household's latest readings."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    connection.send_result(msg["id"], await hass.async_add_executor_job(data.store.recent, msg["limit"]))
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "local_health/offers/dismiss", vol.Required("entity_ids"): [str]}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_dismiss(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Stop offering some entities on the home page."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    store = data.store
+
+    def dismiss() -> None:
+        known = json.loads(store.setting("dismissed_entities") or "[]")
+        store.set_setting("dismissed_entities", json.dumps(sorted({*known, *msg["entity_ids"]})))
+
+    await hass.async_add_executor_job(dismiss)
+    connection.send_result(msg["id"])

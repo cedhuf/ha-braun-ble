@@ -347,3 +347,29 @@ def test_origins_readings_and_hours(tmp_path):
     assert store.samples(hr, at - timedelta(hours=1), at + timedelta(hours=3)) == [
         (at + timedelta(hours=1), 80)
     ]
+
+
+def test_sleep_and_recent(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    store.put_sleep(p, "2026-01-02", "apple_health/Watch", [(1, 2, "core"), (2, 3, "deep")])
+    store.put_sleep(p, "2026-01-02", "apple_health/Watch", [(5, 6, "rem")])
+    store.put_sleep(p, "2025-12-01", "apple_health/Watch", [(0, 1, "core")])
+    assert store.sleep(p, "2026-01-01") == [
+        {"night": "2026-01-02", "origin": "apple_health/Watch", "segments": [[5, 6, "rem"]]}
+    ]
+    at = datetime(2026, 1, 1, 8, tzinfo=UTC)
+    store.add_measurements(
+        [
+            Measurement(
+                id=f"r{i}",
+                metric="weight",
+                value=60,
+                measured_at=at + timedelta(hours=i),
+                source="braun",
+                person_id=p,
+            )
+            for i in range(3)
+        ]
+    )
+    assert [r["id"] for r in store.recent(2)] == ["r2", "r1"]

@@ -49,3 +49,9 @@ def test_parse_apple_health(tmp_path):
     assert rows[("sleep_session", "2025-10-16")] == 480
     assert ("sleep_session", "2025-10-15") not in rows
     assert progress[-1] == 1.0
+
+    from local_health.importers.apple_health import nights
+
+    app, segments = nights(result)["2025-10-16"]
+    assert app == "Watch"
+    assert [stage for *_, stage in segments] == ["core", "core", "awake", "deep"]

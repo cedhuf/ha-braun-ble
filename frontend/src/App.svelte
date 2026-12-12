@@ -3,15 +3,13 @@
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { mdiArrowLeft, mdiMenu, mdiCogOutline } from "@mdi/js";
-  import AddData from "./AddData.svelte";
+  import Board from "./Board.svelte";
   import DeviceDetail from "./DeviceDetail.svelte";
   import Onboarding from "./Onboarding.svelte";
-  import FamilyBoard from "./FamilyBoard.svelte";
   import Cleanup from "./Cleanup.svelte";
   import Export from "./Export.svelte";
   import Import from "./Import.svelte";
   import MetricPage from "./MetricPage.svelte";
-  import Pending from "./Pending.svelte";
   import PersonPage from "./PersonPage.svelte";
   import Settings from "./Settings.svelte";
   import Sources from "./Sources.svelte";
@@ -56,17 +54,6 @@
           : "Local Health",
   );
   const onboarding = $derived(isAdmin && overview && !overview.onboarded && !onSettings);
-  const offers = $derived([
-    ...sources
-      .map((s) => ({ s, open: s.entities.filter((e) => !e.person_id).length }))
-      .filter(({ open }) => open)
-      .map(({ s, open }) => ({
-        key: s.config_entry_id,
-        name: [NAMES[s.domain] ?? s.domain, s.title].filter((v, i, a) => a.indexOf(v) === i).join(", "),
-        what: t("available", { n: open }),
-      })),
-    ...devices.nearby.map((d) => ({ key: d.address, name: d.model, what: t("inRange") })),
-  ]);
   const personMatch = $derived(panel.route?.path?.match(/^\/person\/([^/]+)(?:\/([^/]+))?$/));
   const personKey = $derived(personMatch?.[1] ?? null);
   const metricRow = $derived(personMatch?.[2] ? ROWS.find((r) => r.key === personMatch[2]) : null);
@@ -182,20 +169,7 @@
               onOpen={(key) => navigate(`/person/${encodeURIComponent(person.key)}/${key}`)}
             />
           {:else}
-            {#if isAdmin}
-              <Pending {hass} {devices} {t} onChanged={() => load()} />
-            {/if}
-            <FamilyBoard
-              {people}
-              latest={overview.latest}
-              {now}
-              {t}
-              {lang}
-              onOpen={(p) => navigate(`/person/${encodeURIComponent(p.key)}`)}
-            />
-            {#if isAdmin && offers.length}
-              <AddData {offers} {t} onOpen={() => navigate("/settings")} />
-            {/if}
+            <Board {hass} {people} {overview} {devices} {sources} {isAdmin} {now} {t} {lang} {navigate} onChanged={() => load()} />
           {/if}
         </div>
       {/key}
@@ -211,6 +185,24 @@
     color: var(--primary-text-color);
     font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, system-ui, sans-serif));
     -webkit-font-smoothing: antialiased;
+  }
+  :global(:host) {
+    --lh-radius: 20px;
+    --lh-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+    --lh-red: #e03131;
+    --lh-pink: #d6336c;
+    --lh-orange: #e8590c;
+    --lh-amber: #e67700;
+    --lh-green: #2f9e44;
+    --lh-teal: #0c8599;
+    --lh-cyan: #1098ad;
+    --lh-blue: #1c7ed6;
+    --lh-violet: #6741d9;
+    --lh-awake: #ffa94d;
+    --lh-rem: #74c0fc;
+    --lh-core: #4c6ef5;
+    --lh-asleep: #4c6ef5;
+    --lh-deep: #b197fc;
   }
   :global(::selection) {
     background: color-mix(in srgb, var(--primary-color) 28%, transparent);

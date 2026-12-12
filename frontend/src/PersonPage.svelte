@@ -2,36 +2,35 @@
   import { untrack } from "svelte";
   import { mdiArrowDown, mdiArrowUp, mdiEyeOffOutline, mdiEyeOutline, mdiPencilOutline } from "@mdi/js";
   import Avatar from "./Avatar.svelte";
-  import Chart from "./Chart.svelte";
   import Empty from "./Empty.svelte";
+  import Icon from "./Icon.svelte";
   import Ranges from "./Ranges.svelte";
-  import Reading from "./Reading.svelte";
-  import { ROWS, cell } from "./readings.js";
+  import SleepCard from "./SleepCard.svelte";
+  import Spark from "./Spark.svelte";
+  import Tile from "./Tile.svelte";
+  import { ROWS, USER_DATA, age, cell, formatValues, rowOf, sortRows, status } from "./readings.js";
 
   let { hass, person, latest, now, t, lang, onOpen } = $props();
 
-  const USER_DATA = "local_health";
-
   let days = $state(30);
   let points = $state({});
+  let nights = $state([]);
+  let hours = $state([]);
   let editing = $state(false);
-  // Shared by every person: which charts come first, which are hidden.
+  // Shared by every person: which tiles come first, which are hidden.
   let layout = $state({ order: [], hidden: [] });
 
   // hass changes on every state change in the house; requests must not depend on it.
   const ws = (message) => untrack(() => hass.connection.sendMessagePromise(message));
 
-  const readings = $derived(
-    person.storeId
-      ? ROWS.map((row) => ({ row, reading: cell(latest, person.storeId, row, lang) })).filter((r) => r.reading)
-      : [],
+  const rows = $derived(person.storeId ? ROWS.filter((row) => cell(latest, person.storeId, row, lang)) : []);
+  const ordered = $derived(sortRows(rows, layout, true));
+  const shown = $derived(editing ? ordered : ordered.filter((r) => !layout.hidden.includes(r.key)));
+  const has = (key) => rows.some((r) => r.key === key);
+  const span = $derived(t(days ? `span${days}` : "spanAll"));
+  const last = $derived(
+    latest.filter((r) => r.person_id === person.storeId).reduce((max, r) => Math.max(max, Date.parse(r.measured_at)), 0),
   );
-  const rank = (key) => {
-    const i = layout.order.indexOf(key);
-    return i === -1 ? layout.order.length + ROWS.findIndex((r) => r.key === key) : i;
-  };
-  const ordered = $derived([...readings].sort((a, b) => rank(a.row.key) - rank(b.row.key)));
-  const shown = $derived(editing ? ordered : ordered.filter((r) => !layout.hidden.includes(r.row.key)));
 
   $effect(() => {
     ws({ type: "frontend/get_user_data", key: USER_DATA })
@@ -40,10 +39,19 @@
   });
 
   $effect(() => {
-    const metrics = readings.flatMap((r) => r.row.metrics);
+    const metrics = rows.flatMap((r) => r.metrics);
     if (!person.storeId || !metrics.length) return;
     latest; // a new reading reloads the charts
     ws({ type: "local_health/series", person_id: person.storeId, metrics, ...(days ? { days } : {}) }).then((p) => (points = p));
+  });
+
+  $effect(() => {
+    latest;
+    if (!person.storeId) return;
+    untrack(() => {
+      if (has("sleep_session")) ws({ type: "local_health/sleep", person_id: person.storeId, days: 7 }).then((n) => (nights = n));
+      if (has("heart_rate")) ws({ type: "local_health/hours", person_id: person.storeId, metric: "heart_rate", limit: 24 }).then((h) => (hours = h.reverse()));
+    });
   });
 
   function save(next) {
@@ -52,7 +60,7 @@
   }
 
   function move(key, step) {
-    const keys = ordered.map((r) => r.row.key);
+    const keys = ordered.map((r) => r.key);
     const i = keys.indexOf(key);
     [keys[i], keys[i + step]] = [keys[i + step], keys[i]];
     save({ ...layout, order: [...keys, ...layout.order.filter((k) => !keys.includes(k))] });
@@ -63,36 +71,79 @@
     save({ ...layout, hidden });
   }
 
-  const empty = (row) => row.metrics.every((m) => !points[m]?.length);
+  // Wide cards under the tiles.
+  const sleepRow = rowOf("sleep_session");
+  const heartRow = rowOf("heart_rate");
+  const pressureRow = rowOf("blood_pressure_systolic");
+  const lastSleep = $derived(latest.find((r) => r.person_id === person.storeId && r.metric === "sleep_session"));
+  const lastNight = $derived(nights[0] ?? null);
+
+  const week = $derived.by(() => {
+    const sessions = (points.sleep_session ?? []).slice(-7);
+    const deep = Object.fromEntries(
+      nights.map((n) => [n.night, n.segments.filter((s) => s[2] === "deep").reduce((sum, [a, b]) => sum + (b - a) / 60000, 0)]),
+    );
+    const values = sessions.map(([, v]) => v);
+    const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+    const local = (at) => new Date(at).toLocaleDateString("sv");
+    return {
+      values,
+      mean,
+      deep: sessions.map(([at]) => deep[local(at)] ?? 0),
+      long: values.filter((v) => v >= 420).length,
+      labels: sessions.map(([at]) => new Date(at).toLocaleDateString(lang, { weekday: "narrow" })),
+    };
+  });
+
+  const heart = $derived.by(() => {
+    if (!hours.length) return null;
+    return {
+      ranges: hours.map((h) => [h.min, h.max]),
+      min: Math.min(...hours.map((h) => h.min)),
+      max: Math.max(...hours.map((h) => h.max)),
+      mean: hours.reduce((s, h) => s + h.mean * h.count, 0) / hours.reduce((s, h) => s + h.count, 0),
+      from: hours[0].hour,
+      to: hours.at(-1).hour + 3600000,
+    };
+  });
+
+  const pressure = $derived.by(() => {
+    const dia = new Map((points.blood_pressure_diastolic ?? []).map(([at, v]) => [at, v]));
+    const pairs = (points.blood_pressure_systolic ?? []).filter(([at]) => dia.has(at)).map(([at, v]) => [v, dia.get(at)]);
+    if (!pairs.length) return null;
+    const mean = [0, 1].map((i) => pairs.reduce((s, p) => s + p[i], 0) / pairs.length);
+    return { pairs: pairs.slice(-40), mean, count: pairs.length };
+  });
+
+  const time = (ms) => new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+  const n = (v) => new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }).format(v);
+  const bpStatus = $derived(pressure && status(rowOf("blood_pressure_systolic"), pressure.mean, 0, now));
 </script>
 
 <header class="who">
   <Avatar {person} size={56} />
   <div class="name">
-    <h1>{person.name}</h1>
-    {#if person.isMe}<span class="me">{t("you")}</span>{/if}
+    <h1>{person.name}{#if person.isMe}<span class="me">{t("you")}</span>{/if}</h1>
+    {#if last}<p>{t("lastReading", { age: age(new Date(last), now, t).text })}</p>{/if}
   </div>
-  {#if readings.length}
-    <button class="edit" class:on={editing} aria-pressed={editing} onclick={() => (editing = !editing)}>
-      {#if editing}{t("finish")}{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} /></svg>{t("editCharts")}{/if}
-    </button>
+  {#if rows.length}
+    <div class="tools">
+      {#if !editing}<Ranges bind:days {t} />{/if}
+      <button class="edit" class:on={editing} aria-pressed={editing} onclick={() => (editing = !editing)}>
+        {#if editing}{t("finish")}{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} /></svg>{t("editCharts")}{/if}
+      </button>
+    </div>
   {/if}
 </header>
 
-{#if readings.length}
-  {#if !editing}<Ranges bind:days {t} />{/if}
-
-  <div class="charts">
-    {#each shown as { row, reading }, i (row.key)}
+{#if rows.length}
+  <div class="grid">
+    {#each shown as row, i (row.key)}
       {@const off = layout.hidden.includes(row.key)}
-      <section class="card" class:off class:editing>
-        {#if !editing}
-          <button class="open" aria-label={t("openMetric", { name: t(row.key) })} onclick={() => onOpen(row.key)}></button>
-        {/if}
-        <header>
-          <h2>{t(row.key)}{#if editing && off}<span class="state"> · {t("hidden")}</span>{/if}</h2>
+      <div class="cell" class:off>
+        <Tile {row} personId={person.storeId} {latest} {points} {span} {now} {t} {lang} onOpen={editing ? null : () => onOpen(row.key)}>
           {#if editing}
-            <div class="tools">
+            <div class="editbar">
               <button class="tool" disabled={i === 0} aria-label={t("moveUp")} title={t("moveUp")} onclick={() => move(row.key, -1)}>
                 <svg viewBox="0 0 24 24"><path d={mdiArrowUp} /></svg>
               </button>
@@ -103,20 +154,64 @@
                 <svg viewBox="0 0 24 24"><path d={off ? mdiEyeOffOutline : mdiEyeOutline} /></svg>
               </button>
             </div>
-          {:else}
-            <Reading {reading} {now} {t} />
           {/if}
-        </header>
-        {#if !editing}
-          {#if empty(row)}
-            <p class="none">{t("noPeriod")}</p>
-          {:else}
-            <Chart {row} {points} {days} {t} {lang} />
-          {/if}
-        {/if}
-      </section>
+        </Tile>
+      </div>
     {/each}
   </div>
+
+  {#if !editing}
+    <div class="bento">
+      {#if lastSleep}
+        <div class={heart ? "s8" : "s12"}>
+          <SleepCard night={lastNight} minutes={lastSleep.value} {t} {lang} onOpen={() => onOpen("sleep_session")} />
+        </div>
+      {/if}
+      {#if heart}
+        <article class="card {lastSleep ? 's4' : 's12'}">
+          <button class="open" aria-label={t("openMetric", { name: t("heart_rate") })} onclick={() => onOpen("heart_rate")}></button>
+          <header><Icon row={heartRow} /><h3>{t("heart_rate")}</h3><span class="when">{t("last24")}</span></header>
+          <dl class="stats">
+            <div><dt>{t("statMin")}</dt><dd>{n(heart.min)}</dd></div>
+            <div><dt>{t("statMean")}</dt><dd>{n(heart.mean)}</dd></div>
+            <div><dt>{t("statMax")}</dt><dd>{n(heart.max)}</dd></div>
+          </dl>
+          <Spark kind="range" data={heart.ranges} height={112} color="var(--lh-pink)" />
+          <p class="foot"><span>{time(heart.from)}</span><span>{time(heart.to)}</span></p>
+        </article>
+      {/if}
+      {#if week.values.length > 1}
+        <article class="card {pressure ? 's4' : 's12'}">
+          <button class="open" aria-label={t("openMetric", { name: t("sleep_session") })} onclick={() => onOpen("sleep_session")}></button>
+          <header><Icon row={sleepRow} /><h3>{t("lastNights", { n: week.values.length })}</h3></header>
+          <p class="value">{formatValues(sleepRow, [week.mean], lang)}<span class="unit">{t("onAverage")}</span></p>
+          <div class="nights">
+            {#each week.values as v, i (i)}
+              <div class="night" class:now={i === week.values.length - 1}>
+                <span class="bar" style:height="{(v / Math.max(...week.values)) * 100}%">
+                  <span class="deep" style:height="{(week.deep[i] / v) * 100}%"></span>
+                </span>
+                <small>{week.labels[i]}</small>
+              </div>
+            {/each}
+          </div>
+          <p class="foot"><span>{t("longNights", { n: week.long })}</span></p>
+        </article>
+      {/if}
+      {#if pressure}
+        <article class="card {week.values.length > 1 ? 's8' : 's12'}">
+          <button class="open" aria-label={t("openMetric", { name: t("blood_pressure") })} onclick={() => onOpen("blood_pressure")}></button>
+          <header><Icon row={rowOf("blood_pressure_systolic")} /><h3>{t("blood_pressure")}</h3><span class="when">{span}</span></header>
+          <p class="value">{formatValues(rowOf("blood_pressure_systolic"), pressure.mean, lang)}<span class="unit">mmHg · {t("onAverage")}</span></p>
+          <Spark kind="pressure" data={pressure.pairs} height={150} color="var(--lh-red)" />
+          <p class="foot">
+            {#if bpStatus}<span class="badge {bpStatus.tone}">{t(bpStatus.key)}</span>{/if}
+            <span>{t("pressureNote", { n: pressure.count })}</span>
+          </p>
+        </article>
+      {/if}
+    </div>
+  {/if}
 {:else}
   <div class="sheet">
     <Empty title={t("personEmptyTitle", { name: person.name })} body={t("personEmptyBody")} />
@@ -126,46 +221,63 @@
 <style>
   .who {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 16px;
-    margin: 8px 4px 20px;
+    margin: 4px 4px 20px;
   }
   .name {
-    flex: 1;
+    flex: 1 1 12rem;
     min-width: 0;
   }
   h1 {
     margin: 0;
-    font-size: 1.5rem;
-    font-weight: 500;
-    line-height: 1.2;
-    color: var(--primary-text-color);
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .name p {
+    margin: 4px 0 0;
+    color: var(--secondary-text-color);
   }
   .me {
-    display: inline-block;
-    margin-top: 4px;
-    font-size: 0.8125rem;
+    margin-left: 10px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
     color: var(--primary-color);
-    font-weight: 500;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    vertical-align: 5px;
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .tools :global(.ranges) {
+    margin: 0;
   }
   button {
     font: inherit;
+    color: inherit;
     cursor: pointer;
   }
   .edit {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 36px;
+    min-height: 38px;
     padding: 0 14px;
-    border: 1px solid var(--divider-color);
+    border: 0;
     border-radius: 999px;
-    background: none;
-    color: var(--primary-text-color);
+    background: color-mix(in srgb, var(--primary-text-color) 7%, transparent);
     font-size: 0.875rem;
   }
   .edit.on {
-    border-color: transparent;
     background: var(--primary-color);
     color: var(--text-primary-color, #fff);
     font-weight: 500;
@@ -175,68 +287,48 @@
     height: 18px;
     fill: currentColor;
   }
-  .charts {
+  .grid,
+  .bento {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
     gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .card,
-  .sheet {
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: var(--ha-card-border-radius, 12px);
+  .bento {
+    margin-top: 12px;
   }
-  .card {
-    position: relative;
-    padding: 14px 16px 12px;
+  .bento > * {
+    grid-column: 1 / -1;
   }
-  .open {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    width: 100%;
-    padding: 0;
-    background: none;
-    border: 0;
-    border-radius: inherit;
-    cursor: pointer;
+  .bento > div {
+    display: grid;
   }
-  .open:hover {
-    background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+  @media (min-width: 760px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .bento {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .s4 {
+      grid-column: span 4;
+    }
+    .s8 {
+      grid-column: span 8;
+    }
+    .s12 {
+      grid-column: 1 / -1;
+    }
   }
-  .open:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: -2px;
+  .cell {
+    display: grid;
   }
-  .card.editing {
-    padding-block: 10px;
+  .cell.off :global(.tile) {
+    opacity: 0.5;
   }
-  .card.editing header {
-    align-items: center;
-    margin-bottom: 0;
-  }
-  .card.editing h2 {
-    margin: 0;
-  }
-  .card.off header {
-    opacity: 0.55;
-  }
-  .card header {
+  .editbar {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 8px;
-  }
-  h2 {
-    margin: 4px 0 0;
-    font-size: 0.9375rem;
-    font-weight: 500;
-    color: var(--secondary-text-color);
-  }
-  .tools {
-    display: flex;
-    gap: 2px;
+    gap: 4px;
+    margin-top: 10px;
   }
   .tool {
     display: grid;
@@ -245,14 +337,10 @@
     height: 36px;
     border: 0;
     border-radius: 50%;
-    background: none;
-    color: var(--primary-text-color);
-  }
-  .tool:hover:not(:disabled) {
-    background: color-mix(in srgb, currentColor 10%, transparent);
+    background: color-mix(in srgb, var(--primary-text-color) 7%, transparent);
   }
   .tool:disabled {
-    opacity: 0.3;
+    opacity: 0.35;
     cursor: default;
   }
   .tool svg {
@@ -260,11 +348,147 @@
     height: 20px;
     fill: currentColor;
   }
-  .none {
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 16px;
+    border-radius: var(--lh-radius);
+    background: var(--card-background-color);
+    box-shadow: var(--lh-shadow);
+  }
+  .open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+  }
+  .open:hover {
+    background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+  }
+  .card header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+  }
+  h3 {
+    flex: 1;
     margin: 0;
-    padding: 24px 0 28px;
     font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .when {
+    font-size: 0.75rem;
+    color: var(--secondary-text-color);
+  }
+  .value {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 14px 0 16px;
+    font-size: 1.875rem;
+    font-weight: 600;
+    line-height: 34px;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .unit {
+    font-size: 0.875rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--secondary-text-color);
+  }
+  .stats {
+    display: flex;
+    gap: 28px;
+    margin: 14px 0 16px;
+  }
+  .stats dt {
+    font-size: 0.75rem;
+    color: var(--secondary-text-color);
+  }
+  .stats dd {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 30px;
+    margin: auto 0 0;
+    padding-top: 10px;
+    font-size: 0.75rem;
+    color: var(--secondary-text-color);
+  }
+  .foot .badge + span {
+    flex: 1;
+  }
+  .nights {
+    display: flex;
+    gap: 10px;
+    height: 112px;
+  }
+  .night {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .bar {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--lh-violet) 22%, transparent);
+    overflow: hidden;
+  }
+  .now .bar {
+    background: var(--lh-violet);
+  }
+  .deep {
+    background: var(--lh-deep);
+  }
+  .night small {
+    font-size: 0.6875rem;
     text-align: center;
     color: var(--secondary-text-color);
+  }
+  .badge {
+    flex: none;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 20px;
+  }
+  .ok {
+    background: color-mix(in srgb, var(--lh-green) 14%, transparent);
+    color: var(--lh-green);
+  }
+  .mid {
+    background: color-mix(in srgb, var(--lh-amber) 18%, transparent);
+    color: var(--lh-amber);
+  }
+  .hot {
+    background: color-mix(in srgb, var(--lh-orange) 16%, transparent);
+    color: var(--lh-orange);
+  }
+  .sheet {
+    border-radius: var(--lh-radius);
+    background: var(--card-background-color);
+    box-shadow: var(--lh-shadow);
   }
 </style>

@@ -39,6 +39,7 @@ export function originLabel(origin, t) {
 export function formatValues(row, values, lang) {
   if (row.duration) {
     const minutes = Math.round(values[0]);
+    if (minutes < 60) return `${minutes} min`;
     return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
   }
   const format = new Intl.NumberFormat(lang, { minimumFractionDigits: row.digits, maximumFractionDigits: row.digits });
@@ -100,3 +101,86 @@ export function household(hass, persons) {
 }
 
 export const SOURCE_NAMES = { braun: "Braun", withings: "Withings", google_health: "Google Health", fitbit: "Fitbit", garmin_connect: "Garmin" };
+
+/** Icon name and colour of each row, shared by every page. */
+export const LOOKS = {
+  temperature: ["thermometer", "orange"],
+  blood_pressure: ["heartPulse", "red"],
+  pulse: ["heart", "pink"],
+  heart_rate: ["heart", "pink"],
+  resting_heart_rate: ["heart", "pink"],
+  spo2: ["water", "blue"],
+  respiratory_rate: ["lungs", "cyan"],
+  hrv_rmssd: ["pulse", "pink"],
+  hrv_sdnn: ["pulse", "pink"],
+  weight: ["scale", "teal"],
+  body_fat: ["percent", "teal"],
+  fat_mass: ["percent", "teal"],
+  muscle_mass: ["arm", "teal"],
+  bone_mass: ["bone", "teal"],
+  pulse_wave_velocity: ["pulse", "red"],
+  vo2_max: ["run", "green"],
+  steps: ["shoe", "green"],
+  sleep_session: ["sleep", "violet"],
+};
+
+// Rows whose change over the period means more than their average.
+const TRENDING = new Set(["weight", "body_fat", "fat_mass", "muscle_mass", "bone_mass"]);
+export const FEVER = 38;
+
+/** A status badge for a reading, or null: fever, or the European blood pressure category. */
+export function status(row, values, at, now) {
+  if (row.key === "temperature" && values[0] >= FEVER && now - at < 86400000) return { key: "fever", tone: "hot" };
+  if (row.key === "blood_pressure" && values[1] != null) {
+    const [s, d] = values;
+    if (s >= 140 || d >= 90) return { key: "bpHigh", tone: "hot" };
+    if (s >= 130 || d >= 85) return { key: "bpHighNormal", tone: "mid" };
+    if (s < 120 && d < 80) return { key: "bpOptimal", tone: "ok" };
+    return { key: "bpNormal", tone: "ok" };
+  }
+  return null;
+}
+
+const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
+
+/** What a tile says under its chart, from the points of the period. */
+export function summary(row, points, span, t, lang) {
+  const series = row.metrics.map((m) => points[m] ?? []);
+  if (!series[0].length) return "";
+  if (row.daily) {
+    const last = series[0].slice(-7).map(([, v]) => v);
+    return t(row.duration ? "meanNights" : "meanDays", { value: formatValues(row, [mean(last)], lang), n: last.length });
+  }
+  if (TRENDING.has(row.key) && series[0].length > 1) {
+    const change = series[0].at(-1)[1] - series[0][0][1];
+    const text = new Intl.NumberFormat(lang, { maximumFractionDigits: row.digits, signDisplay: "exceptZero" }).format(change);
+    return t("changeOver", { value: `${text} ${row.unit}`, span });
+  }
+  return t("meanOver", { value: formatValues(row, series.map((s) => (s.length ? mean(s.map(([, v]) => v)) : null)), lang), span });
+}
+
+/** The tile chart of a row: kind and data for Spark. */
+export function sparkOf(row, points) {
+  const first = points[row.metrics[0]] ?? [];
+  if (row.daily) {
+    const values = first.slice(-7).map(([, v]) => v);
+    return values.length ? { kind: "bars", data: { values, mean: mean(values) } } : null;
+  }
+  if (row.metrics.length === 2) {
+    const other = new Map((points[row.metrics[1]] ?? []).map(([at, v]) => [at, v]));
+    const pairs = first.filter(([at]) => other.has(at)).slice(-16).map(([at, v]) => [v, other.get(at)]);
+    return pairs.length ? { kind: "pressure", data: pairs } : null;
+  }
+  return first.length > 1 ? { kind: "line", data: first } : null;
+}
+
+export const USER_DATA = "local_health";
+
+/** Rows in the order chosen on the person pages, hidden ones left out unless asked. */
+export function sortRows(rows, layout, withHidden = false) {
+  const rank = (key) => {
+    const i = layout.order.indexOf(key);
+    return i === -1 ? layout.order.length + ROWS.findIndex((r) => r.key === key) : i;
+  };
+  return [...rows].filter((r) => withHidden || !layout.hidden.includes(r.key)).sort((a, b) => rank(a.key) - rank(b.key));
+}

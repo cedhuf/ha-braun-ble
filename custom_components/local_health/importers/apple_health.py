@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from ..core.model import METRICS, Measurement
+from ..core.store import to_ms
 
 SOURCE = "apple_health"
 _HK = "HKQuantityTypeIdentifier"
@@ -33,6 +34,14 @@ DISCRETE: dict[str, tuple[str, float]] = {
     "BloodPressureSystolic": ("blood_pressure_systolic", 1),
     "BloodPressureDiastolic": ("blood_pressure_diastolic", 1),
     "BodyTemperature": ("body_temperature", 1),
+}
+STAGES = {
+    "HKCategoryValueSleepAnalysisAwake": "awake",
+    "HKCategoryValueSleepAnalysisAsleepREM": "rem",
+    "HKCategoryValueSleepAnalysisAsleepCore": "core",
+    "HKCategoryValueSleepAnalysisAsleepDeep": "deep",
+    "HKCategoryValueSleepAnalysisAsleep": "asleep",
+    "HKCategoryValueSleepAnalysisAsleepUnspecified": "asleep",
 }
 ASLEEP = {
     "HKCategoryValueSleepAnalysisAsleep",
@@ -64,6 +73,8 @@ class Result:
     steps: dict[tuple[str, str], float] = field(default_factory=dict)
     sleep: dict[tuple[str, str], float] = field(default_factory=dict)
     days: dict[str, datetime] = field(default_factory=dict)
+    # (night, source): [(start ms, end ms, stage)]
+    stages: dict[tuple[str, str], list[tuple[int, int, str]]] = field(default_factory=dict)
 
 
 class _Counting:
@@ -114,13 +125,16 @@ def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
                     extra={"app": source} if source else {},
                 )
             )
-    elif kind == "HKCategoryTypeIdentifierSleepAnalysis" and attrs.get("value") in ASLEEP:
+    elif kind == "HKCategoryTypeIdentifierSleepAnalysis" and attrs.get("value") in STAGES:
         start, end = apple_time(attrs["startDate"]), apple_time(attrs["endDate"])
         # Sleep runs noon to noon: a night belongs to the day one wakes up, both halves of it.
         wake = start + timedelta(hours=12)
         day = wake.date().isoformat()
         result.days.setdefault(day, wake.replace(hour=0, minute=0, second=0))
-        result.sleep[day, source] = result.sleep.get((day, source), 0) + (end - start) / timedelta(minutes=1)
+        result.stages.setdefault((day, source), []).append((to_ms(start), to_ms(end), STAGES[attrs["value"]]))
+        if attrs["value"] in ASLEEP:
+            minutes = (end - start) / timedelta(minutes=1)
+            result.sleep[day, source] = result.sleep.get((day, source), 0) + minutes
 
 
 def _best(totals: dict[tuple[str, str], float]) -> dict[str, float]:
@@ -147,6 +161,20 @@ def daily(person_id: str, result: Result) -> list[Measurement]:
                 )
             )
     return rows
+
+
+def nights(result: Result) -> dict[str, tuple[str, list[tuple[int, int, str]]]]:
+    """Per night, the stages of the source that slept longest, when that source knows stages."""
+    best: dict[str, tuple[float, str]] = {}
+    for (day, source), total in result.sleep.items():
+        if total > best.get(day, (0, ""))[0]:
+            best[day] = (total, source)
+    found = {}
+    for day, (_total, source) in best.items():
+        segments = sorted(result.stages.get((day, source), []))
+        if any(stage in ("core", "deep", "rem") for *_, stage in segments):
+            found[day] = (source, segments)
+    return found
 
 
 def export_member(archive: zipfile.ZipFile) -> zipfile.ZipInfo:

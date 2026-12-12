@@ -113,6 +113,8 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
         for metric in ("steps", "sleep_session"):
             keep = {m.id for m in rows if m.metric == metric}
             store.drop_daily_except(person_id, apple_health.SOURCE, metric, keep)
+        for night, (app, segments) in apple_health.nights(result).items():
+            store.put_sleep(person_id, night, f"{apple_health.SOURCE}/{app}", segments)
 
     try:
         await hass.async_add_executor_job(work)

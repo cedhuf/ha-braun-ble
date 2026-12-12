@@ -109,6 +109,17 @@ _MIGRATIONS = [
         PRIMARY KEY (person_id, metric, origin_a, origin_b)
     );
     """,
+    """
+    CREATE TABLE sleep_stages (
+        person_id TEXT NOT NULL,
+        night TEXT NOT NULL,
+        origin TEXT NOT NULL,
+        start INTEGER NOT NULL,
+        end INTEGER NOT NULL,
+        stage TEXT NOT NULL
+    );
+    CREATE INDEX sleep_stages_night ON sleep_stages (person_id, night);
+    """,
 ]
 
 
@@ -706,6 +717,49 @@ class Store:
             for twin in twins:
                 self._drop(twin["id"], "merge_duplicate")
         return True
+
+    def put_sleep(
+        self, person_id: str, night: str, origin: str, segments: list[tuple[int, int, str]]
+    ) -> None:
+        """Replace one night's sleep stages; night is the local date one wakes up."""
+        with self._lock, self._transaction():
+            self._db.execute("DELETE FROM sleep_stages WHERE person_id = ? AND night = ?", (person_id, night))
+            self._db.executemany(
+                "INSERT INTO sleep_stages VALUES (?, ?, ?, ?, ?, ?)",
+                [(person_id, night, origin, *segment) for segment in segments],
+            )
+
+    def sleep(self, person_id: str, since: str) -> list[dict[str, Any]]:
+        """Nights from a local date on, newest first, each with its stages."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT night, origin, start, end, stage FROM sleep_stages"
+                " WHERE person_id = ? AND night >= ? ORDER BY night DESC, start",
+                (person_id, since),
+            ).fetchall()
+        nights: dict[str, dict[str, Any]] = {}
+        for r in rows:
+            night = nights.setdefault(
+                r["night"], {"night": r["night"], "origin": r["origin"], "segments": []}
+            )
+            night["segments"].append([r["start"], r["end"], r["stage"]])
+        return list(nights.values())
+
+    def recent(self, limit: int) -> list[dict[str, Any]]:
+        """The household's latest readings, newest first."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT id, person_id, metric, value, measured_at, source, extra FROM measurements"
+                " WHERE person_id IS NOT NULL ORDER BY measured_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                **{k: r[k] for k in ("id", "person_id", "metric", "value", "measured_at")},
+                "origin": duplicates.origin(r["source"], r["extra"]),
+            }
+            for r in rows
+        ]
 
     def drop_daily_except(self, person_id: str, source: str, metric: str, keep: set[str]) -> int:
         """Delete a source's daily rows of one metric that a fresh computation no longer has; logged."""

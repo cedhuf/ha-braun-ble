@@ -357,8 +357,10 @@ other integration.
     kept (iPhone and Watch count the same steps); a night belongs to the day one
     wakes up;
   - records repeated inside a correlation or a workout are skipped.
-  Sleep stages (core, deep, REM, awake) are in the export but only the nightly
-  total is kept today (question 6).
+  Sleep stages (core, deep, REM, awake) of the source kept for a night go to
+  `sleep_stages` (person, night, origin, start, end, stage), replaced night by
+  night on each import; nights whose best source has no stages keep only the
+  total.
 - **Upload**: the panel posts the raw zip to `/api/local_health/import` (admin
   only), streamed to a temporary file. HA's `file_upload` is not used: it caps
   files at 100 MB and a Takeout export is several hundred.
@@ -387,13 +389,23 @@ other integration.
 
 Built in 0.2.0b4:
 
-- **Home**: readings waiting for a person (admins), then the family board with
-  each person's latest values.
-- **Person page**: one chart per metric with data (ECharts, loaded as a separate
-  chunk), over 7 days, 30 days, a year or everything. Discrete readings are
-  lines, steps and sleep are daily bars, dense series are hourly means up to a
-  month and daily means beyond. *Edit* reorders and hides charts; the layout is
-  saved in HA user data (`frontend/set_user_data`, key `local_health`).
+- **Tiles**: one component (`Tile.svelte`) for a metric of a person, used on
+  both pages: icon and colour of the metric, latest value and age, a small SVG
+  chart of the period (`Spark.svelte`: line, daily bars, blood pressure sticks),
+  and one line under it (average, change for body composition, a fever or
+  blood pressure badge). Colours belong to metrics, not to people.
+- **Home**: a strip of things to look at (a fever under 24 hours old, readings
+  waiting for a person), a strip of the household's latest readings
+  (`local_health/recent`), then each person's first four tiles over 30 days.
+  People without readings share one line. Integrations with unlinked
+  entities are offered once each; *No thanks* stores the entities in the
+  `dismissed_entities` setting (`local_health/offers/dismiss`).
+- **Person page**: every tile, over 7 days, 30 days, a year or everything, then
+  wide cards: last night in stages (`local_health/sleep`), heart rate over the
+  last 24 hours as hourly ranges (`local_health/hours`), the last seven nights
+  with their deep sleep, and blood pressure over the period. *Edit* reorders
+  and hides tiles; the layout is saved in HA user data
+  (`frontend/set_user_data`, key `local_health`) and also orders the home page.
 - **Metric page** (`/person/<id>/<row>`, from a chart): larger chart with the
   period's lowest, average and highest value; origins with count and span
   (`local_health/metric`); readings newest first by day, 100 at a time
@@ -599,7 +611,5 @@ worth covering later.
    (section 5).
 5. Whether backfilling older HA long-term statistics at link time is on or off
    by default (section 7).
-6. Sleep stages: Apple Health and Google Takeout exports carry a timeline of
-   stages per night, enough for a hypnogram. Where to store it (a dense series of
-   stage codes, or one measurement per stage interval) is not decided. HA
-   integrations expose only nightly totals.
+6. Sleep stages from integrations: HA integrations expose only nightly totals
+   per stage, not a timeline. Whether to store those totals is not decided.
