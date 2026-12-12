@@ -8,13 +8,21 @@
   const choosable = $derived(people.filter((p) => p.haPerson));
   const me = $derived(choosable.find((p) => p.isMe) ?? choosable[0]);
 
+  const fold = (text) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  const words = (text) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  // An account titled after a person (Google Health names it after its owner) belongs to that person.
+  const owner = (title) => {
+    const titleWords = words(title);
+    return choosable.find((p) => fold(p.name) === fold(title) || titleWords.includes(words(p.name)[0]));
+  };
+
   // Per source: ticked entities, chosen person, progress and outcome.
   let picks = $state({});
   $effect(() => {
     for (const source of sources) {
       picks[source.config_entry_id] ??= {
         ticked: new SvelteSet(source.entities.filter((e) => !e.person_id).map((e) => e.entity_id)),
-        person: me?.haPerson,
+        person: (owner(source.title) ?? me)?.haPerson,
         busy: false,
         added: null,
       };
