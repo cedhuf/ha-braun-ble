@@ -18,7 +18,7 @@ Sick of vendor apps that are bad or no longer maintained? Of handing your vitals
 - **Its own devices**, read over local Bluetooth: Braun ThermoScan and ExactFit, with more to come.
 - **Your other health integrations** (Withings, Google Health and others): link their sensors and every value is kept, instead of what the recorder still holds.
 - **A sidebar panel**: the whole family on one board, a page per person with a chart for each measurement, readings to attribute.
-- **Imports**: years of history from an Apple Health export.
+- **Your data, in and out**: import years of history from Apple Health, clean up readings that arrived twice through two apps, export everything as CSV or as the whole database.
 
 Integrations Local Health recognises today are Withings and Google Health, plus weight and heart rate sensors from any integration: see [docs/integrations.md](docs/integrations.md). To add another one, open an issue first, the document explains why.
 
@@ -94,21 +94,23 @@ Each person's page has a chart for every measurement they have, over 7 days, 30 
 
 ## 📥 Importing Apple Health
 
-On the iPhone, open **Health**, tap your picture, then **Export All Health Data**, and keep the zip. In the panel, open **Settings** > **Import** > **Apple Health**, choose the person and the file, then **Import**. It runs in the background and shows its progress.
+On the iPhone, open **Health**, tap your picture, then **Export All Health Data**, and keep the zip. In the panel, open **Settings** > **Imported files** > **Apple Health**, choose the person and the file, then **Import**. It runs in the background and shows its progress; the settings page then shows the date of the last import.
 
-Imported: heart rate, resting heart rate, HRV, SpO₂, respiratory rate, weight, body fat, VO₂ max, blood pressure, body temperature, steps per day and sleep per night. Importing the same export again adds nothing twice. Imported data is not added to Home Assistant's long-term statistics yet.
+Imported: heart rate, resting heart rate, HRV, SpO₂, respiratory rate, weight, body fat, VO₂ max, blood pressure, body temperature, steps per day and sleep per night. Importing the same file again adds nothing twice, so a newer export with your whole history only brings what is new; steps and sleep are recomputed from it. A reading edited in the Health app after an import comes back as a new one, next to the old value. Imported data is not added to Home Assistant's long-term statistics yet.
+
+If some of these apps also reach Home Assistant through their own integration (Withings, Google Health), see the next section.
 
 ---
 
 ## 🧹 Cleaning up duplicates
 
-Apps share their readings with each other: Withings sends your weight to Apple Health, Google Health sends SpO₂ there too. Import Apple Health while Withings is linked, and the same weighing arrives twice. **Settings** > **Clean up duplicates** finds readings of the same measurement, less than 5 minutes apart with the same value (or the same day, for steps and sleep), under two sources. For each pair of sources, keep one side for one measurement or for all of them, or keep both. Copies are deleted (the change log keeps them), and a rule sets later ones aside as they arrive. Rules are listed on the same page and can be removed.
+Apps share their readings with each other: Withings sends your weight to Apple Health, Google Health sends SpO₂ there too. Import Apple Health while Withings is linked, and the same weighing arrives twice. **Settings** > **Your data** > **Clean up duplicates** finds readings of the same measurement, less than 5 minutes apart with the same value (or the same day, for steps and sleep), under two sources. For each pair of sources, keep one side for one measurement or for all of them, or keep both. Copies are deleted (the change log keeps them), and a rule sets later ones aside as they arrive. Rules are listed on the same page and can be removed.
 
 ---
 
 ## 💾 Exporting your data
 
-In the panel, **Settings** > **Export**:
+In the panel, **Settings** > **Your data** > **Export**:
 
 - **Open format (CSV)**: a zip of CSV files for everyone or for one person, readable in any spreadsheet: `persons.csv`, `measurements.csv` and `samples.csv` (dense series such as heart rate). Values are in standard units, times in ISO 8601 UTC.
 - **Full backup (SQLite)**: a consistent copy of the whole database, history of corrections included. Home Assistant backups already include it.

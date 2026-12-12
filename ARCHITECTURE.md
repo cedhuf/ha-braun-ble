@@ -1,6 +1,6 @@
 # Local Health: architecture note
 
-Status: in beta (0.2.0b3), 2026-12-12. Written first as a proposal; each
+Status: in beta (0.2.0b4), 2026-12-12. Written first as a proposal; each
 section now says what is built and what is still planned. Every decision marked
 **Open** must be settled with Cédric first.
 
@@ -368,6 +368,9 @@ other integration.
   basal-rate filler (about 1.05 kcal/min), not measurements.
 - Imports run as a background job with progress in the panel
   (`local_health/import/subscribe`) and are idempotent (deduplication by `id`).
+  The last one is recorded in `settings` (`import_apple_health`: date, person,
+  counts) and shown in the settings list. Readings that also come from an
+  integration are handled by the duplicate rules (section 5).
   **Not built yet**: backfilling HA long-term statistics from imported data, and
   the Google Takeout importer.
 - **Export** (built, `transfer.py`, `GET /api/local_health/export`, admin only):
@@ -382,7 +385,7 @@ other integration.
 
 ## 10. Panel
 
-Built in 0.2.0b3:
+Built in 0.2.0b4:
 
 - **Home**: readings waiting for a person (admins), then the family board with
   each person's latest values.
@@ -391,9 +394,12 @@ Built in 0.2.0b3:
   lines, steps and sleep are daily bars, dense series are hourly means up to a
   month and daily means beyond. *Edit* reorders and hides charts; the layout is
   saved in HA user data (`frontend/set_user_data`, key `local_health`).
-- **Settings** (admins): short lists of integrations, devices and data, each
-  opening its own page (linked sensors, device details and people, Apple Health
-  import, export).
+- **Settings** (admins), short lists that each open their own page:
+  - *Integrations*: the sensors to link, per integration.
+  - *Devices*: details, people and phones, pairing a new one.
+  - *Imported files*: Apple Health, with the date of the last import.
+  - *Your data*: clean up duplicates (pairs of sources, per metric or all at
+    once, and the rules in place), export (CSV or SQLite).
 
 The original plan follows.
 
