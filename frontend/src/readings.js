@@ -15,8 +15,8 @@ export const ROWS = [
   { key: "bone_mass", metrics: ["bone_mass"], digits: 1, unit: "kg" },
   { key: "pulse_wave_velocity", metrics: ["pulse_wave_velocity"], digits: 1, unit: "m/s" },
   { key: "vo2_max", metrics: ["vo2_max"], digits: 0, unit: "mL/kg/min" },
-  { key: "steps", metrics: ["steps"], digits: 0, unit: "" },
-  { key: "sleep_session", metrics: ["sleep_session"], duration: true },
+  { key: "steps", metrics: ["steps"], digits: 0, unit: "", daily: true },
+  { key: "sleep_session", metrics: ["sleep_session"], duration: true, daily: true },
 ];
 
 /** The board row a metric belongs to. */

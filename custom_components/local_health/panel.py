@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +13,10 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
+from homeassistant.util import dt as dt_util
 
 from .const import CONF_DISABLED, DOMAIN, SIGNAL_UPDATED
+from .core.model import METRICS
 from .drivers import async_devices
 
 URL_BASE = "/local_health_panel"
@@ -32,6 +35,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_overview,
             ws_sources,
             ws_devices,
+            ws_series,
             ws_assign,
             ws_enable,
             ws_link,
@@ -83,6 +87,27 @@ async def ws_overview(
         lambda: (store.persons(), store.latest(), store.setting("onboarded") == "1")
     )
     connection.send_result(msg["id"], {"persons": persons, "latest": latest, "onboarded": onboarded})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/series",
+        vol.Required("person_id"): str,
+        vol.Required("metrics"): [vol.In(METRICS)],
+        vol.Optional("days"): vol.All(int, vol.Range(min=1)),
+    }
+)
+@websocket_api.async_response
+async def ws_series(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Every reading of some metrics for one person, over the last days or all time."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    # shortcut: raw points only; dense series (1 Hz heart rate) need rollups before a person has one.
+    since = dt_util.utcnow() - timedelta(days=msg["days"]) if "days" in msg else None
+    points = await hass.async_add_executor_job(data.store.points, msg["person_id"], msg["metrics"], since)
+    connection.send_result(msg["id"], points)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "local_health/devices"})

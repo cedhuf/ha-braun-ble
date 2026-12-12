@@ -3,6 +3,8 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 export default defineConfig({
   plugins: [svelte({ compilerOptions: { css: "injected" } })],
+  // Library mode leaves process.env in dependencies (ECharts), which browsers do not have.
+  define: { "process.env.NODE_ENV": JSON.stringify("production") },
   build: {
     outDir: "../custom_components/local_health/frontend",
     emptyOutDir: true,

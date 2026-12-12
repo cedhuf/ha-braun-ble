@@ -148,7 +148,7 @@
           {:else if onboarding}
             <Onboarding {hass} {sources} {devices} {people} {now} {t} onChanged={() => load()} onDone={() => load()} />
           {:else if person}
-            <PersonPage {person} latest={overview.latest} {now} {t} {lang} />
+            <PersonPage {hass} {person} latest={overview.latest} {now} {t} {lang} />
           {:else}
             {#if isAdmin}
               <Pending {hass} {devices} {t} onChanged={() => load()} />

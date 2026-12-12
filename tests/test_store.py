@@ -5,7 +5,7 @@ import pytest
 
 from local_health.core import series
 from local_health.core.model import Measurement
-from local_health.core.store import Store
+from local_health.core.store import Store, to_ms
 
 T0 = datetime(2026, 12, 12, 8, 0, tzinfo=UTC)
 
@@ -213,3 +213,27 @@ def test_merge_person_moves_measurements_and_links(store):
     assert [p["id"] for p in store.persons()] == [target]
     assert store.measurements(target, "pulse", T0, T0 + timedelta(hours=1))[0].id == "m1"
     assert store.links()[0]["person_id"] == target
+
+
+def test_points_per_metric_oldest_first(store):
+    pid = store.add_person("Léa")
+    store.add_measurements(
+        [
+            Measurement(
+                id="b",
+                metric="weight",
+                value=61.0,
+                source="x",
+                person_id=pid,
+                measured_at=T0 + timedelta(days=1),
+            ),
+            Measurement(id="a", metric="weight", value=60.0, source="x", person_id=pid, measured_at=T0),
+            Measurement(id="c", metric="pulse", value=70, source="x", person_id=pid, measured_at=T0),
+        ]
+    )
+    points = store.points(pid, ["weight", "steps"], None)
+    assert [v for _, v in points["weight"]] == [60.0, 61.0]
+    assert points["steps"] == []
+    assert store.points(pid, ["weight"], T0 + timedelta(hours=1))["weight"] == [
+        [to_ms(T0 + timedelta(days=1)), 61.0]
+    ]

@@ -325,6 +325,22 @@ class Store:
             ).fetchall()
         return [_measurement(row) for row in rows]
 
+    def points(
+        self, person_id: str, metrics: list[str], since: datetime | None
+    ) -> dict[str, list[list[float]]]:
+        """[measured_at ms, value] of each metric for one person, oldest first, for charts."""
+        marks = ",".join("?" * len(metrics))
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT metric, measured_at, value FROM measurements WHERE person_id = ?"
+                f" AND metric IN ({marks}) AND measured_at >= ? ORDER BY measured_at",
+                (person_id, *metrics, to_ms(since) if since else 0),
+            ).fetchall()
+        result: dict[str, list[list[float]]] = {m: [] for m in metrics}
+        for row in rows:
+            result[row["metric"]].append([row["measured_at"], row["value"]])
+        return result
+
     def latest(self) -> list[dict[str, Any]]:
         """The most recent measurement of each person and metric."""
         with self._lock:
