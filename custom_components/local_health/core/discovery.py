@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, time, tzinfo
+from typing import Any
 
-from .model import METRICS
+from .model import METRICS, Measurement
 
 
 @dataclass(frozen=True)
@@ -111,3 +113,29 @@ def to_canonical(metric: str, value: float, unit: str | None) -> float:
     if (unit, target) == ("°F", "°C"):
         return (value - 32) * 5 / 9
     raise ValueError(f"cannot convert {unit!r} to {target!r} for {metric}")
+
+
+def measurement(
+    link: dict[str, Any], entity_id: str, state: str, unit: str | None, changed: datetime, tz: tzinfo
+) -> Measurement | None:
+    """The reading a linked entity's state carries, or None when it carries none."""
+    try:
+        value = to_canonical(link["metric"], float(state), unit)
+    except ValueError:
+        return None
+    if link["daily"]:
+        # A daily value belongs to its day, dated at midnight like Apple Health's daily summaries.
+        at = datetime.combine(changed.astimezone(tz).date(), time(), tz)
+        key = at.date().isoformat()
+    else:
+        at = changed
+        key = str(int(at.timestamp() * 1000))
+    return Measurement(
+        id=f"{entity_id}@{key}",
+        metric=link["metric"],
+        value=value,
+        measured_at=at,
+        source=link["platform"],
+        person_id=link["person_id"],
+        extra={"entity_id": entity_id},
+    )

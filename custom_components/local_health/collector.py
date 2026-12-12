@@ -18,7 +18,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_UPDATED
-from .core.discovery import recognize, to_canonical
+from .core.discovery import measurement, recognize
 from .core.model import Measurement
 from .core.store import Store
 
@@ -206,27 +206,17 @@ class Collector:
     def _measurement(self, link: dict[str, Any], state: State) -> Measurement | None:
         if state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             return None
-        try:
-            value = to_canonical(
-                link["metric"], float(state.state), state.attributes.get("unit_of_measurement")
-            )
-        except ValueError as err:
-            _LOGGER.debug("Skipping %s: %s", state.entity_id, err)
-            return None
-        at = state.last_changed
-        if link["daily"]:
-            # A daily value belongs to its day, stamped at midnight like the Apple Health daily summaries.
-            at = dt_util.start_of_local_day(dt_util.as_local(at))
-        key = at.date().isoformat() if link["daily"] else str(int(at.timestamp() * 1000))
-        return Measurement(
-            id=f"{state.entity_id}@{key}",
-            metric=link["metric"],
-            value=value,
-            measured_at=at,
-            source=link["platform"],
-            person_id=link["person_id"],
-            extra={"entity_id": state.entity_id},
+        m = measurement(
+            link,
+            state.entity_id,
+            state.state,
+            state.attributes.get("unit_of_measurement"),
+            state.last_changed,
+            dt_util.get_default_time_zone(),
         )
+        if m is None:
+            _LOGGER.debug("Skipping %s: %s %s", state.entity_id, state.state, link["metric"])
+        return m
 
 
 def _friendly_name(hass: HomeAssistant, entry: er.RegistryEntry) -> str:

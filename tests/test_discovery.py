@@ -1,6 +1,9 @@
 import pytest
 
-from local_health.core.discovery import recognize, to_canonical
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
+from local_health.core.discovery import measurement, recognize, to_canonical
 
 
 @pytest.mark.parametrize(
@@ -49,3 +52,16 @@ def test_units_convert_to_canonical():
     assert to_canonical("floors", 3, "") == 3
     with pytest.raises(ValueError):
         to_canonical("weight", 3, "stone")
+
+
+def test_state_to_measurement():
+    paris = ZoneInfo("Europe/Paris")
+    changed = datetime(2026, 12, 11, 22, 44, tzinfo=UTC)  # 23:44 in Paris
+    link = {"metric": "resting_heart_rate", "daily": True, "platform": "google_health", "person_id": "p"}
+    daily = measurement(link, "sensor.rhr", "74", "bpm", changed, paris)
+    assert (daily.id, daily.measured_at) == ("sensor.rhr@2026-12-11", datetime(2026, 12, 11, tzinfo=paris))
+    weight = {**link, "metric": "weight", "daily": False}
+    spot = measurement(weight, "sensor.w", "176.37", "lb", changed, paris)
+    assert spot.measured_at == changed
+    assert spot.value == pytest.approx(80.0, abs=0.01)
+    assert measurement(link, "sensor.rhr", "n/a", "bpm", changed, paris) is None
