@@ -218,7 +218,8 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
             await self._run(self.store.add_measurements, self._measurements(record))
             if person_id := self._person_for(record):
                 await self._async_attribute(record, person_id)
-            elif self.people:
+            elif self.people and all(r["id"] != record["id"] for r in self.pending):
+                # A record read again after a lost acknowledgement is already waiting.
                 self.pending.append(record)
                 await self._async_save()
                 self._async_update_pending_notification()
