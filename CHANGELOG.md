@@ -39,6 +39,11 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- **Person page in two parts**: *Last few days* (last night, the last seven nights, steps and other daily totals, always over a week) and *Measurements*, where the period applies. When Withings or Google Health give the night's stages but they are not added yet, last night's card says so.
+- **Import page**: lists everything the import keeps.
+
 #### 0.2.0b6
 
 - **More from Apple Health**: lean body mass, BMI, height, walking heart rate, sleeping wrist temperature, breathing disturbances, and daily active energy, distance and floors. What the import leaves out is now listed at the end, with counts.

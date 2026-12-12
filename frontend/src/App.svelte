@@ -163,6 +163,7 @@
               {hass}
               {person}
               latest={overview.latest}
+              {sources}
               {now}
               {t}
               {lang}

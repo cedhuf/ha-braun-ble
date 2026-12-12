@@ -90,7 +90,7 @@ Events for automations: `local_health_measurement`, `local_health_attribution`, 
 
 The home page shows what needs a look (a fever, a reading waiting for a person), the household's latest readings, and the first measurements of each person as tiles: latest value, a small chart of the last 30 days, and its average or change.
 
-Each person's page has a tile for every measurement they have, over 7 days, 30 days, a year or everything, then larger cards: last night in sleep stages (from an Apple Health import), heart rate over the last 24 hours, the last seven nights, and blood pressure over the period. **Edit** reorders or hides tiles, and the layout follows your Home Assistant user.
+Each person's page has two parts. **Last few days** shows what is counted per day, always over the last week: last night in sleep stages (from an Apple Health import, or the split Withings and Google Health give), the last seven nights, steps and the other daily totals. **Measurements** has a tile for every other reading, over 7 days, 30 days, a year or everything, then blood pressure over that period and heart rate over the last 24 hours. **Edit** reorders or hides tiles, and the layout follows your Home Assistant user.
 
 Tap a chart to open that measurement: a larger chart with the lowest, average and highest value of the period, where its readings came from (each source with its count and time span), and every reading, newest first, grouped by day. Tap a reading for its details (source, device, when it was received); admins can delete it, with a few seconds to undo. Heart rate is listed hour by hour, and an hour can be deleted the same way. Every deletion is kept in the change log.
 

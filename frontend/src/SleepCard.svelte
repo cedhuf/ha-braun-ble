@@ -4,7 +4,7 @@
   import { formatValues, rowOf } from "./readings.js";
 
   // Last night in stages, on the dark card.
-  let { night, totals, minutes, t, lang, onOpen } = $props();
+  let { night, totals, minutes, hint = null, t, lang, onOpen } = $props();
 
   const row = rowOf("sleep_session");
   const STAGES = ["awake", "rem", "core", "deep"];
@@ -41,7 +41,7 @@
       {#each parts as stage (stage)}<span style:--d="var(--lh-{stage})">{t(`stage_${stage}`)}</span>{/each}
     </p>
   {:else}
-    <p class="legend">{t("noStages")}</p>
+    <p class="legend">{hint ?? t("noStages")}</p>
   {/if}
 </article>
 

@@ -409,10 +409,13 @@ Built in 0.2.0b4:
   People without readings share one line. Integrations with unlinked
   entities are offered once each; *No thanks* stores the entities in the
   `dismissed_entities` setting (`local_health/offers/dismiss`).
-- **Person page**: every tile, over 7 days, 30 days, a year or everything, then
-  wide cards: last night in stages (`local_health/sleep`), heart rate over the
-  last 24 hours as hourly ranges (`local_health/hours`), the last seven nights
-  with their deep sleep, and blood pressure over the period. *Edit* reorders
+- **Person page**: two sections. *Last few days* holds the daily metrics,
+  always over the last week since a day's total read over a year means little:
+  last night in stages (`local_health/sleep`, or the integration's stage
+  totals), the last seven nights with their deep sleep, and the daily tiles.
+  *Measurements* holds every other tile over 7 days, 30 days, a year or
+  everything, then blood pressure over that period and heart rate over the
+  last 24 hours as hourly ranges (`local_health/hours`). *Edit* reorders
   and hides tiles; the layout is saved in HA user data
   (`frontend/set_user_data`, key `local_health`) and also orders the home page.
 - **Metric page** (`/person/<id>/<row>`, from a chart): larger chart with the

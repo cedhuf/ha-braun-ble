@@ -8,9 +8,9 @@
   import SleepCard from "./SleepCard.svelte";
   import Spark from "./Spark.svelte";
   import Tile from "./Tile.svelte";
-  import { ROWS, USER_DATA, age, cell, formatValues, lastNight, rowOf, sortRows, status } from "./readings.js";
+  import { ROWS, SOURCE_NAMES, USER_DATA, age, cell, formatValues, lastNight, rowOf, sortRows, status } from "./readings.js";
 
-  let { hass, person, latest, now, t, lang, onOpen } = $props();
+  let { hass, person, latest, sources = [], now, t, lang, onOpen } = $props();
 
   let days = $state(30);
   let points = $state({});
@@ -26,6 +26,17 @@
   const rows = $derived(person.storeId ? ROWS.filter((row) => cell(latest, person.storeId, row, lang)) : []);
   const ordered = $derived(sortRows(rows, layout, true));
   const shown = $derived(editing ? ordered : ordered.filter((r) => !layout.hidden.includes(r.key)));
+  // Daily values read as a week whatever the period; the period applies to readings only.
+  const sections = $derived([
+    // The sleep cards already show the sleep tile's week.
+    {
+      key: "recent",
+      title: t("sectionRecent"),
+      note: t("span7"),
+      rows: shown.filter((r) => r.daily && (editing || r.key !== "sleep_session" || !lastSleep)),
+    },
+    { key: "readings", title: t("sectionReadings"), rows: shown.filter((r) => !r.daily) },
+  ]);
   const has = (key) => rows.some((r) => r.key === key);
   const span = $derived(t(days ? `span${days}` : "spanAll"));
   const last = $derived(
@@ -59,8 +70,8 @@
     ws({ type: "frontend/set_user_data", key: USER_DATA, value: { charts: next } }).catch(() => {});
   }
 
-  function move(key, step) {
-    const keys = ordered.map((r) => r.key);
+  function move(rowsOfSection, key, step) {
+    const keys = rowsOfSection.map((r) => r.key);
     const i = keys.indexOf(key);
     [keys[i], keys[i + step]] = [keys[i + step], keys[i]];
     save({ ...layout, order: [...keys, ...layout.order.filter((k) => !keys.includes(k))] });
@@ -77,6 +88,10 @@
   const pressureRow = rowOf("blood_pressure_systolic");
   const lastSleep = $derived(latest.find((r) => r.person_id === person.storeId && r.metric === "sleep_session"));
   const sleep = $derived(lastNight(nights[0], latest, person.storeId));
+  const STAGE_METRICS = ["sleep_deep", "sleep_light", "sleep_rem", "sleep_awake"];
+  const stagesSource = $derived(
+    sources.find((s) => s.entities.some((e) => STAGE_METRICS.includes(e.metric) && !e.person_id)),
+  );
 
   const week = $derived.by(() => {
     const sessions = (points.sleep_session ?? []).slice(-7);
@@ -127,27 +142,24 @@
     {#if last}<p>{t("lastReading", { age: age(new Date(last), now, t).text })}</p>{/if}
   </div>
   {#if rows.length}
-    <div class="tools">
-      {#if !editing}<Ranges bind:days {t} />{/if}
-      <button class="edit" class:on={editing} aria-pressed={editing} onclick={() => (editing = !editing)}>
-        {#if editing}{t("finish")}{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} /></svg>{t("editCharts")}{/if}
-      </button>
-    </div>
+    <button class="edit" class:on={editing} aria-pressed={editing} onclick={() => (editing = !editing)}>
+      {#if editing}{t("finish")}{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} /></svg>{t("editCharts")}{/if}
+    </button>
   {/if}
 </header>
 
-{#if rows.length}
+{#snippet tiles(list)}
   <div class="grid">
-    {#each shown as row, i (row.key)}
+    {#each list as row, i (row.key)}
       {@const off = layout.hidden.includes(row.key)}
       <div class="cell" class:off>
         <Tile {row} personId={person.storeId} {latest} {points} {span} {now} {t} {lang} onOpen={editing ? null : () => onOpen(row.key)}>
           {#if editing}
             <div class="editbar">
-              <button class="tool" disabled={i === 0} aria-label={t("moveUp")} title={t("moveUp")} onclick={() => move(row.key, -1)}>
+              <button class="tool" disabled={i === 0} aria-label={t("moveUp")} title={t("moveUp")} onclick={() => move(list, row.key, -1)}>
                 <svg viewBox="0 0 24 24"><path d={mdiArrowUp} /></svg>
               </button>
-              <button class="tool" disabled={i === shown.length - 1} aria-label={t("moveDown")} title={t("moveDown")} onclick={() => move(row.key, 1)}>
+              <button class="tool" disabled={i === list.length - 1} aria-label={t("moveDown")} title={t("moveDown")} onclick={() => move(list, row.key, 1)}>
                 <svg viewBox="0 0 24 24"><path d={mdiArrowDown} /></svg>
               </button>
               <button class="tool" aria-label={off ? t("showChart") : t("hideChart")} title={off ? t("showChart") : t("hideChart")} onclick={() => toggle(row.key)}>
@@ -159,65 +171,91 @@
       </div>
     {/each}
   </div>
+{/snippet}
 
-  {#if !editing}
-    <div class="bento">
-      {#if lastSleep}
-        <div class={heart ? "s8" : "s12"}>
-          <SleepCard
-            night={sleep.night}
-            totals={sleep.totals}
-            minutes={lastSleep.value}
-            {t}
-            {lang}
-            onOpen={() => onOpen("sleep_session")}
-          />
+{#if rows.length}
+  {@const showNights = !editing && week.values.length > 1}
+  {#if sections[0].rows.length || (!editing && lastSleep)}
+    <section>
+      <header class="section"><h2>{sections[0].title}</h2><span class="when">{sections[0].note}</span></header>
+      {#if !editing && (lastSleep || showNights)}
+        <div class="bento">
+          {#if lastSleep}
+            <div class={showNights ? "s8" : "s12"}>
+              <SleepCard
+                night={sleep.night}
+                totals={sleep.totals}
+                minutes={lastSleep.value}
+                hint={stagesSource && !Object.keys(sleep.totals).length
+                  ? t("stagesAvailable", { source: SOURCE_NAMES[stagesSource.domain] ?? stagesSource.title })
+                  : null}
+                {t}
+                {lang}
+                onOpen={() => onOpen("sleep_session")}
+              />
+            </div>
+          {/if}
+          {#if showNights}
+            <article class="card {lastSleep ? 's4' : 's12'}">
+              <button class="open" aria-label={t("openMetric", { name: t("sleep_session") })} onclick={() => onOpen("sleep_session")}></button>
+              <header><Icon row={sleepRow} /><h3>{t("lastNights", { n: week.values.length })}</h3></header>
+              <p class="value">{formatValues(sleepRow, [week.mean], lang)}<span class="unit">{t("onAverage")}</span></p>
+              <div class="nights">
+                {#each week.values as v, i (i)}
+                  <div class="night" class:now={i === week.values.length - 1}>
+                    <span class="bar" style:height="{(v / Math.max(...week.values)) * 100}%">
+                      <span class="deep" style:height="{(week.deep[i] / v) * 100}%"></span>
+                    </span>
+                    <small>{week.labels[i]}</small>
+                  </div>
+                {/each}
+              </div>
+              <p class="foot"><span>{t("longNights", { n: week.long })}</span></p>
+            </article>
+          {/if}
         </div>
       {/if}
-      {#if heart}
-        <article class="card {lastSleep ? 's4' : 's12'}">
-          <button class="open" aria-label={t("openMetric", { name: t("heart_rate") })} onclick={() => onOpen("heart_rate")}></button>
-          <header><Icon row={heartRow} /><h3>{t("heart_rate")}</h3><span class="when">{t("last24")}</span></header>
-          <dl class="stats">
-            <div><dt>{t("statMin")}</dt><dd>{n(heart.min)}</dd></div>
-            <div><dt>{t("statMean")}</dt><dd>{n(heart.mean)}</dd></div>
-            <div><dt>{t("statMax")}</dt><dd>{n(heart.max)}</dd></div>
-          </dl>
-          <Spark kind="range" data={heart.ranges} height={112} color="var(--lh-pink)" />
-          <p class="foot"><span>{time(heart.from)}</span><span>{time(heart.to)}</span></p>
-        </article>
+      {#if sections[0].rows.length}{@render tiles(sections[0].rows)}{/if}
+    </section>
+  {/if}
+
+  {#if sections[1].rows.length}
+    <section>
+      <header class="section">
+        <h2>{sections[1].title}</h2>
+        {#if !editing}<Ranges bind:days {t} />{/if}
+      </header>
+      {@render tiles(sections[1].rows)}
+      {#if !editing && (pressure || heart)}
+        <div class="bento">
+          {#if pressure}
+            <article class="card {heart ? 's8' : 's12'}">
+              <button class="open" aria-label={t("openMetric", { name: t("blood_pressure") })} onclick={() => onOpen("blood_pressure")}></button>
+              <header><Icon row={pressureRow} /><h3>{t("blood_pressure")}</h3><span class="when">{span}</span></header>
+              <p class="value">{formatValues(pressureRow, pressure.mean, lang)}<span class="unit">mmHg · {t("onAverage")}</span></p>
+              <Spark kind="pressure" data={pressure.pairs} height={150} color="var(--lh-red)" />
+              <p class="foot">
+                {#if bpStatus}<span class="badge {bpStatus.tone}">{t(bpStatus.key)}</span>{/if}
+                <span>{t("pressureNote", { n: pressure.count })}</span>
+              </p>
+            </article>
+          {/if}
+          {#if heart}
+            <article class="card {pressure ? 's4' : 's12'}">
+              <button class="open" aria-label={t("openMetric", { name: t("heart_rate") })} onclick={() => onOpen("heart_rate")}></button>
+              <header><Icon row={heartRow} /><h3>{t("heart_rate")}</h3><span class="when">{t("last24")}</span></header>
+              <dl class="stats">
+                <div><dt>{t("statMin")}</dt><dd>{n(heart.min)}</dd></div>
+                <div><dt>{t("statMean")}</dt><dd>{n(heart.mean)}</dd></div>
+                <div><dt>{t("statMax")}</dt><dd>{n(heart.max)}</dd></div>
+              </dl>
+              <Spark kind="range" data={heart.ranges} height={150} color="var(--lh-pink)" />
+              <p class="foot"><span>{time(heart.from)}</span><span>{time(heart.to)}</span></p>
+            </article>
+          {/if}
+        </div>
       {/if}
-      {#if week.values.length > 1}
-        <article class="card {pressure ? 's4' : 's12'}">
-          <button class="open" aria-label={t("openMetric", { name: t("sleep_session") })} onclick={() => onOpen("sleep_session")}></button>
-          <header><Icon row={sleepRow} /><h3>{t("lastNights", { n: week.values.length })}</h3></header>
-          <p class="value">{formatValues(sleepRow, [week.mean], lang)}<span class="unit">{t("onAverage")}</span></p>
-          <div class="nights">
-            {#each week.values as v, i (i)}
-              <div class="night" class:now={i === week.values.length - 1}>
-                <span class="bar" style:height="{(v / Math.max(...week.values)) * 100}%">
-                  <span class="deep" style:height="{(week.deep[i] / v) * 100}%"></span>
-                </span>
-                <small>{week.labels[i]}</small>
-              </div>
-            {/each}
-          </div>
-          <p class="foot"><span>{t("longNights", { n: week.long })}</span></p>
-        </article>
-      {/if}
-      {#if pressure}
-        <article class="card {week.values.length > 1 ? 's8' : 's12'}">
-          <button class="open" aria-label={t("openMetric", { name: t("blood_pressure") })} onclick={() => onOpen("blood_pressure")}></button>
-          <header><Icon row={rowOf("blood_pressure_systolic")} /><h3>{t("blood_pressure")}</h3><span class="when">{span}</span></header>
-          <p class="value">{formatValues(rowOf("blood_pressure_systolic"), pressure.mean, lang)}<span class="unit">mmHg · {t("onAverage")}</span></p>
-          <Spark kind="pressure" data={pressure.pairs} height={150} color="var(--lh-red)" />
-          <p class="foot">
-            {#if bpStatus}<span class="badge {bpStatus.tone}">{t(bpStatus.key)}</span>{/if}
-            <span>{t("pressureNote", { n: pressure.count })}</span>
-          </p>
-        </article>
-      {/if}
-    </div>
+    </section>
   {/if}
 {:else}
   <div class="sheet">
@@ -259,14 +297,28 @@
     letter-spacing: 0;
     vertical-align: 5px;
   }
-  .tools {
+  section + section {
+    margin-top: 28px;
+  }
+  .section {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 8px 12px;
+    min-height: 38px;
+    margin: 0 4px 12px;
   }
-  .tools :global(.ranges) {
+  h2 {
+    flex: 1;
     margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+  .section :global(.ranges) {
+    margin: 0;
+  }
+  .bento + .grid {
+    margin-top: 12px;
   }
   button {
     font: inherit;
@@ -300,7 +352,7 @@
     gap: 12px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .bento {
+  .grid + .bento {
     margin-top: 12px;
   }
   .bento > * {
