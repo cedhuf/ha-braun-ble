@@ -1,0 +1,134 @@
+"""Receive an exported health archive from the panel and import it in the background."""
+
+from __future__ import annotations
+
+import logging
+import os
+import tempfile
+from typing import Any
+
+from aiohttp import web
+import voluptuous as vol
+
+from homeassistant.components import websocket_api
+from homeassistant.components.http import KEY_HASS, HomeAssistantView, require_admin
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import (
+    async_dispatcher_connect,
+    async_dispatcher_send,
+    dispatcher_send,
+)
+
+from .const import DOMAIN, SIGNAL_UPDATED
+from .core.store import Store
+from .importers import apple_health
+
+_LOGGER = logging.getLogger(__name__)
+SIGNAL_IMPORT = f"{DOMAIN}_import"
+_JOB = f"{DOMAIN}_import_job"
+_CHUNK = 1 << 20
+
+
+def _store(hass: HomeAssistant) -> Store | None:
+    entry = next(
+        (e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED), None
+    )
+    return entry.runtime_data.store if entry else None
+
+
+class ImportView(HomeAssistantView):
+    """POST /api/local_health/import?person_id=... (or ha_person=...): the raw zip as the request body."""
+
+    url = "/api/local_health/import"
+    name = "api:local_health:import"
+
+    @require_admin
+    async def post(self, request: web.Request) -> web.Response:
+        hass = request.app[KEY_HASS]
+        if (store := _store(hass)) is None:
+            return self.json_message("Local Health is not loaded", 503)
+        if hass.data.get(_JOB, {}).get("state") == "running":
+            return self.json_message("An import is already running", 409)
+        person_id = request.query.get("person_id", "")
+        if (ha_person := request.query.get("ha_person")) and (state := hass.states.get(ha_person)):
+            name = state.attributes.get("friendly_name", ha_person)
+            person_id = await hass.async_add_executor_job(store.person_for_ha, ha_person, name)
+        persons = await hass.async_add_executor_job(store.persons)
+        if person_id not in {p["id"] for p in persons}:
+            return self.json_message("Unknown person", 400)
+
+        handle = await hass.async_add_executor_job(
+            lambda: tempfile.NamedTemporaryFile(prefix="local_health_", suffix=".zip", delete=False)
+        )
+        try:
+            # Streamed to disk: an export can be hundreds of megabytes.
+            async for chunk in request.content.iter_chunked(_CHUNK):
+                await hass.async_add_executor_job(handle.write, chunk)
+        except Exception:
+            await hass.async_add_executor_job(_discard, handle)
+            raise
+        await hass.async_add_executor_job(handle.close)
+
+        job: dict[str, Any] = {"state": "running", "progress": 0.0, "person_id": person_id, "counts": {}}
+        hass.data[_JOB] = job
+        async_dispatcher_send(hass, SIGNAL_IMPORT)
+        hass.async_create_background_task(_run(hass, store, handle.name, job), "local_health import")
+        return self.json({"started": True})
+
+
+def _discard(handle: Any) -> None:
+    handle.close()
+    os.unlink(handle.name)
+
+
+async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]) -> None:
+    person_id = job["person_id"]
+    counts: dict[str, int] = job["counts"]
+
+    def progress(fraction: float) -> None:
+        job["progress"] = round(fraction, 3)
+        dispatcher_send(hass, SIGNAL_IMPORT)
+
+    def work() -> None:
+        heart_rate = store.series_id(person_id, "heart_rate", apple_health.SOURCE)
+
+        def on_batch(batch: apple_health.Result) -> None:
+            for m in store.add_measurements(batch.measurements):
+                counts[m.metric] = counts.get(m.metric, 0) + 1
+            if batch.heart_rate:
+                store.add_samples(heart_rate, batch.heart_rate)
+                counts["heart_rate"] = counts.get("heart_rate", 0) + len(batch.heart_rate)
+
+        result = apple_health.parse(path, person_id, on_batch, progress)
+        for m in apple_health.daily(person_id, result):
+            if store.put_daily(m):
+                counts[m.metric] = counts.get(m.metric, 0) + 1
+
+    try:
+        await hass.async_add_executor_job(work)
+        job["state"] = "done"
+    except Exception as err:  # noqa: BLE001  the panel shows why; the log has the trace
+        _LOGGER.exception("Import failed")
+        job["state"], job["error"] = "failed", str(err)
+    finally:
+        await hass.async_add_executor_job(os.unlink, path)
+        async_dispatcher_send(hass, SIGNAL_IMPORT)
+        async_dispatcher_send(hass, SIGNAL_UPDATED)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "local_health/import/subscribe"})
+@websocket_api.require_admin
+@callback
+def ws_import_subscribe(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """The current import, if any, then every change of it."""
+
+    @callback
+    def forward() -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], hass.data.get(_JOB)))
+
+    connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_IMPORT, forward)
+    connection.send_result(msg["id"])
+    forward()

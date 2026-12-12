@@ -342,13 +342,44 @@ class Store:
         return result
 
     def latest(self) -> list[dict[str, Any]]:
-        """The most recent measurement of each person and metric."""
+        """The most recent measurement of each person and metric, dense series included."""
         with self._lock:
             rows = self._db.execute(
                 "SELECT person_id, metric, value, unit, max(measured_at) AS measured_at"
                 " FROM measurements WHERE person_id IS NOT NULL GROUP BY person_id, metric"
             ).fetchall()
-        return [{**dict(row), "measured_at": from_ms(row["measured_at"]).isoformat()} for row in rows]
+            dense = self._db.execute(
+                "SELECT s.person_id, s.metric, s.unit, s.scale, b.data, max(b.hour)"
+                " FROM series s JOIN blocks b ON b.series_id = s.id"
+                " WHERE s.person_id IS NOT NULL GROUP BY s.id"
+            ).fetchall()
+        latest = {(r["person_id"], r["metric"]): dict(r) for r in rows}
+        for row in dense:
+            ms, raw = series.decode(row["data"])[-1]
+            known = latest.get((row["person_id"], row["metric"]))
+            if known is None or known["measured_at"] < ms:
+                latest[row["person_id"], row["metric"]] = {
+                    "person_id": row["person_id"],
+                    "metric": row["metric"],
+                    "value": raw / row["scale"],
+                    "unit": row["unit"],
+                    "measured_at": ms,
+                }
+        return [{**r, "measured_at": from_ms(r["measured_at"]).isoformat()} for r in latest.values()]
+
+    def dense_means(
+        self, person_id: str, metric: str, since: datetime | None, bucket_ms: int
+    ) -> list[list[float]]:
+        """[bucket ms, mean] of a person's dense series of one metric, all sources together."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT r.bucket - r.bucket % ? AS b, sum(r.mean * r.count) / sum(r.count)"
+                " FROM rollups_hour r"
+                " JOIN series s ON s.id = r.series_id WHERE s.person_id = ? AND s.metric = ?"
+                " AND r.bucket >= ? GROUP BY b ORDER BY b",
+                (bucket_ms, person_id, metric, to_ms(since) if since else 0),
+            ).fetchall()
+        return [[row[0], row[1]] for row in rows]
 
     def hour_summary(self, person_id: str, metric: str, hour: datetime) -> dict[str, float] | None:
         """Count, mean, min and max of the measurements in the hour starting at `hour`."""

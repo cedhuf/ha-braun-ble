@@ -237,3 +237,18 @@ def test_points_per_metric_oldest_first(store):
     assert store.points(pid, ["weight"], T0 + timedelta(hours=1))["weight"] == [
         [to_ms(T0 + timedelta(days=1)), 61.0]
     ]
+
+
+def test_dense_series_in_latest_and_means(tmp_path):
+    store = Store(tmp_path / "h.db")
+    person = store.add_person("A")
+    series_id = store.series_id(person, "heart_rate", "apple_health")
+    start = datetime(2026, 1, 1, 10, tzinfo=UTC)
+    samples = [(start, 60), (start + timedelta(minutes=30), 80), (start + timedelta(hours=1), 70)]
+    store.add_samples(series_id, samples)
+    latest = {r["metric"]: r for r in store.latest()}
+    assert latest["heart_rate"]["value"] == 70
+    hourly = store.dense_means(person, "heart_rate", None, 3_600_000)
+    assert [v for _, v in hourly] == [70, 70]
+    daily = store.dense_means(person, "heart_rate", None, 86_400_000)
+    assert daily[0][1] == 70

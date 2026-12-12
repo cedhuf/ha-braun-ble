@@ -17,7 +17,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_DISABLED, DOMAIN, SIGNAL_UPDATED
 from .core.model import METRICS
+from .core.series import HOUR_MS
 from .drivers import async_devices
+from .importer import ImportView, ws_import_subscribe
 
 URL_BASE = "/local_health_panel"
 PANEL_PATH = "local-health"
@@ -42,8 +44,10 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_unlink,
             ws_onboarded,
             ws_subscribe,
+            ws_import_subscribe,
         ):
             websocket_api.async_register_command(hass, command)
+        hass.http.register_view(ImportView())
         hass.data[f"{DOMAIN}_http"] = True
     if PANEL_PATH in hass.data.get(frontend.DATA_PANELS, {}):
         return
@@ -104,10 +108,19 @@ async def ws_series(
     """Every reading of some metrics for one person, over the last days or all time."""
     if (data := _data(hass, connection, msg)) is None:
         return
-    # shortcut: raw points only; dense series (1 Hz heart rate) need rollups before a person has one.
     since = dt_util.utcnow() - timedelta(days=msg["days"]) if "days" in msg else None
-    points = await hass.async_add_executor_job(data.store.points, msg["person_id"], msg["metrics"], since)
-    connection.send_result(msg["id"], points)
+    store = data.store
+
+    def read() -> dict[str, list[list[float]]]:
+        points = store.points(msg["person_id"], msg["metrics"], since)
+        # Dense series as means: hourly up to a month, daily beyond.
+        bucket = HOUR_MS if msg.get("days", 9999) <= 31 else 24 * HOUR_MS
+        for metric in msg["metrics"]:
+            if means := store.dense_means(msg["person_id"], metric, since, bucket):
+                points[metric] = sorted(points.get(metric, []) + means)
+        return points
+
+    connection.send_result(msg["id"], await hass.async_add_executor_job(read))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "local_health/devices"})

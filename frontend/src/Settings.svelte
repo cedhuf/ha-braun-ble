@@ -1,5 +1,5 @@
 <script>
-  import { mdiBluetooth, mdiChevronRight, mdiPlus, mdiTransitConnectionVariant } from "@mdi/js";
+  import { mdiBluetooth, mdiChevronRight, mdiFileImportOutline, mdiPlus, mdiTransitConnectionVariant } from "@mdi/js";
   import FlowDialog from "./FlowDialog.svelte";
   import { age, SOURCE_NAMES as NAMES } from "./readings.js";
 
@@ -67,6 +67,20 @@
     <button class="row add" onclick={() => (flow = {})}>
       <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiPlus} /></svg></span>
       <span class="body"><span class="name">{t("addDevice")}</span></span>
+    </button>
+  </li>
+</ul>
+
+<h2>{t("import")}</h2>
+<ul class="list">
+  <li>
+    <button class="row" onclick={() => onOpen("/settings/import")}>
+      <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiFileImportOutline} /></svg></span>
+      <span class="body">
+        <span class="name">{t("importApple")}</span>
+        <span class="meta">{t("importAppleMeta")}</span>
+      </span>
+      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
     </button>
   </li>
 </ul>

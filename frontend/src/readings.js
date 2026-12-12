@@ -8,6 +8,7 @@ export const ROWS = [
   { key: "spo2", metrics: ["spo2"], digits: 0, unit: "%" },
   { key: "respiratory_rate", metrics: ["respiratory_rate"], digits: 0, unit: "/min" },
   { key: "hrv_rmssd", metrics: ["hrv_rmssd"], digits: 0, unit: "ms" },
+  { key: "hrv_sdnn", metrics: ["hrv_sdnn"], digits: 0, unit: "ms" },
   { key: "weight", metrics: ["weight"], digits: 1, unit: "kg" },
   { key: "body_fat", metrics: ["body_fat"], digits: 1, unit: "%" },
   { key: "fat_mass", metrics: ["fat_mass"], digits: 1, unit: "kg" },
