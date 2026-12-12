@@ -1,4 +1,4 @@
-"""Texts the integration writes itself: activity log, notifications, pending sensor.
+"""Texts the devices write themselves: activity log, notifications, pending sensor.
 
 Home Assistant only translates entity and flow strings, so these follow the server language.
 """
@@ -11,40 +11,35 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .const import (
-    EVENT_BRAUN_ATTRIBUTION,
-    EVENT_BRAUN_FAILED,
-    EVENT_BRAUN_IGNORED,
-    EVENT_BRAUN_MEASUREMENT,
-)
+from ..const import EVENT_ATTRIBUTION, EVENT_FAILED, EVENT_IGNORED, EVENT_MEASUREMENT
 from .kinds import KINDS
 
 TEXTS = {
     "en": {
-        EVENT_BRAUN_MEASUREMENT: "measured {value}{details}",
-        EVENT_BRAUN_ATTRIBUTION: "was attributed {value}, measured {time}",
-        EVENT_BRAUN_IGNORED: "ignored the {value} measurement from {time}",
-        EVENT_BRAUN_FAILED: "showed {value} instead of a temperature",
+        EVENT_MEASUREMENT: "measured {value}{details}",
+        EVENT_ATTRIBUTION: "was attributed {value}, measured {time}",
+        EVENT_IGNORED: "ignored the {value} measurement from {time}",
+        EVENT_FAILED: "showed {value} instead of a temperature",
         "notify_message": "{value} measured {time}{details}. Who was it for?",
         "ignore": "Ignore",
-        "pending_title": "Braun measurements to attribute",
+        "pending_title": "Measurements to attribute",
         "no_pending": "None",
         "pending_value": "{value} · {time}",
         "pending_line": "- {value}, {time}",
-        "pending_link": "[Open {device}](/config/devices/device/{device_id})",
+        "pending_link": "[Open Local Health](/local-health)",
     },
     "fr": {
-        EVENT_BRAUN_MEASUREMENT: "a mesuré {value}{details}",
-        EVENT_BRAUN_ATTRIBUTION: "s'est vu attribuer {value}, mesurés le {time}",
-        EVENT_BRAUN_IGNORED: "a ignoré la mesure de {value} du {time}",
-        EVENT_BRAUN_FAILED: "a affiché {value} au lieu d'une température",
+        EVENT_MEASUREMENT: "a mesuré {value}{details}",
+        EVENT_ATTRIBUTION: "s'est vu attribuer {value}, mesurés le {time}",
+        EVENT_IGNORED: "a ignoré la mesure de {value} du {time}",
+        EVENT_FAILED: "a affiché {value} au lieu d'une température",
         "notify_message": "{value} mesurés le {time}{details}. Pour qui ?",
         "ignore": "Ignorer",
-        "pending_title": "Mesures Braun à attribuer",
+        "pending_title": "Mesures à attribuer",
         "no_pending": "Aucune",
         "pending_value": "{value} · {time}",
         "pending_line": "- {value}, le {time}",
-        "pending_link": "[Ouvrir {device}](/config/devices/device/{device_id})",
+        "pending_link": "[Ouvrir Local Health](/local-health)",
     },
 }
 
@@ -58,9 +53,7 @@ def text(hass: HomeAssistant, key: str, record: dict[str, Any] | None = None, **
     if record is not None:
         # Records stored before kinds existed are temperatures.
         kind = KINDS[record.get("kind", "temperature")]
-        values["value"] = kind.format_value(
-            record, _language(hass), hass.config.units.temperature_unit
-        )
+        values["value"] = kind.format_value(record, _language(hass), hass.config.units.temperature_unit)
         values["details"] = kind.format_details(record, _language(hass))
         values["time"] = ""
         if timestamp := record.get("timestamp"):

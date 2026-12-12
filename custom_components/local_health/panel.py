@@ -13,8 +13,8 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 
-from .const import DOMAIN, SIGNAL_UPDATED
-from .drivers import async_drivers
+from .const import CONF_DISABLED, DOMAIN, SIGNAL_UPDATED
+from .drivers import async_devices
 
 URL_BASE = "/local_health_panel"
 PANEL_PATH = "local-health"
@@ -28,7 +28,17 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(URL_BASE, str(BUNDLE.parent), cache_headers=True)]
         )
-        for command in (ws_overview, ws_sources, ws_drivers, ws_link, ws_unlink, ws_onboarded, ws_subscribe):
+        for command in (
+            ws_overview,
+            ws_sources,
+            ws_devices,
+            ws_assign,
+            ws_enable,
+            ws_link,
+            ws_unlink,
+            ws_onboarded,
+            ws_subscribe,
+        ):
             websocket_api.async_register_command(hass, command)
         hass.data[f"{DOMAIN}_http"] = True
     version = int((await hass.async_add_executor_job(BUNDLE.stat)).st_mtime)
@@ -73,11 +83,62 @@ async def ws_overview(
     connection.send_result(msg["id"], {"persons": persons, "latest": latest, "onboarded": onboarded})
 
 
-@websocket_api.websocket_command({vol.Required("type"): "local_health/drivers"})
+@websocket_api.websocket_command({vol.Required("type"): "local_health/devices"})
+@websocket_api.async_response
+async def ws_devices(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Paired devices with their pending measurements, and supported devices in range."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    entry = next(e for e in hass.config_entries.async_loaded_entries(DOMAIN))
+    names = {p["id"]: p["name"] for p in await hass.async_add_executor_job(data.store.persons)}
+    connection.send_result(msg["id"], async_devices(hass, entry, names))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/assign",
+        vol.Required("subentry_id"): str,
+        vol.Required("record_id"): str,
+        vol.Required("person_id"): vol.Any(str, None),
+    }
+)
+@websocket_api.async_response
+async def ws_assign(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Attribute a pending measurement to a person, or drop it with person_id null."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    if (device := data.devices.get(msg["subentry_id"])) is None:
+        connection.send_error(msg["id"], "unknown_device", "No such device")
+        return
+    await device.async_assign(msg["record_id"], msg["person_id"])
+    connection.send_result(msg["id"])
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/enable",
+        vol.Required("subentry_id"): str,
+        vol.Required("enabled"): bool,
+    }
+)
 @callback
-def ws_drivers(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Devices Local Health drives itself, with those seen nearby."""
-    connection.send_result(msg["id"], async_drivers(hass))
+def ws_enable(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Turn a paired device on or off; off stops its Bluetooth sessions."""
+    entry = next(iter(hass.config_entries.async_loaded_entries(DOMAIN)), None)
+    subentry = entry and entry.subentries.get(msg["subentry_id"])
+    if subentry is None:
+        connection.send_error(msg["id"], "unknown_device", "No such device")
+        return
+    hass.config_entries.async_update_subentry(
+        entry, subentry, data={**subentry.data, CONF_DISABLED: not msg["enabled"]}
+    )
+    connection.send_result(msg["id"])
 
 
 @websocket_api.require_admin

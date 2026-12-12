@@ -4,7 +4,7 @@ from pathlib import Path
 
 # Load the HA-free modules without running the packages' __init__.py, which need Home Assistant.
 root = Path(__file__).parents[1] / "custom_components"
-for name in ("ha_braun_ble", "local_health"):
-    package = types.ModuleType(name)
+for name in ("local_health", "local_health/devices", "local_health/devices/braun"):
+    package = types.ModuleType(name.replace("/", "."))
     package.__path__ = [str(root / name)]
-    sys.modules[name] = package
+    sys.modules[name.replace("/", ".")] = package

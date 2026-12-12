@@ -5,6 +5,200 @@
         "title": "Local Health",
         "description": "Keep every health measurement in a local database, in your Home Assistant configuration folder."
       }
+    },
+    "abort": {
+      "already_configured": "Local Health is already set up: add the device from the Local Health panel."
+    }
+  },
+  "config_subentries": {
+    "device": {
+      "entry_type": "Device",
+      "initiate_flow": {
+        "user": "Add a device"
+      },
+      "step": {
+        "user": {
+          "title": "Connect Braun BLE Device",
+          "description": "Select a discovered Braun health device or enter connection details.",
+          "data": {
+            "address": "Bluetooth Device"
+          }
+        },
+        "manual_address": {
+          "title": "Enter MAC Address",
+          "description": "Enter the Bluetooth MAC address of the device (e.g. AA:BB:CC:DD:EE:FF).",
+          "data": {
+            "address": "Bluetooth MAC Address"
+          }
+        },
+        "pairing_prompt": {
+          "title": "Put Device in Pairing Mode",
+          "description": "1. Ensure the device is powered **OFF**.\n2. Press and **HOLD** the Power button for ~5 seconds until the screen turns **BLUE** with the Bluetooth icon and **'bt'** flashing.\n3. Once the blue pairing screen is active, click **Submit** below.\n\n*(The thermometer will generate a 6-digit PIN on its display)*."
+        },
+        "enter_pin": {
+          "title": "Enter Pairing PIN",
+          "description": "Enter the 6-digit code currently shown on the thermometer screen:",
+          "data": {
+            "pin": "6-digit PIN"
+          }
+        },
+        "manual_keys": {
+          "title": "Manual Key Configuration",
+          "description": "Enter pre-extracted authentication and encryption keys:",
+          "data": {
+            "address": "Bluetooth MAC Address",
+            "auth_key": "Authentication Key (32 hex characters)",
+            "enc_key": "Encryption Key (32 hex characters)",
+            "model": "Device Model"
+          }
+        },
+        "people": {
+          "title": "Who uses this thermometer?",
+          "description": "The thermometer does not know who is being measured. Every measurement therefore waits to be attributed: the \"Pending measurement\" sensor on the device shows the oldest one, and one button per person files it, as does the notification sent to the phones chosen below (or \"Ignore pending measurement\" for a failed reading). Add the people to follow here; you can add or remove people later from the Local Health panel.",
+          "data": {
+            "notify": "Phones asked to attribute a measurement",
+            "people": "People measured",
+            "default_person": "Attribute everything to"
+          },
+          "data_description": {
+            "notify": "Only for measurements waiting to be attributed: a notification with one button per person. A measurement attributed automatically sends nothing.",
+            "people": "Home Assistant people, people Local Health already knows, or a new first name to type.",
+            "default_person": "Leave empty to be asked about every measurement."
+          }
+        },
+        "people_with_users": {
+          "title": "Who uses this blood pressure monitor?",
+          "description": "The monitor has two user buttons, A and B, and reports which one was used for each measurement.\n\n- **Button with a name**: its measurements go straight to that person.\n- **Button without a name**: you are asked about every measurement taken with it, by notification or from the Local Health panel, among all the people declared here.\n\nExample: button A for you, button B shared by the rest of the family. Give button A your name, leave button B without a name and add each family member under \"Other people\".",
+          "data": {
+            "user_A": "Person on button A",
+            "user_B": "Person on button B",
+            "notify": "Phones asked to attribute a measurement",
+            "always_ask": "Always ask who the measurement was for, whatever the button",
+            "people": "Other people"
+          },
+          "data_description": {
+            "notify": "Only for measurements waiting to be attributed: a notification with one button per person. A measurement attributed automatically sends nothing.",
+            "user_A": "Leave empty if this button is shared: you will be asked about every measurement taken with it. A button's person can be linked to a Home Assistant person later, from the Local Health panel.",
+            "user_B": "Leave empty if this button is shared: you will be asked about every measurement taken with it. A button's person can be linked to a Home Assistant person later, from the Local Health panel.",
+            "always_ask": "The names of buttons A and B are then ignored: every measurement waits to be attributed.",
+            "people": "Offered for the measurements of a button without a person."
+          }
+        }
+      },
+      "error": {
+        "cannot_connect": "Unable to connect to the device. Ensure it is turned on in pairing mode ('bt' flashing on blue screen).",
+        "pairing_timeout": "Timed out waiting for the device to send recovery handshake.",
+        "pairing_failed": "Pairing handshake failed.",
+        "invalid_pin": "The PIN must be exactly 6 numeric digits.",
+        "pin_decrypt_failed": "Failed to decrypt device keys. Check the 6 digits and retry.",
+        "invalid_key_length": "Keys must be 32 hexadecimal characters (16 bytes)."
+      },
+      "abort": {
+        "already_configured": "This Braun device is already configured.",
+        "not_supported": "This device is not a supported Braun model.",
+        "reconfigure_successful": "Device updated."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Last measurement",
+        "state_attributes": {
+          "age_profile": {
+            "name": "Age profile",
+            "state": {
+              "0_3_months": "0-3 months",
+              "3_36_months": "3-36 months",
+              "over_36_months": "Over 36 months"
+            }
+          }
+        }
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "person_temperature": {
+        "name": "Temperature {person}",
+        "state_attributes": {
+          "age_profile": {
+            "name": "Age profile",
+            "state": {
+              "0_3_months": "0-3 months",
+              "3_36_months": "3-36 months",
+              "over_36_months": "Over 36 months"
+            }
+          }
+        }
+      },
+      "pending": {
+        "name": "Pending measurement",
+        "state_attributes": {
+          "age_profile": {
+            "name": "Age profile",
+            "state": {
+              "0_3_months": "0-3 months",
+              "3_36_months": "3-36 months",
+              "over_36_months": "Over 36 months"
+            }
+          }
+        }
+      },
+      "ambient_temperature": {
+        "name": "Ambient temperature"
+      },
+      "model_number": {
+        "name": "Model"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "systolic": {
+        "name": "Systolic"
+      },
+      "diastolic": {
+        "name": "Diastolic"
+      },
+      "pulse": {
+        "name": "Pulse"
+      },
+      "age_profile": {
+        "name": "Age profile",
+        "state": {
+          "0_3_months": "0-3 months",
+          "3_36_months": "3-36 months",
+          "over_36_months": "Over 36 months"
+        }
+      },
+      "person_systolic": {
+        "name": "Systolic {person}"
+      },
+      "person_diastolic": {
+        "name": "Diastolic {person}"
+      },
+      "person_pulse": {
+        "name": "Pulse {person}"
+      }
+    },
+    "button": {
+      "assign": {
+        "name": "Assign to {person}"
+      },
+      "ignore": {
+        "name": "Ignore pending measurement"
+      }
+    }
+  },
+  "issues": {
+    "legacy_folder": {
+      "title": "Remove the old Braun Health BLE integration",
+      "description": "Local Health took over your Braun devices. Remove Braun Health BLE in HACS (or the custom_components/ha_braun_ble folder), then restart Home Assistant."
+    }
+  },
+  "services": {
+    "sync": {
+      "name": "Synchronize devices",
+      "description": "Connects to every paired device in range and reads its new measurements."
     }
   }
 }

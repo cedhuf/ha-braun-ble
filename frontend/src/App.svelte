@@ -16,7 +16,7 @@
 
   let overview = $state(null);
   let sources = $state([]);
-  let drivers = $state([]);
+  let devices = $state({ entry_id: null, paired: [], nearby: [], supported: [] });
   let failed = $state(false);
   let now = $state(Date.now());
   let root;
@@ -37,9 +37,10 @@
         name: [NAMES[s.domain] ?? s.domain, s.title].filter((v, i, a) => a.indexOf(v) === i).join(", "),
         what: t("available", { n: open }),
       })),
-    ...drivers
-      .filter((d) => d.nearby.length)
-      .map((d) => ({ key: d.id, name: d.name, what: t("nearby", { names: d.nearby.join(", ") }) })),
+    ...devices.paired
+      .filter((d) => d.pending.length)
+      .map((d) => ({ key: d.subentry_id, name: d.title, what: t("toAttributeCount", { n: d.pending.length }) })),
+    ...devices.nearby.map((d) => ({ key: d.address, name: d.model, what: t("inRange") })),
   ]);
   const personKey = $derived(panel.route?.path?.match(/^\/person\/(.+)$/)?.[1] ?? null);
   const person = $derived(personKey ? people.find((p) => p.key === decodeURIComponent(personKey)) : null);
@@ -47,22 +48,24 @@
 
   const conn = $derived(panel.hass?.connection);
 
-  function load() {
+  // A device added or removed reloads the integration; the first answers can come during the reload.
+  function load(attempt = 0) {
     const ask = (type) => conn.sendMessagePromise({ type });
-    return Promise.all([ask("local_health/overview"), ask("local_health/sources"), ask("local_health/drivers")])
+    return Promise.all([ask("local_health/overview"), ask("local_health/sources"), ask("local_health/devices")])
       .then(([o, s, d]) => {
         overview = o;
         sources = s;
-        drivers = d;
+        devices = d;
+        failed = false;
       })
-      .catch(() => (failed = true));
+      .catch(() => (attempt < 5 ? setTimeout(() => load(attempt + 1), 1000) : (failed = true)));
   }
 
   // Depends on the connection only: hass itself changes on every state change.
   $effect(() => {
     if (!conn) return;
-    untrack(load);
-    const unsubscribe = conn.subscribeMessage(load, { type: "local_health/subscribe" });
+    untrack(() => load());
+    const unsubscribe = conn.subscribeMessage(() => load(), { type: "local_health/subscribe" });
     return () => unsubscribe.then((stop) => stop());
   });
 
@@ -109,14 +112,14 @@
           {#if onSources}
             <p class="intro">{isAdmin ? t("sourcesIntro") : t("adminOnly")}</p>
             {#if sources.length}
-              <Sources {hass} {sources} {people} {t} onChanged={load} />
+              <Sources {hass} {sources} {people} {t} onChanged={() => load()} />
             {:else}
               <div class="sheet"><Empty title={t("noSources")} body={t("noSourcesBody")} /></div>
             {/if}
             <h2 class="section">{t("devicesTitle")}</h2>
-            <div class="sheet pad"><Devices {drivers} {t} /></div>
+            <div class="sheet pad"><Devices {hass} {devices} {now} {t} onChanged={() => load()} /></div>
           {:else if onboarding}
-            <Onboarding {hass} {sources} {drivers} {people} {t} onChanged={load} onDone={load} />
+            <Onboarding {hass} {sources} {devices} {people} {now} {t} onChanged={() => load()} onDone={() => load()} />
           {:else if person}
             <PersonPage {person} latest={overview.latest} {now} {t} {lang} />
           {:else}

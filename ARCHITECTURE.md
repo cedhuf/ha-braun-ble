@@ -266,27 +266,26 @@ ESPBand and later devices. Everything about a device (discovery, pairing, person
 mapping, removal) happens in the panel's Devices page; there is no separate
 integration to install and no HA config flow to go through per device.
 
-Interface every driver implements (`devices/base.py`):
+Layout (see CONTRIBUTING.md): `devices/<manufacturer>/` holds the model
+profiles (`PROFILES`) and protocols; `devices/kinds.py` the measurement kinds;
+`devices/device.py` the generic runtime; `devices/flow.py` the pairing flow.
 
-- **Bluetooth matchers** (local name, service UUID). They are declared in
-  `manifest.json`, so HA proposes setting up the integration itself when a
-  supported device shows up and the integration is not configured yet. Once it
-  is, the core registers the same matchers at runtime
-  (`bluetooth.async_register_callback`) and lists matching devices on the Devices
-  page, with a notification ("Braun ThermoScan 7 found").
-- **Pairing steps** described as data (fields, validation, help text): PIN, keys,
-  the device's user slots. The panel renders them as a wizard and the core runs
-  them through the integration's websocket API. The current Braun config flow
-  logic moves into the Braun driver as these steps.
-- `async_sync()` that reads pending records over BLE and returns `Measurement`
-  objects (or dense samples) with the device's own timestamps and record ids.
-- Optional entities for live state (battery, last value, pending count).
-
-Configuration model: the integration has a single config entry
-(`single_config_entry` in the manifest). Each paired device is stored as a
-config subentry of it, so it still appears in HA's device registry and can be
-removed from HA's own integration page too; the panel is the place to add and
-configure one. Persons attached to a device user slot are stored the same way.
+- **Bluetooth matchers** (local name, service UUID) are declared in
+  `manifest.json`, so HA proposes Local Health itself when a supported device
+  shows up and the integration is not configured yet. Once it is, the panel's
+  devices list shows supported devices in range, from HA's Bluetooth cache.
+- **Pairing** is a Home Assistant subentry flow (`device` subentries of the
+  single entry). The panel drives it through HA's own flow API and renders its
+  steps from the data schema, so the same flow also works from HA's integration
+  page. Reconfiguring a subentry edits its people and notified phones.
+- **People**: a device lists store persons, each optionally tied to a device
+  user button. New names typed in the flow become store persons.
+- **Unattributed measurements** are stored right away with no person, queued,
+  and attributed later from a phone notification, the panel or the device's
+  buttons. Ignoring one deletes it through the logged `delete_measurement`.
+- **Statistics** are recomputed per hour from the store
+  (`local_health:<person id>_<metric>`), so several devices measuring the same
+  person feed one statistic.
 
 Drivers never write to the store directly: they hand measurements to the core,
 which deduplicates, stores, attributes, updates statistics and fires
@@ -415,19 +414,22 @@ inclusion is kept without a new review. GitHub redirects the old URLs. Update by
 hand: the manifest's `documentation` and `issue_tracker`, README links, and any
 GitHub Pages URL (Pages does not redirect).
 
-- The integration domain changes from `ha_braun_ble` to `local_health`. Entity ids,
-  device registry entries and statistic ids (`ha_braun_ble:<subentry>_<field>`)
-  are tied to the old domain.
-- A HACS repository ships one integration, so the old domain cannot ship next to
-  the new one. **The migration lives in `local_health`**: at setup it detects
-  `ha_braun_ble` config entries, imports pairing keys, person subentries, pending
-  records and the old statistics into the store and the new statistic ids, then
-  removes the old entries and raises a repair issue asking to delete the
-  leftover `custom_components/ha_braun_ble` folder if HACS left it.
-- To verify with a pre-release before publishing: what HACS does with the old
-  folder when the manifest domain changes, and whether HACS shows the update to
-  existing users normally.
-- Before the rename, one last 0.1.x release carries the mean fix from section 6.
+`migrate.py` runs at every setup and takes over each `ha_braun_ble` entry:
+
+- person subentries become store persons (tied to their HA person when they
+  had one); the device becomes a `device` subentry with its keys, people,
+  phones and options; a disabled entry gives a turned off device;
+- pending measurements and the last record move over, into the store too;
+- entity ids are kept: the old entry is removed first, then each entity is
+  pre-registered under its new unique id with the old object id;
+- long-term statistics are copied to the new statistic ids, then the old ones
+  are cleared (the recorder cannot rename external statistics);
+- the old entry is deleted, and a repair asks to remove the leftover
+  `custom_components/ha_braun_ble` folder while it exists.
+
+Event names change from `ha_braun_ble_*` to `local_health_*`; automations on
+the old events need updating. Still to verify with a pre-release: what HACS does
+with the old folder when the manifest domain changes.
 
 ## 12. Visibility in HACS
 
@@ -504,8 +506,8 @@ worth covering later.
 
 ## 17. Open questions
 
-1. Panel framework: Lit (what HA itself uses, smallest bundle) or Svelte; either
-   compiled to a web component with our own components (section 10).
+1. Decided 2026-12-12: the panel is Svelte 5 compiled to a web component, with
+   ECharts for charts (section 10).
 2. Retention controls: keep everything by default; offer deletion per person for
    privacy (GDPR-style "forget this person").
 3. Polar and Terraillon feasibility (section 8).

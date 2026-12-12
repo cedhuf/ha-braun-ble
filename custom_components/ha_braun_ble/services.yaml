@@ -1,3 +1,0 @@
-sync:
-  name: Synchronize Device
-  description: Triggers an immediate connection and synchronization with every configured Braun BLE device.

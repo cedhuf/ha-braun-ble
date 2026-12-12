@@ -12,12 +12,12 @@ from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
 
-from ..const import BATTERY_LEVEL_UUID, CONF_AUTH_KEY, CONF_ENC_KEY
-from . import async_read_identity
+from ....const import CONF_AUTH_KEY, CONF_ENC_KEY
+from ...gatt import BATTERY_LEVEL_UUID, async_read_identity
 from .kaz_crypto import compute_challenge_response, decrypt_frame, derive_recovery_key, encrypt_frame
 
 if TYPE_CHECKING:
-    from ..coordinator import BraunDataUpdateCoordinator
+    from ...device import Device
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -108,9 +108,7 @@ def keys_from_pin(pin: str, iv: bytes, encrypted: bytes) -> dict[str, str] | Non
 class _RecordSync:
     """Encrypted record commands for one authenticated session."""
 
-    def __init__(
-        self, client: BleakClient, key: bytes, iv: bytes, records: asyncio.Queue[bytes]
-    ) -> None:
+    def __init__(self, client: BleakClient, key: bytes, iv: bytes, records: asyncio.Queue[bytes]) -> None:
         self._client = client
         self._key = key
         self._iv = iv
@@ -171,9 +169,7 @@ async def _async_authenticate(client: BleakClient, auth_key: bytes) -> bytes:
     return session_iv
 
 
-async def async_run_session(
-    coordinator: BraunDataUpdateCoordinator, client: BleakClient, disconnected: asyncio.Event
-) -> None:
+async def async_run_session(device: Device, client: BleakClient, disconnected: asyncio.Event) -> None:
     """Sync pending records, then sync again on every final temperature until disconnected."""
     # True: a measurement was just taken. False: the device disconnected.
     wakeups: asyncio.Queue[bool] = asyncio.Queue()
@@ -184,49 +180,45 @@ async def async_run_session(
         await client.start_notify(
             RECORD_NOTIFICATION_UUID, lambda _char, data: records.put_nowait(bytes(data))
         )
-        await client.start_notify(
-            FINAL_TEMP_NOTIFICATION_UUID, lambda _char, _data: wakeups.put_nowait(True)
-        )
-        auth_key = bytes.fromhex(coordinator.entry.data[CONF_AUTH_KEY])
+        await client.start_notify(FINAL_TEMP_NOTIFICATION_UUID, lambda _char, _data: wakeups.put_nowait(True))
+        auth_key = bytes.fromhex(device.config[CONF_AUTH_KEY])
         session_iv = await _async_authenticate(client, auth_key)
-        _LOGGER.debug("Authenticated with %s", coordinator.address)
+        _LOGGER.debug("Authenticated with %s", device.address)
 
-        coordinator.data["battery"] = (await client.read_gatt_char(BATTERY_LEVEL_UUID))[0]
-        await async_read_identity(coordinator, client)
+        device.data["battery"] = (await client.read_gatt_char(BATTERY_LEVEL_UUID))[0]
+        await async_read_identity(device, client)
 
-        enc_key = bytes.fromhex(coordinator.entry.data[CONF_ENC_KEY])
+        enc_key = bytes.fromhex(device.config[CONF_ENC_KEY])
         sync = _RecordSync(client, enc_key, session_iv, records)
-        written, drift = await sync.set_clock(ZoneInfo(coordinator.hass.config.time_zone))
+        written, drift = await sync.set_clock(ZoneInfo(device.hass.config.time_zone))
         if written:
             sync = _RecordSync(client, enc_key, await _async_authenticate(client, auth_key), records)
         # Stored records count on the clock as it was read; readings taken after a write do not.
-        await _async_sync_pending(coordinator, sync, drift)
+        await _async_sync_pending(device, sync, drift)
         live_drift = 0 if written else drift
         # The device turns itself off about a minute after the last measurement.
         while True:
             try:
                 measured = await asyncio.wait_for(wakeups.get(), timeout=SESSION_TIMEOUT)
             except TimeoutError:
-                _LOGGER.debug("Session with %s timed out", coordinator.address)
+                _LOGGER.debug("Session with %s timed out", device.address)
                 break
             if not measured:
                 break
-            await _async_sync_pending(coordinator, sync, live_drift)
+            await _async_sync_pending(device, sync, live_drift)
     finally:
         watcher.cancel()
 
 
-async def _async_sync_pending(
-    coordinator: BraunDataUpdateCoordinator, sync: _RecordSync, clock_drift: int
-) -> None:
+async def _async_sync_pending(device: Device, sync: _RecordSync, clock_drift: int) -> None:
     """Read, hand over and acknowledge every measurement not yet synced."""
     pending = await sync.pending()
     _LOGGER.debug("Device has %d new records", pending)
     for _ in range(pending):
         record = parse_record(await sync.read_oldest(), clock_drift)
         if record.get("error"):
-            coordinator.async_failed_reading(record)
+            device.async_failed_reading(record)
         else:
-            await coordinator.async_add_record(record)
+            await device.async_add_record(record)
         await sync.ack_oldest()
-    await coordinator.async_synced()
+    await device.async_synced()

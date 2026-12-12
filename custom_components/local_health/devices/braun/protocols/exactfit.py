@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
 
-from . import async_read_identity
+from ...gatt import async_read_identity
 
 if TYPE_CHECKING:
-    from ..coordinator import BraunDataUpdateCoordinator
+    from ...device import Device
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,9 +75,7 @@ def parse_record(payload: bytes, local_tz: tzinfo) -> dict[str, Any]:
     return result
 
 
-async def async_run_session(
-    coordinator: BraunDataUpdateCoordinator, client: BleakClient, disconnected: asyncio.Event
-) -> None:
+async def async_run_session(device: Device, client: BleakClient, disconnected: asyncio.Event) -> None:
     """Hand over every measurement notified until the monitor switches itself off."""
     # A payload per measurement; None once the device disconnected.
     payloads: asyncio.Queue[bytes | None] = asyncio.Queue()
@@ -85,17 +83,17 @@ async def async_run_session(
     watcher.add_done_callback(lambda _task: payloads.put_nowait(None))
     try:
         await client.start_notify(MEASUREMENT_UUID, lambda _char, data: payloads.put_nowait(bytes(data)))
-        await async_read_identity(coordinator, client)
-        await coordinator.async_synced()
+        await async_read_identity(device, client)
+        await device.async_synced()
         while True:
             try:
                 payload = await asyncio.wait_for(payloads.get(), timeout=SESSION_TIMEOUT)
             except TimeoutError:
-                _LOGGER.debug("Session with %s timed out", coordinator.address)
+                _LOGGER.debug("Session with %s timed out", device.address)
                 break
             if payload is None:
                 break
-            await coordinator.async_add_record(parse_record(payload, coordinator.time_zone))
-            await coordinator.async_synced()
+            await device.async_add_record(parse_record(payload, device.time_zone))
+            await device.async_synced()
     finally:
         watcher.cancel()

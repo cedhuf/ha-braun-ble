@@ -2,7 +2,7 @@
   import Devices from "./Devices.svelte";
   import Sources from "./Sources.svelte";
 
-  let { hass, sources, drivers, people, t, onChanged, onDone } = $props();
+  let { hass, sources, devices, people, now, t, onChanged, onDone } = $props();
 
   const kept = $derived(sources.some((s) => s.entities.some((e) => e.person_id)));
   let closing = $state(false);
@@ -28,7 +28,7 @@
   {/if}
 
   <h2>{t("devicesTitle")}</h2>
-  <Devices {drivers} {t} />
+  <Devices {hass} {devices} {now} {t} {onChanged} />
 
   <footer>
     <button class:primary={kept} class:text={!kept} disabled={closing} onclick={done}>

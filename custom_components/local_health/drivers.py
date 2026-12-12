@@ -1,49 +1,51 @@
-"""Devices Local Health talks to directly, and whether one is in range."""
+"""What the panel shows about devices: the paired ones and supported ones in range."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant, callback
 
-# Same matchers as the bluetooth section of the ha_braun_ble manifest.
-DRIVERS = [
-    {
-        "id": "braun",
-        "name": "Braun",
-        "models": ["ThermoScan 7", "ThermoScan 4", "BUA6000"],
-        "metrics": ["body_temperature", "blood_pressure_systolic", "blood_pressure_diastolic", "pulse"],
-        "legacy_domain": "ha_braun_ble",
-        "local_names": ("TS7", "TS4", "BUA"),
-        "service_uuids": {"aeb23580-80b6-432d-9b5a-57ff6feea94e", "56484aae-a8eb-4a97-ac19-a8ea6373e05a"},
-    }
-]
+from .const import CONF_DISABLED, CONF_MODEL, CONF_PEOPLE, SUBENTRY_DEVICE
+from .devices import PROFILES, profile_for_advertisement
 
 
 @callback
-def async_drivers(hass: HomeAssistant) -> list[dict[str, Any]]:
-    seen = []
-    if "bluetooth" in hass.config.components:
-        from homeassistant.components import bluetooth  # noqa: PLC0415
-
-        seen = bluetooth.async_discovered_service_info(hass, connectable=False)
-    return [
-        {
-            "id": driver["id"],
-            "name": driver["name"],
-            "models": driver["models"],
-            "metrics": driver["metrics"],
-            # shortcut: the driver still lives in ha_braun_ble; set ready once it moves here.
-            "ready": False,
-            "legacy": bool(hass.config_entries.async_entries(driver["legacy_domain"])),
-            "nearby": sorted(
-                {
-                    info.name
-                    for info in seen
-                    if (info.name or "").startswith(driver["local_names"])
-                    or driver["service_uuids"] & set(info.service_uuids)
-                }
-            ),
-        }
-        for driver in DRIVERS
-    ]
+def async_devices(hass: HomeAssistant, entry: Any, names: dict[str, str]) -> dict[str, Any]:
+    paired = []
+    for subentry in entry.get_subentries_of_type(SUBENTRY_DEVICE):
+        device = entry.runtime_data.devices.get(subentry.subentry_id)
+        paired.append(
+            {
+                "subentry_id": subentry.subentry_id,
+                "title": subentry.title,
+                "address": subentry.unique_id,
+                "model": PROFILES[subentry.data[CONF_MODEL]].name,
+                "disabled": bool(subentry.data.get(CONF_DISABLED)),
+                "people": [
+                    {"id": p["person_id"], "name": names.get(p["person_id"], "?")}
+                    for p in subentry.data.get(CONF_PEOPLE, [])
+                ],
+                "last_synced": device.data["last_synced"] if device else None,
+                "battery": device.data.get("battery") if device else None,
+                "pending": device.async_pending() if device else [],
+            }
+        )
+    known = {d["address"] for d in paired}
+    nearby = {}
+    for info in bluetooth.async_discovered_service_info(hass, connectable=False):
+        if info.address not in known and (
+            profile := profile_for_advertisement(info.name, info.service_uuids)
+        ):
+            nearby[info.address] = {
+                "address": info.address,
+                "name": info.name or profile.name,
+                "model": profile.name,
+            }
+    return {
+        "entry_id": entry.entry_id,
+        "paired": paired,
+        "nearby": list(nearby.values()),
+        "supported": sorted(p.name for p in PROFILES.values()),
+    }

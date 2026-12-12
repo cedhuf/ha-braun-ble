@@ -16,7 +16,7 @@ from homeassistant.util.unit_conversion import PressureConverter, TemperatureCon
 
 
 @dataclass(frozen=True, kw_only=True)
-class BraunSensorDescription(SensorEntityDescription):
+class DeviceSensorDescription(SensorEntityDescription):
     """Sensor reading one field of the latest record."""
 
     # Also show the latest record's time and details as attributes.
@@ -40,9 +40,11 @@ class MeasurementKind:
     key: str
     # Fields a record must carry to count as a measurement.
     value_fields: tuple[str, ...]
+    # Store metric of each value field.
+    metrics: dict[str, str]
     # Extra record fields shown as attributes.
     attributes: tuple[str, ...]
-    device_sensors: tuple[BraunSensorDescription, ...]
+    device_sensors: tuple[DeviceSensorDescription, ...]
     person_sensors: tuple[SensorEntityDescription, ...]
     statistics: tuple[Statistic, ...]
     # Short text for a record, such as "36,7 °C", in the given language and temperature unit.
@@ -87,9 +89,10 @@ def _format_age_profile(record: dict[str, Any], language: str) -> str:
 TEMPERATURE = MeasurementKind(
     key="temperature",
     value_fields=("temperature",),
+    metrics={"temperature": "body_temperature"},
     attributes=("ambient_temperature", "age_profile"),
     device_sensors=(
-        BraunSensorDescription(
+        DeviceSensorDescription(
             key="temperature",
             translation_key="temperature",
             device_class=SensorDeviceClass.TEMPERATURE,
@@ -98,14 +101,14 @@ TEMPERATURE = MeasurementKind(
             icon="mdi:thermometer",
             record_attributes=True,
         ),
-        BraunSensorDescription(
+        DeviceSensorDescription(
             key="age_profile",
             translation_key="age_profile",
             device_class=SensorDeviceClass.ENUM,
             options=["0_3_months", "3_36_months", "over_36_months"],
             icon="mdi:human-child",
         ),
-        BraunSensorDescription(
+        DeviceSensorDescription(
             key="ambient_temperature",
             translation_key="ambient_temperature",
             device_class=SensorDeviceClass.TEMPERATURE,
@@ -122,9 +125,7 @@ TEMPERATURE = MeasurementKind(
             native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         ),
     ),
-    statistics=(
-        Statistic("temperature", UnitOfTemperature.CELSIUS, TemperatureConverter.UNIT_CLASS),
-    ),
+    statistics=(Statistic("temperature", UnitOfTemperature.CELSIUS, TemperatureConverter.UNIT_CLASS),),
     format_value=_format_temperature,
     format_details=_format_age_profile,
 )
@@ -157,8 +158,8 @@ def _format_blood_pressure_details(record: dict[str, Any], language: str) -> str
     return f" ({', '.join(parts)})" if parts else ""
 
 
-def _pressure_sensor(key: str, record_attributes: bool = False, **kwargs: Any) -> BraunSensorDescription:
-    return BraunSensorDescription(
+def _pressure_sensor(key: str, record_attributes: bool = False, **kwargs: Any) -> DeviceSensorDescription:
+    return DeviceSensorDescription(
         key=key,
         translation_key=key,
         device_class=SensorDeviceClass.PRESSURE,
@@ -170,8 +171,8 @@ def _pressure_sensor(key: str, record_attributes: bool = False, **kwargs: Any) -
     )
 
 
-def _pulse_sensor(**kwargs: Any) -> BraunSensorDescription:
-    return BraunSensorDescription(
+def _pulse_sensor(**kwargs: Any) -> DeviceSensorDescription:
+    return DeviceSensorDescription(
         key="pulse",
         translation_key="pulse",
         native_unit_of_measurement=BPM,
@@ -184,6 +185,11 @@ def _pulse_sensor(**kwargs: Any) -> BraunSensorDescription:
 BLOOD_PRESSURE = MeasurementKind(
     key="blood_pressure",
     value_fields=("systolic", "diastolic", "pulse"),
+    metrics={
+        "systolic": "blood_pressure_systolic",
+        "diastolic": "blood_pressure_diastolic",
+        "pulse": "pulse",
+    },
     attributes=("mean_arterial_pressure", "user", "body_movement", "cuff_too_loose", "irregular_pulse"),
     device_sensors=(
         _pressure_sensor("systolic", record_attributes=True, state_class=SensorStateClass.MEASUREMENT),

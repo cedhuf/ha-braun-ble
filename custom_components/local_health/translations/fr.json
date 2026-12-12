@@ -5,6 +5,200 @@
         "title": "Local Health",
         "description": "Conserve chaque mesure de santé dans une base de données locale, dans le dossier de configuration de Home Assistant."
       }
+    },
+    "abort": {
+      "already_configured": "Local Health est déjà configuré : ajoutez l'appareil depuis le panneau Local Health."
+    }
+  },
+  "config_subentries": {
+    "device": {
+      "entry_type": "Appareil",
+      "initiate_flow": {
+        "user": "Ajouter un appareil"
+      },
+      "step": {
+        "user": {
+          "title": "Connecter un appareil Braun BLE",
+          "description": "Sélectionnez un appareil Braun détecté ou configurez la connexion manuellement.",
+          "data": {
+            "address": "Appareil Bluetooth"
+          }
+        },
+        "manual_address": {
+          "title": "Saisir l'adresse MAC",
+          "description": "Saisissez l'adresse MAC Bluetooth de l'appareil (par exemple AA:BB:CC:DD:EE:FF).",
+          "data": {
+            "address": "Adresse MAC Bluetooth"
+          }
+        },
+        "pairing_prompt": {
+          "title": "Mettre l'appareil en mode appairage",
+          "description": "1. Assurez-vous que le thermomètre est **éteint**.\n2. **Maintenez le bouton d'alimentation enfoncé** pendant environ 5 secondes jusqu'à ce que l'écran devienne **BLEU** avec l'icône Bluetooth et **'bt'** qui clignote.\n3. Une fois l'écran bleu actif, cliquez sur **Soumettre** ci-dessous.\n\n*(Le thermomètre affichera un code PIN à 6 chiffres sur son écran)*."
+        },
+        "enter_pin": {
+          "title": "Saisir le code PIN d'appairage",
+          "description": "Entrez le code à 6 chiffres affiché sur l'écran du thermomètre :",
+          "data": {
+            "pin": "Code PIN à 6 chiffres"
+          }
+        },
+        "manual_keys": {
+          "title": "Configuration manuelle des clés",
+          "description": "Saisissez directement les clés d'authentification et de chiffrement :",
+          "data": {
+            "address": "Adresse MAC Bluetooth",
+            "auth_key": "Clé d'authentification (32 caractères hexadécimaux)",
+            "enc_key": "Clé de chiffrement (32 caractères hexadécimaux)",
+            "model": "Modèle d'appareil"
+          }
+        },
+        "people": {
+          "title": "Qui utilise ce thermomètre ?",
+          "description": "Le thermomètre ne sait pas qui est mesuré. Chaque mesure attend donc d'être attribuée : le capteur « Mesure à attribuer » de l'appareil affiche la plus ancienne, et un bouton par personne la range, tout comme la notification envoyée aux téléphones choisis ci-dessous (ou « Ignorer la mesure en attente » pour une mesure ratée). Déclarez ici les personnes à suivre ; vous pourrez en ajouter ou en retirer plus tard depuis le panneau Local Health.",
+          "data": {
+            "notify": "Téléphones prévenus pour attribuer une mesure",
+            "people": "Personnes mesurées",
+            "default_person": "Attribuer automatiquement à"
+          },
+          "data_description": {
+            "notify": "Uniquement pour les mesures à attribuer : une notification avec un bouton par personne. Une mesure attribuée automatiquement n'envoie rien.",
+            "people": "Personnes Home Assistant, personnes déjà connues de Local Health, ou un nouveau prénom à taper.",
+            "default_person": "Laisser vide pour demander à chaque mesure."
+          }
+        },
+        "people_with_users": {
+          "title": "Qui utilise ce tensiomètre ?",
+          "description": "Le tensiomètre a deux boutons utilisateur, A et B, et indique pour chaque mesure lequel a servi.\n\n- **Bouton avec un prénom** : ses mesures vont directement à cette personne.\n- **Bouton sans prénom** : chaque mesure faite dessus vous est demandée, par notification ou depuis le panneau Local Health, parmi toutes les personnes déclarées ici.\n\nExemple : le bouton A pour vous, le bouton B partagé par le reste de la famille. Donnez votre prénom au bouton A, laissez le bouton B sans prénom et ajoutez chaque membre de la famille dans « Autres personnes ».",
+          "data": {
+            "user_A": "Personne du bouton A",
+            "user_B": "Personne du bouton B",
+            "notify": "Téléphones prévenus pour attribuer une mesure",
+            "always_ask": "Toujours demander à qui est la mesure, quel que soit le bouton",
+            "people": "Autres personnes"
+          },
+          "data_description": {
+            "notify": "Uniquement pour les mesures à attribuer : une notification avec un bouton par personne. Une mesure attribuée automatiquement n'envoie rien.",
+            "user_A": "Laissez vide si ce bouton est partagé : chaque mesure faite dessus vous sera demandée. La personne d'un bouton peut être liée à une personne Home Assistant plus tard, depuis le panneau Local Health.",
+            "user_B": "Laissez vide si ce bouton est partagé : chaque mesure faite dessus vous sera demandée. La personne d'un bouton peut être liée à une personne Home Assistant plus tard, depuis le panneau Local Health.",
+            "always_ask": "Les prénoms des boutons A et B sont alors ignorés : chaque mesure attend d'être attribuée.",
+            "people": "Proposées pour les mesures d'un bouton sans personne."
+          }
+        }
+      },
+      "error": {
+        "cannot_connect": "Impossible de se connecter à l'appareil. Assurez-vous qu'il est allumé en mode appairage (écran bleu avec 'bt' qui clignote).",
+        "pairing_timeout": "Délai d'attente dépassé pour recevoir la trame d'appairage de l'appareil.",
+        "pairing_failed": "Échec de l'échange d'appairage.",
+        "invalid_pin": "Le code PIN doit comporter exactement 6 chiffres numériques.",
+        "pin_decrypt_failed": "Échec du déchiffrement des clés avec ce code PIN. Vérifiez les 6 chiffres et réessayez.",
+        "invalid_key_length": "Les clés doivent comporter 32 caractères hexadécimaux (16 octets)."
+      },
+      "abort": {
+        "already_configured": "Cet appareil Braun est déjà configuré.",
+        "not_supported": "Cet appareil n'est pas un modèle Braun pris en charge.",
+        "reconfigure_successful": "Appareil mis à jour."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Dernière mesure",
+        "state_attributes": {
+          "age_profile": {
+            "name": "Profil d'âge",
+            "state": {
+              "0_3_months": "0-3 mois",
+              "3_36_months": "3-36 mois",
+              "over_36_months": "Plus de 36 mois"
+            }
+          }
+        }
+      },
+      "battery": {
+        "name": "Batterie"
+      },
+      "person_temperature": {
+        "name": "Température {person}",
+        "state_attributes": {
+          "age_profile": {
+            "name": "Profil d'âge",
+            "state": {
+              "0_3_months": "0-3 mois",
+              "3_36_months": "3-36 mois",
+              "over_36_months": "Plus de 36 mois"
+            }
+          }
+        }
+      },
+      "pending": {
+        "name": "Mesure à attribuer",
+        "state_attributes": {
+          "age_profile": {
+            "name": "Profil d'âge",
+            "state": {
+              "0_3_months": "0-3 mois",
+              "3_36_months": "3-36 mois",
+              "over_36_months": "Plus de 36 mois"
+            }
+          }
+        }
+      },
+      "ambient_temperature": {
+        "name": "Température ambiante"
+      },
+      "model_number": {
+        "name": "Modèle"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "systolic": {
+        "name": "Systolique"
+      },
+      "diastolic": {
+        "name": "Diastolique"
+      },
+      "pulse": {
+        "name": "Pouls"
+      },
+      "age_profile": {
+        "name": "Profil d'âge",
+        "state": {
+          "0_3_months": "0-3 mois",
+          "3_36_months": "3-36 mois",
+          "over_36_months": "Plus de 36 mois"
+        }
+      },
+      "person_systolic": {
+        "name": "Systolique {person}"
+      },
+      "person_diastolic": {
+        "name": "Diastolique {person}"
+      },
+      "person_pulse": {
+        "name": "Pouls {person}"
+      }
+    },
+    "button": {
+      "assign": {
+        "name": "Attribuer à {person}"
+      },
+      "ignore": {
+        "name": "Ignorer la mesure en attente"
+      }
+    }
+  },
+  "issues": {
+    "legacy_folder": {
+      "title": "Supprimer l'ancienne intégration Braun Health BLE",
+      "description": "Local Health a repris vos appareils Braun. Supprimez Braun Health BLE dans HACS (ou le dossier custom_components/ha_braun_ble), puis redémarrez Home Assistant."
+    }
+  },
+  "services": {
+    "sync": {
+      "name": "Synchroniser les appareils",
+      "description": "Se connecte à chaque appareil à portée et lit ses nouvelles mesures."
     }
   }
 }

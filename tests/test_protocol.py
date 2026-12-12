@@ -5,14 +5,14 @@ from zoneinfo import ZoneInfo
 import pytest
 from cryptography.exceptions import InvalidTag
 
-from ha_braun_ble.protocols.kaz_crypto import (
+from local_health.devices.braun.protocols.kaz_crypto import (
     compute_challenge_response,
     decrypt_frame,
     derive_recovery_key,
     encrypt_frame,
 )
-from ha_braun_ble.protocols.exactfit import parse_record as parse_exactfit_record
-from ha_braun_ble.protocols.thermoscan import parse_record as parse_thermoscan_record
+from local_health.devices.braun.protocols.exactfit import parse_record as parse_exactfit_record
+from local_health.devices.braun.protocols.thermoscan import parse_record as parse_thermoscan_record
 
 
 def test_recovery_key_places_digits_as_raw_bytes():

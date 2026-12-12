@@ -62,9 +62,7 @@ def compute_challenge_response(challenge: bytes, auth_key: bytes, session_iv: by
     """
     if len(challenge) < 17:
         raise ValueError(f"Challenge too short ({len(challenge)} bytes)")
-    digest = AESCCM(auth_key, tag_length=16).encrypt(
-        AUTH_NONCE + b"\x00", challenge[:16], b"\x00"
-    )
+    digest = AESCCM(auth_key, tag_length=16).encrypt(AUTH_NONCE + b"\x00", challenge[:16], b"\x00")
     offset = challenge[16] % 16
     response_slice = bytes(digest[(offset + i) % 16] for i in range(4))
     return response_slice + session_iv + b"\x01"

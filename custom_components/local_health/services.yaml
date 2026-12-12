@@ -1,0 +1,3 @@
+sync:
+  name: Synchronize devices
+  description: Connects to every paired device in range and reads its new measurements.
