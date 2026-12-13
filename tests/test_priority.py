@@ -124,3 +124,31 @@ def test_conflicts_list_what_several_sources_measured_together(tmp_path):
     assert [f["family"] for f in steps["families"]] == ["Apple Watch", "Apple iPhone"]
     store.set_order(p, {"steps": ["Apple iPhone"]})
     assert [f["family"] for f in store.conflicts(p)[0]["families"]] == ["Apple iPhone", "Apple Watch"]
+
+
+def test_resting_heart_rate_shows_once_a_day(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    store.set_source("fitbit", "Fitbit", sources.DEVICE)
+    store.set_source("apple_health/Watch/Watch", "Apple Watch", sources.DEVICE)
+    store.set_order(p, {"*": ["Apple Watch"]})
+    for id_, source, extra, value in (
+        ("a", "apple_health", {"app": "Watch", "device": "Watch"}, 55),
+        ("f", "fitbit", {}, 58),
+    ):
+        store.add_measurements(
+            [
+                Measurement(
+                    id=id_,
+                    metric="resting_heart_rate",
+                    value=value,
+                    measured_at=DAY,
+                    source=source,
+                    person_id=p,
+                    extra=extra,
+                )
+            ]
+        )
+    assert store.points(p, ["resting_heart_rate"], None)["resting_heart_rate"] == [
+        [int(DAY.timestamp() * 1000), 55]
+    ]
