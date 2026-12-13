@@ -39,6 +39,10 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- **Person page redesigned**: a personal band with the day in one sentence, last night's score and today against the week; *The day*, which goes back one day at a time (night, activity, heart hour by hour); and *Trends*, grouped by theme, where the period applies.
+
 #### 0.2.0b7
 
 - **Person page in two parts**: *Last few days* (last night, the last seven nights, steps and other daily totals, always over a week) and *Measurements*, where the period applies. When Withings or Google Health give the night's stages but they are not added yet, last night's card says so.

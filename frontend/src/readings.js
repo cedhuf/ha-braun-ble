@@ -151,26 +151,34 @@ const TRENDING = new Set(["weight", "body_fat", "fat_mass", "muscle_mass", "bone
 export const FEVER = 38;
 
 const STAGE_METRICS = { awake: "sleep_awake", rem: "sleep_rem", core: "sleep_light", deep: "sleep_deep" };
-const localDay = (iso) => new Date(iso).toLocaleDateString("sv");
+/** A moment as its local date, "2026-12-12". */
+export const localDay = (at) => new Date(at).toLocaleDateString("sv");
 
-/**
- * A person's last night: its timeline when the stored one is that night, and minutes per stage,
- * from the timeline or else from the totals integrations give.
- */
+/** Minutes per stage of a night: from its timeline, or else from the stage totals integrations give. */
+export function stageTotals(night, valueOf) {
+  const totals = {};
+  if (night) {
+    for (const [a, b, stage] of night.segments) totals[stage] = (totals[stage] ?? 0) + (b - a) / 60000;
+    return totals;
+  }
+  for (const [stage, metric] of Object.entries(STAGE_METRICS)) {
+    const value = valueOf(metric);
+    if (value) totals[stage] = value;
+  }
+  return totals;
+}
+
+/** A person's last night: its timeline when the stored one is that night, and minutes per stage. */
 export function lastNight(night, latest, personId) {
   const last = latest.find((r) => r.person_id === personId && r.metric === "sleep_session");
   if (!last) return { night: null, totals: {} };
   const day = localDay(last.measured_at);
-  const totals = {};
-  if (night?.night === day) {
-    for (const [a, b, stage] of night.segments) totals[stage] = (totals[stage] ?? 0) + (b - a) / 60000;
-    return { night, totals };
-  }
-  for (const [stage, metric] of Object.entries(STAGE_METRICS)) {
+  const own = night?.night === day ? night : null;
+  const valueOf = (metric) => {
     const r = latest.find((r) => r.person_id === personId && r.metric === metric);
-    if (r && localDay(r.measured_at) === day && r.value) totals[stage] = r.value;
-  }
-  return { night: null, totals };
+    return r && localDay(r.measured_at) === day ? r.value : null;
+  };
+  return { night: own, totals: stageTotals(own, valueOf) };
 }
 
 /** A status badge for a reading, or null: fever, or the European blood pressure category. */
@@ -188,10 +196,14 @@ export function status(row, values, at, now) {
 
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
 
-/** What a tile says under its chart, from the points of the period. */
-export function summary(row, points, span, t, lang) {
+/** What a tile says under its chart, from the points of the period; whole reads daily rows over it too. */
+export function summary(row, points, span, t, lang, whole = false) {
   const series = row.metrics.map((m) => points[m] ?? []);
   if (!series[0].length) return "";
+  if (row.daily && whole) {
+    const value = formatValues(row, [mean(series[0].map(([, v]) => v))], lang);
+    return t(row.duration ? "meanPerNight" : "meanPerDay", { value, span });
+  }
   if (row.daily) {
     const last = series[0].slice(-7).map(([, v]) => v);
     return t(row.duration ? "meanNights" : "meanDays", { value: formatValues(row, [mean(last)], lang), n: last.length });
@@ -204,22 +216,40 @@ export function summary(row, points, span, t, lang) {
   return t("meanOver", { value: formatValues(row, series.map((s) => (s.length ? mean(s.map(([, v]) => v)) : null)), lang), span });
 }
 
-/** The tile chart of a row: kind and data for Spark. */
-export function sparkOf(row, points) {
+/** The tile chart of a row: kind and data for Spark; whole shows daily rows over the period, by week past 9 weeks. */
+export function sparkOf(row, points, whole = false, limit = 16) {
   const first = points[row.metrics[0]] ?? [];
+  if (row.daily && whole) {
+    let values = first.map(([, v]) => v);
+    if (values.length > 63) {
+      const weeks = [];
+      for (let end = values.length; end > 0; end -= 7) weeks.unshift(mean(values.slice(Math.max(0, end - 7), end)));
+      values = weeks;
+    }
+    return values.length ? { kind: "bars", data: { values, mean: mean(values) } } : null;
+  }
   if (row.daily) {
     const values = first.slice(-7).map(([, v]) => v);
     return values.length ? { kind: "bars", data: { values, mean: mean(values) } } : null;
   }
   if (row.metrics.length === 2) {
     const other = new Map((points[row.metrics[1]] ?? []).map(([at, v]) => [at, v]));
-    const pairs = first.filter(([at]) => other.has(at)).slice(-16).map(([at, v]) => [v, other.get(at)]);
+    const pairs = first.filter(([at]) => other.has(at)).slice(-limit).map(([at, v]) => [v, other.get(at)]);
     return pairs.length ? { kind: "pressure", data: pairs } : null;
   }
   return first.length > 1 ? { kind: "line", data: first } : null;
 }
 
 export const USER_DATA = "local_health";
+
+/** Themes of the trends, each row in one; a group's first row in the chosen order gets the large card. */
+export const GROUPS = [
+  { key: "heart", rows: ["blood_pressure", "resting_heart_rate", "hrv_rmssd", "hrv_sdnn", "pulse", "heart_rate", "walking_heart_rate", "pulse_wave_velocity"] },
+  { key: "body", rows: ["weight", "body_fat", "lean_body_mass", "fat_mass", "muscle_mass", "bone_mass", "bmi", "height", "vo2_max"] },
+  { key: "activity", rows: ["steps", "active_energy", "distance", "floors"] },
+  { key: "sleep", rows: ["sleep_session", "sleep_score", "apnea_hypopnea_index", "breathing_disturbances"] },
+  { key: "breath", rows: ["spo2", "respiratory_rate", "temperature", "wrist_temperature"] },
+];
 
 /** Rows in the order chosen on the person pages, hidden ones left out unless asked. */
 export function sortRows(rows, layout, withHidden = false) {

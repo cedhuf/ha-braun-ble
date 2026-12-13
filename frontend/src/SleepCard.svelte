@@ -4,7 +4,7 @@
   import { formatValues, rowOf } from "./readings.js";
 
   // Last night in stages, on the dark card.
-  let { night, totals, minutes, hint = null, t, lang, onOpen } = $props();
+  let { night, totals, minutes, hint = null, title = null, t, lang, onOpen, children } = $props();
 
   const row = rowOf("sleep_session");
   const STAGES = ["awake", "rem", "core", "deep"];
@@ -18,7 +18,7 @@
   <button class="open" aria-label={t("openMetric", { name: t("sleep_session") })} onclick={onOpen}></button>
   <header>
     <Icon {row} />
-    <h3>{t("lastNight")}</h3>
+    <h3>{title ?? t("lastNight")}</h3>
     <span class="when">{span}</span>
   </header>
   <div class="numbers">
@@ -43,6 +43,7 @@
   {:else}
     <p class="legend">{hint ?? t("noStages")}</p>
   {/if}
+  {@render children?.()}
 </article>
 
 <style>

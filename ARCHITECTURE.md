@@ -409,13 +409,17 @@ Built in 0.2.0b4:
   People without readings share one line. Integrations with unlinked
   entities are offered once each; *No thanks* stores the entities in the
   `dismissed_entities` setting (`local_health/offers/dismiss`).
-- **Person page**: two sections. *Last few days* holds the daily metrics,
-  always over the last week since a day's total read over a year means little:
-  last night in stages (`local_health/sleep`, or the integration's stage
-  totals), the last seven nights with their deep sleep, and the daily tiles.
-  *Measurements* holds every other tile over 7 days, 30 days, a year or
-  everything, then blood pressure over that period and heart rate over the
-  last 24 hours as hourly ranges (`local_health/hours`). *Edit* reorders
+- **Person page**: a personal band, then *The day* and *Trends*.
+  `local_health/day` returns one local date of a person: its readings, the
+  night that ended that morning, heart rate by hour, and the mean of the
+  daily metrics over the seven days before. The band reads today from it: a
+  sentence built from fixed rules (night length, steps against that mean,
+  the latest blood pressure category, a fever), the sleep score or else the
+  night's length, and three metrics against the week. *The day* reads the
+  selected date the same way, so a day's total is only ever shown as that
+  day's. *Trends* groups the tiles by theme (`GROUPS` in `readings.js`) over
+  the chosen period; daily metrics show there as one bar a day, a week past
+  nine weeks. A theme's first tile is drawn larger. *Edit* reorders
   and hides tiles; the layout is saved in HA user data
   (`frontend/set_user_data`, key `local_health`) and also orders the home page.
 - **Metric page** (`/person/<id>/<row>`, from a chart): larger chart with the

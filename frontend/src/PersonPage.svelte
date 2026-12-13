@@ -1,24 +1,26 @@
 <script>
   import { untrack } from "svelte";
-  import { mdiArrowDown, mdiArrowUp, mdiEyeOffOutline, mdiEyeOutline, mdiPencilOutline } from "@mdi/js";
+  import { mdiArrowDown, mdiArrowUp, mdiChevronLeft, mdiChevronRight, mdiEyeOffOutline, mdiEyeOutline, mdiPencilOutline } from "@mdi/js";
   import Avatar from "./Avatar.svelte";
+  import DayView from "./DayView.svelte";
   import Empty from "./Empty.svelte";
   import Icon from "./Icon.svelte";
   import Ranges from "./Ranges.svelte";
-  import SleepCard from "./SleepCard.svelte";
-  import Spark from "./Spark.svelte";
   import Tile from "./Tile.svelte";
-  import { ROWS, SOURCE_NAMES, USER_DATA, age, cell, formatValues, lastNight, rowOf, sortRows, status } from "./readings.js";
+  import { GROUPS, ROWS, SOURCE_NAMES, USER_DATA, age, cell, formatValues, localDay, rowOf, sortRows, sparkOf, status, summary } from "./readings.js";
 
   let { hass, person, latest, sources = [], now, t, lang, onOpen } = $props();
 
   let days = $state(30);
   let points = $state({});
-  let nights = $state([]);
-  let hours = $state([]);
   let editing = $state(false);
   // Shared by every person: which tiles come first, which are hidden.
   let layout = $state({ order: [], hidden: [] });
+  const todayKey = $derived(localDay(now));
+  let date = $state(null);
+  const shownDate = $derived(date ?? todayKey);
+  let today = $state(null);
+  let day = $state(null);
 
   // hass changes on every state change in the house; requests must not depend on it.
   const ws = (message) => untrack(() => hass.connection.sendMessagePromise(message));
@@ -26,18 +28,9 @@
   const rows = $derived(person.storeId ? ROWS.filter((row) => cell(latest, person.storeId, row, lang)) : []);
   const ordered = $derived(sortRows(rows, layout, true));
   const shown = $derived(editing ? ordered : ordered.filter((r) => !layout.hidden.includes(r.key)));
-  // Daily values read as a week whatever the period; the period applies to readings only.
-  const sections = $derived([
-    // The sleep cards already show the sleep tile's week.
-    {
-      key: "recent",
-      title: t("sectionRecent"),
-      note: t("span7"),
-      rows: shown.filter((r) => r.daily && (editing || r.key !== "sleep_session" || !lastSleep)),
-    },
-    { key: "readings", title: t("sectionReadings"), rows: shown.filter((r) => !r.daily) },
-  ]);
-  const has = (key) => rows.some((r) => r.key === key);
+  const groups = $derived(
+    GROUPS.map((g) => ({ ...g, rows: shown.filter((r) => g.rows.includes(r.key)) })).filter((g) => g.rows.length),
+  );
   const span = $derived(t(days ? `span${days}` : "spanAll"));
   const last = $derived(
     latest.filter((r) => r.person_id === person.storeId).reduce((max, r) => Math.max(max, Date.parse(r.measured_at)), 0),
@@ -58,11 +51,27 @@
 
   $effect(() => {
     latest;
-    if (!person.storeId) return;
-    untrack(() => {
-      if (has("sleep_session")) ws({ type: "local_health/sleep", person_id: person.storeId, days: 7 }).then((n) => (nights = n));
-      if (has("heart_rate")) ws({ type: "local_health/hours", person_id: person.storeId, metric: "heart_rate", limit: 24 }).then((h) => (hours = h.reverse()));
+    const id = person.storeId;
+    const key = todayKey;
+    const selected = shownDate;
+    if (!id) return;
+    ws({ type: "local_health/day", person_id: id, date: key }).then((d) => {
+      today = d;
+      if (selected === key) day = d;
     });
+    if (selected !== key) ws({ type: "local_health/day", person_id: id, date: selected }).then((d) => (day = d));
+  });
+
+  function shift(step) {
+    const [y, m, d] = shownDate.split("-").map(Number);
+    const next = localDay(new Date(y, m - 1, d + step));
+    date = next >= todayKey ? null : next;
+  }
+  const dateLabel = $derived.by(() => {
+    if (shownDate === todayKey) return t("today");
+    const [y, m, d] = shownDate.split("-").map(Number);
+    const text = new Date(y, m - 1, d).toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" });
+    return text.charAt(0).toUpperCase() + text.slice(1);
   });
 
   function save(next) {
@@ -70,11 +79,12 @@
     ws({ type: "frontend/set_user_data", key: USER_DATA, value: { charts: next } }).catch(() => {});
   }
 
-  function move(rowsOfSection, key, step) {
-    const keys = rowsOfSection.map((r) => r.key);
+  function move(list, key, step) {
+    const keys = list.map((r) => r.key);
     const i = keys.indexOf(key);
     [keys[i], keys[i + step]] = [keys[i + step], keys[i]];
-    save({ ...layout, order: [...keys, ...layout.order.filter((k) => !keys.includes(k))] });
+    const rest = ordered.map((r) => r.key).filter((k) => !keys.includes(k));
+    save({ ...layout, order: [...keys, ...rest] });
   }
 
   function toggle(key) {
@@ -82,181 +92,181 @@
     save({ ...layout, hidden });
   }
 
-  // Wide cards under the tiles.
-  const sleepRow = rowOf("sleep_session");
-  const heartRow = rowOf("heart_rate");
-  const pressureRow = rowOf("blood_pressure_systolic");
-  const lastSleep = $derived(latest.find((r) => r.person_id === person.storeId && r.metric === "sleep_session"));
-  const sleep = $derived(lastNight(nights[0], latest, person.storeId));
+  // Unlinked stage sensors: last night's card points to them.
   const STAGE_METRICS = ["sleep_deep", "sleep_light", "sleep_rem", "sleep_awake"];
-  const stagesSource = $derived(
-    sources.find((s) => s.entities.some((e) => STAGE_METRICS.includes(e.metric) && !e.person_id)),
+  const stagesSource = $derived(sources.find((s) => s.entities.some((e) => STAGE_METRICS.includes(e.metric) && !e.person_id)));
+  const stagesHint = $derived(stagesSource && t("stagesAvailable", { source: SOURCE_NAMES[stagesSource.domain] ?? stagesSource.title }));
+
+  // The personal band: today in one sentence, last night's score, today against the week.
+  const todayValue = (metric) => today?.readings.findLast((r) => r.metric === metric)?.value ?? null;
+  const latestOf = (metric) => latest.find((r) => r.person_id === person.storeId && r.metric === metric);
+
+  const sentence = $derived.by(() => {
+    const parts = [];
+    const sleep = todayValue("sleep_session");
+    if (sleep != null) {
+      const d = formatValues(rowOf("sleep_session"), [sleep], lang);
+      parts.push(t(sleep >= 420 ? "sumNightGood" : sleep < 360 ? "sumNightShort" : "sumNight", { d }));
+    }
+    const steps = todayValue("steps");
+    const usual = today?.means.steps;
+    if (steps != null && usual) {
+      if (steps >= usual * 1.1) parts.push(t("sumMoreActive"));
+      else if (steps <= usual * 0.9 && new Date(now).getHours() >= 20) parts.push(t("sumLessActive"));
+    }
+    const sys = latestOf("blood_pressure_systolic");
+    const dia = latestOf("blood_pressure_diastolic");
+    if (sys && dia && now - Date.parse(sys.measured_at) < 7 * 86400000) {
+      const bp = status(rowOf("blood_pressure_systolic"), [sys.value, dia.value], Date.parse(sys.measured_at), now);
+      if (bp) parts.push(t("sumPressure", { status: t(bp.key).toLowerCase() }));
+    }
+    const temp = latestOf("body_temperature");
+    if (temp && temp.value >= 38 && now - Date.parse(temp.measured_at) < 86400000) {
+      parts.push(t("sumFever", { value: formatValues(rowOf("body_temperature"), [temp.value], lang) }));
+    }
+    if (!parts.length) return t("sumNothing");
+    const text = new Intl.ListFormat(lang, { type: "conjunction" }).format(parts);
+    return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+  });
+
+  const score = $derived.by(() => {
+    const value = todayValue("sleep_score");
+    if (value != null) return { value: Math.round(value), share: value / 100, label: t("sleepScore") };
+    const sleep = todayValue("sleep_session");
+    if (sleep != null) return { value: formatValues(rowOf("sleep_session"), [sleep], lang), share: sleep / 480, label: t("lastNight") };
+    return null;
+  });
+
+  const PILLS = ["steps", "active_energy", "resting_heart_rate"];
+  const pills = $derived(
+    PILLS.map((metric) => {
+      const value = todayValue(metric);
+      if (value == null) return null;
+      const mean = today?.means[metric];
+      let change = null;
+      if (mean) {
+        const c = (value - mean) / mean;
+        change = Math.abs(c) < 0.03 ? "=" : new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0, signDisplay: "always" }).format(c);
+      }
+      return { metric, row: rowOf(metric), value, change };
+    }).filter(Boolean),
   );
-
-  const week = $derived.by(() => {
-    const sessions = (points.sleep_session ?? []).slice(-7);
-    const deep = Object.fromEntries(
-      nights.map((n) => [n.night, n.segments.filter((s) => s[2] === "deep").reduce((sum, [a, b]) => sum + (b - a) / 60000, 0)]),
-    );
-    const values = sessions.map(([, v]) => v);
-    const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-    const local = (at) => new Date(at).toLocaleDateString("sv");
-    return {
-      values,
-      mean,
-      deep: sessions.map(([at]) => deep[local(at)] ?? 0),
-      long: values.filter((v) => v >= 420).length,
-      labels: sessions.map(([at]) => new Date(at).toLocaleDateString(lang, { weekday: "narrow" })),
-    };
+  const longToday = $derived.by(() => {
+    const text = new Date(now).toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" });
+    return text.charAt(0).toUpperCase() + text.slice(1);
   });
-
-  const heart = $derived.by(() => {
-    if (!hours.length) return null;
-    return {
-      ranges: hours.map((h) => [h.min, h.max]),
-      min: Math.min(...hours.map((h) => h.min)),
-      max: Math.max(...hours.map((h) => h.max)),
-      mean: hours.reduce((s, h) => s + h.mean * h.count, 0) / hours.reduce((s, h) => s + h.count, 0),
-      from: hours[0].hour,
-      to: hours.at(-1).hour + 3600000,
-    };
-  });
-
-  const pressure = $derived.by(() => {
-    const dia = new Map((points.blood_pressure_diastolic ?? []).map(([at, v]) => [at, v]));
-    const pairs = (points.blood_pressure_systolic ?? []).filter(([at]) => dia.has(at)).map(([at, v]) => [v, dia.get(at)]);
-    if (!pairs.length) return null;
-    const mean = [0, 1].map((i) => pairs.reduce((s, p) => s + p[i], 0) / pairs.length);
-    return { pairs: pairs.slice(-40), mean, count: pairs.length };
-  });
-
-  const time = (ms) => new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
-  const n = (v) => new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }).format(v);
-  const bpStatus = $derived(pressure && status(rowOf("blood_pressure_systolic"), pressure.mean, 0, now));
+  const R = 42;
+  const C = 2 * Math.PI * R;
 </script>
 
-<header class="who">
-  <Avatar {person} size={56} />
-  <div class="name">
-    <h1>{person.name}{#if person.isMe}<span class="me">{t("you")}</span>{/if}</h1>
-    {#if last}<p>{t("lastReading", { age: age(new Date(last), now, t).text })}</p>{/if}
-  </div>
-  {#if rows.length}
-    <button class="edit" class:on={editing} aria-pressed={editing} onclick={() => (editing = !editing)}>
-      {#if editing}{t("finish")}{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} /></svg>{t("editCharts")}{/if}
-    </button>
-  {/if}
-</header>
-
-{#snippet tiles(list)}
-  <div class="grid">
-    {#each list as row, i (row.key)}
-      {@const off = layout.hidden.includes(row.key)}
-      <div class="cell" class:off>
-        <Tile {row} personId={person.storeId} {latest} {points} {span} {now} {t} {lang} onOpen={editing ? null : () => onOpen(row.key)}>
-          {#if editing}
-            <div class="editbar">
-              <button class="tool" disabled={i === 0} aria-label={t("moveUp")} title={t("moveUp")} onclick={() => move(list, row.key, -1)}>
-                <svg viewBox="0 0 24 24"><path d={mdiArrowUp} /></svg>
-              </button>
-              <button class="tool" disabled={i === list.length - 1} aria-label={t("moveDown")} title={t("moveDown")} onclick={() => move(list, row.key, 1)}>
-                <svg viewBox="0 0 24 24"><path d={mdiArrowDown} /></svg>
-              </button>
-              <button class="tool" aria-label={off ? t("showChart") : t("hideChart")} title={off ? t("showChart") : t("hideChart")} onclick={() => toggle(row.key)}>
-                <svg viewBox="0 0 24 24"><path d={off ? mdiEyeOffOutline : mdiEyeOutline} /></svg>
-              </button>
-            </div>
-          {/if}
-        </Tile>
+<div class="hero" class:single={!pills.length}>
+  <div class="me">
+    <div class="text">
+      <div class="who">
+        <Avatar {person} size={48} />
+        <div>
+          <h1>{person.name}{#if person.isMe}<span class="you">{t("you")}</span>{/if}</h1>
+          <p class="date">{longToday}</p>
+        </div>
       </div>
-    {/each}
+      {#if rows.length}<p class="line">{sentence}</p>{/if}
+      {#if last}<p class="chip">{t("lastReading", { age: age(new Date(last), now, t).text })}</p>{/if}
+    </div>
+    {#if score}
+      <div class="score">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r={R} class="track" />
+          <circle cx="50" cy="50" r={R} class="fill" stroke-dasharray="{C * Math.min(score.share, 1)} {C}" />
+        </svg>
+        <div class="inside"><b>{score.value}</b><span>{score.label}</span></div>
+      </div>
+    {/if}
+  </div>
+  {#if pills.length}
+    <div class="today">
+      <h2>{t("today")}</h2>
+      {#each pills as pill (pill.metric)}
+        <div class="pill">
+          <Icon row={pill.row} />
+          <div>
+            <b>{formatValues(pill.row, [pill.value], lang)}{#if pill.row.unit}<span class="unit">{pill.row.unit}</span>{/if}</b>
+            <span>{t(pill.metric)}</span>
+          </div>
+          {#if pill.change}<p class="change">{pill.change}<small>{t("vsWeek")}</small></p>{/if}
+        </div>
+      {/each}
+    </div>
+  {/if}
+</div>
+
+{#snippet tile(row, list, i)}
+  {@const off = layout.hidden.includes(row.key)}
+  {@const size = editing ? "" : list.length === 1 ? "full" : list.length === 2 ? "half" : i === 0 ? "feature" : ""}
+  {@const feature = size === "feature" || size === "full"}
+  <div class="cell {size}" class:off>
+    <Tile
+      {row}
+      personId={person.storeId}
+      {latest}
+      {points}
+      {span}
+      {now}
+      {t}
+      {lang}
+      spark={sparkOf(row, points, true, feature ? 40 : 16)}
+      foot={summary(row, points, span, t, lang, true)}
+      height={size === "feature" ? 132 : size === "full" ? 96 : size === "half" ? 72 : 56}
+      onOpen={editing ? null : () => onOpen(row.key)}
+    >
+      {#if editing}
+        <div class="editbar">
+          <button class="tool" disabled={i === 0} aria-label={t("moveUp")} title={t("moveUp")} onclick={() => move(list, row.key, -1)}>
+            <svg viewBox="0 0 24 24"><path d={mdiArrowUp} /></svg>
+          </button>
+          <button class="tool" disabled={i === list.length - 1} aria-label={t("moveDown")} title={t("moveDown")} onclick={() => move(list, row.key, 1)}>
+            <svg viewBox="0 0 24 24"><path d={mdiArrowDown} /></svg>
+          </button>
+          <button class="tool" aria-label={off ? t("showChart") : t("hideChart")} title={off ? t("showChart") : t("hideChart")} onclick={() => toggle(row.key)}>
+            <svg viewBox="0 0 24 24"><path d={off ? mdiEyeOffOutline : mdiEyeOutline} /></svg>
+          </button>
+        </div>
+      {/if}
+    </Tile>
   </div>
 {/snippet}
 
 {#if rows.length}
-  {@const showNights = !editing && week.values.length > 1}
-  {#if sections[0].rows.length || (!editing && lastSleep)}
+  {#if !editing}
     <section>
-      <header class="section"><h2>{sections[0].title}</h2><span class="when">{sections[0].note}</span></header>
-      {#if !editing && (lastSleep || showNights)}
-        <div class="bento">
-          {#if lastSleep}
-            <div class={showNights ? "s8" : "s12"}>
-              <SleepCard
-                night={sleep.night}
-                totals={sleep.totals}
-                minutes={lastSleep.value}
-                hint={stagesSource && !Object.keys(sleep.totals).length
-                  ? t("stagesAvailable", { source: SOURCE_NAMES[stagesSource.domain] ?? stagesSource.title })
-                  : null}
-                {t}
-                {lang}
-                onOpen={() => onOpen("sleep_session")}
-              />
-            </div>
-          {/if}
-          {#if showNights}
-            <article class="card {lastSleep ? 's4' : 's12'}">
-              <button class="open" aria-label={t("openMetric", { name: t("sleep_session") })} onclick={() => onOpen("sleep_session")}></button>
-              <header><Icon row={sleepRow} /><h3>{t("lastNights", { n: week.values.length })}</h3></header>
-              <p class="value">{formatValues(sleepRow, [week.mean], lang)}<span class="unit">{t("onAverage")}</span></p>
-              <div class="nights">
-                {#each week.values as v, i (i)}
-                  <div class="night" class:now={i === week.values.length - 1}>
-                    <span class="bar" style:height="{(v / Math.max(...week.values)) * 100}%">
-                      <span class="deep" style:height="{(week.deep[i] / v) * 100}%"></span>
-                    </span>
-                    <small>{week.labels[i]}</small>
-                  </div>
-                {/each}
-              </div>
-              <p class="foot"><span>{t("longNights", { n: week.long })}</span></p>
-            </article>
-          {/if}
+      <header class="section">
+        <h2>{t("sectionDay")}</h2>
+        <div class="daynav">
+          <button aria-label={t("previousDay")} title={t("previousDay")} onclick={() => shift(-1)}><svg viewBox="0 0 24 24"><path d={mdiChevronLeft} /></svg></button>
+          <span>{dateLabel}</span>
+          <button aria-label={t("nextDay")} title={t("nextDay")} disabled={shownDate === todayKey} onclick={() => shift(1)}><svg viewBox="0 0 24 24"><path d={mdiChevronRight} /></svg></button>
         </div>
-      {/if}
-      {#if sections[0].rows.length}{@render tiles(sections[0].rows)}{/if}
+      </header>
+      {#if day}<DayView {day} hint={stagesHint} {t} {lang} {onOpen} />{/if}
     </section>
   {/if}
 
-  {#if sections[1].rows.length}
-    <section>
-      <header class="section">
-        <h2>{sections[1].title}</h2>
-        {#if !editing}<Ranges bind:days {t} />{/if}
-      </header>
-      {@render tiles(sections[1].rows)}
-      {#if !editing && (pressure || heart)}
-        <div class="bento">
-          {#if pressure}
-            <article class="card {heart ? 's8' : 's12'}">
-              <button class="open" aria-label={t("openMetric", { name: t("blood_pressure") })} onclick={() => onOpen("blood_pressure")}></button>
-              <header><Icon row={pressureRow} /><h3>{t("blood_pressure")}</h3><span class="when">{span}</span></header>
-              <p class="value">{formatValues(pressureRow, pressure.mean, lang)}<span class="unit">mmHg · {t("onAverage")}</span></p>
-              <Spark kind="pressure" data={pressure.pairs} height={150} color="var(--lh-red)" />
-              <p class="foot">
-                {#if bpStatus}<span class="badge {bpStatus.tone}">{t(bpStatus.key)}</span>{/if}
-                <span>{t("pressureNote", { n: pressure.count })}</span>
-              </p>
-            </article>
-          {/if}
-          {#if heart}
-            <article class="card {pressure ? 's4' : 's12'}">
-              <button class="open" aria-label={t("openMetric", { name: t("heart_rate") })} onclick={() => onOpen("heart_rate")}></button>
-              <header><Icon row={heartRow} /><h3>{t("heart_rate")}</h3><span class="when">{t("last24")}</span></header>
-              <dl class="stats">
-                <div><dt>{t("statMin")}</dt><dd>{n(heart.min)}</dd></div>
-                <div><dt>{t("statMean")}</dt><dd>{n(heart.mean)}</dd></div>
-                <div><dt>{t("statMax")}</dt><dd>{n(heart.max)}</dd></div>
-              </dl>
-              <Spark kind="range" data={heart.ranges} height={150} color="var(--lh-pink)" />
-              <p class="foot"><span>{time(heart.from)}</span><span>{time(heart.to)}</span></p>
-            </article>
-          {/if}
+  <section>
+    <header class="section">
+      <h2>{t("sectionTrends")}</h2>
+      {#if !editing}<Ranges bind:days {t} />{/if}
+      <button class="edit" class:on={editing} aria-pressed={editing} onclick={() => (editing = !editing)}>
+        {#if editing}{t("finish")}{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} /></svg>{t("editCharts")}{/if}
+      </button>
+    </header>
+    {#each groups as group (group.key)}
+      <div class="group">
+        <h3 class="theme">{t(`group_${group.key}`)}</h3>
+        <div class="grid">
+          {#each group.rows as row, i (row.key)}{@render tile(row, group.rows, i)}{/each}
         </div>
-      {/if}
-    </section>
-  {/if}
+      </div>
+    {/each}
+  </section>
 {:else}
   <div class="sheet">
     <Empty title={t("personEmptyTitle", { name: person.name })} body={t("personEmptyBody")} />
@@ -264,16 +274,36 @@
 {/if}
 
 <style>
+  .hero {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 4px 0 0;
+  }
+  @media (min-width: 900px) {
+    .hero:not(.single) {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+  .me {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 24px;
+    border-radius: 28px;
+    background: linear-gradient(135deg, #dbe7ff 0%, #e9e2ff 55%, #f6e8ff 100%);
+    color: #1f2340;
+    box-shadow: var(--lh-shadow);
+  }
+  .text {
+    flex: 1;
+    min-width: 0;
+  }
   .who {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
-    margin: 4px 4px 20px;
-  }
-  .name {
-    flex: 1 1 12rem;
-    min-width: 0;
+    gap: 12px;
   }
   h1 {
     margin: 0;
@@ -282,23 +312,154 @@
     line-height: 1.15;
     letter-spacing: -0.02em;
   }
-  .name p {
-    margin: 4px 0 0;
-    color: var(--secondary-text-color);
-  }
-  .me {
+  .you {
     margin-left: 10px;
     padding: 2px 8px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
-    color: var(--primary-color);
+    background: rgba(255, 255, 255, 0.7);
+    color: #1f2340;
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0;
     vertical-align: 5px;
   }
-  section + section {
-    margin-top: 28px;
+  .date {
+    margin: 2px 0 0;
+    font-size: 0.875rem;
+    color: #4b5563;
+  }
+  .line {
+    max-width: 34ch;
+    margin: 20px 0 0;
+    font-size: 1.3125rem;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+  .chip {
+    display: inline-block;
+    margin: 16px 0 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.7);
+    font-size: 0.8125rem;
+    color: #374151;
+  }
+  .score,
+  .ring {
+    position: relative;
+    flex: none;
+    width: 140px;
+    height: 140px;
+  }
+  .score svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .score circle {
+    fill: none;
+    stroke-width: 10;
+  }
+  .score .track {
+    stroke: rgba(255, 255, 255, 0.6);
+  }
+  .score .fill {
+    stroke: var(--lh-violet);
+    stroke-linecap: round;
+  }
+  .inside {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    text-align: center;
+  }
+  .inside b {
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  .inside span {
+    margin-top: 4px;
+    font-size: 0.75rem;
+    color: #4b5563;
+  }
+  @media (max-width: 599px) {
+    .me {
+      align-items: flex-start;
+      padding: 20px;
+    }
+    .line {
+      font-size: 1.125rem;
+    }
+    .score {
+      width: 96px;
+      height: 96px;
+    }
+    .inside b {
+      font-size: 1.5rem;
+    }
+    .inside span {
+      max-width: 60px;
+      font-size: 0.625rem;
+      line-height: 1.2;
+    }
+  }
+  .today {
+    display: flex;
+    flex-direction: column;
+    padding: 16px 20px;
+    border-radius: 28px;
+    background: var(--card-background-color);
+    box-shadow: var(--lh-shadow);
+  }
+  .today h2 {
+    margin: 0 0 4px;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+  .pill {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--divider-color);
+  }
+  .pill:first-of-type {
+    border-top: 0;
+  }
+  .pill b {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pill span {
+    font-size: 0.75rem;
+    color: var(--secondary-text-color);
+  }
+  .pill .unit {
+    margin-left: 4px;
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+  .change {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: right;
+  }
+  .change small {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 400;
+    color: var(--secondary-text-color);
+  }
+  section {
+    margin-top: 32px;
   }
   .section {
     display: flex;
@@ -308,17 +469,64 @@
     min-height: 38px;
     margin: 0 4px 12px;
   }
-  h2 {
+  .section h2 {
     flex: 1;
+    white-space: nowrap;
     margin: 0;
-    font-size: 1.125rem;
+    font-size: 1.25rem;
     font-weight: 600;
+    letter-spacing: -0.01em;
   }
   .section :global(.ranges) {
     margin: 0;
   }
-  .bento + .grid {
-    margin-top: 12px;
+  .daynav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--card-background-color);
+    box-shadow: var(--lh-shadow);
+  }
+  .daynav span {
+    min-width: 8.5rem;
+    padding: 0 4px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-align: center;
+  }
+  .daynav button {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+  }
+  .daynav button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--primary-text-color) 7%, transparent);
+  }
+  .daynav button:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .daynav svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+  .group + .group {
+    margin-top: 20px;
+  }
+  .theme {
+    margin: 0 4px 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--secondary-text-color);
   }
   button {
     font: inherit;
@@ -346,36 +554,25 @@
     height: 18px;
     fill: currentColor;
   }
-  .grid,
-  .bento {
+  .grid {
     display: grid;
     gap: 12px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .grid + .bento {
-    margin-top: 12px;
-  }
-  .bento > * {
+  .feature,
+  .full {
     grid-column: 1 / -1;
   }
-  .bento > div {
-    display: grid;
-  }
   @media (min-width: 760px) {
+    .half {
+      grid-column: span 2;
+    }
     .grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    .bento {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-    }
-    .s4 {
-      grid-column: span 4;
-    }
-    .s8 {
-      grid-column: span 8;
-    }
-    .s12 {
-      grid-column: 1 / -1;
+    .feature {
+      grid-column: span 2;
+      grid-row: span 2;
     }
   }
   .cell {
@@ -407,145 +604,8 @@
     height: 20px;
     fill: currentColor;
   }
-  .card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    padding: 16px;
-    border-radius: var(--lh-radius);
-    background: var(--card-background-color);
-    box-shadow: var(--lh-shadow);
-  }
-  .open {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    padding: 0;
-    border: 0;
-    border-radius: inherit;
-    background: none;
-  }
-  .open:hover {
-    background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
-  }
-  .card header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 28px;
-  }
-  h3 {
-    flex: 1;
-    margin: 0;
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
-  .when {
-    font-size: 0.75rem;
-    color: var(--secondary-text-color);
-  }
-  .value {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    margin: 14px 0 16px;
-    font-size: 1.875rem;
-    font-weight: 600;
-    line-height: 34px;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-  }
-  .unit {
-    font-size: 0.875rem;
-    font-weight: 400;
-    letter-spacing: 0;
-    color: var(--secondary-text-color);
-  }
-  .stats {
-    display: flex;
-    gap: 28px;
-    margin: 14px 0 16px;
-  }
-  .stats dt {
-    font-size: 0.75rem;
-    color: var(--secondary-text-color);
-  }
-  .stats dd {
-    margin: 0;
-    font-size: 1.25rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    min-height: 30px;
-    margin: auto 0 0;
-    padding-top: 10px;
-    font-size: 0.75rem;
-    color: var(--secondary-text-color);
-  }
-  .foot .badge + span {
-    flex: 1;
-  }
-  .nights {
-    display: flex;
-    gap: 10px;
-    height: 112px;
-  }
-  .night {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: stretch;
-    gap: 6px;
-  }
-  .bar {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--lh-violet) 22%, transparent);
-    overflow: hidden;
-  }
-  .now .bar {
-    background: var(--lh-violet);
-  }
-  .deep {
-    background: var(--lh-deep);
-  }
-  .night small {
-    font-size: 0.6875rem;
-    text-align: center;
-    color: var(--secondary-text-color);
-  }
-  .badge {
-    flex: none;
-    height: 20px;
-    padding: 0 8px;
-    border-radius: 999px;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    line-height: 20px;
-  }
-  .ok {
-    background: color-mix(in srgb, var(--lh-green) 14%, transparent);
-    color: var(--lh-green);
-  }
-  .mid {
-    background: color-mix(in srgb, var(--lh-amber) 18%, transparent);
-    color: var(--lh-amber);
-  }
-  .hot {
-    background: color-mix(in srgb, var(--lh-orange) 16%, transparent);
-    color: var(--lh-orange);
-  }
   .sheet {
+    margin-top: 24px;
     border-radius: var(--lh-radius);
     background: var(--card-background-color);
     box-shadow: var(--lh-shadow);
