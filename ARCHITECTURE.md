@@ -28,7 +28,8 @@ custom_components/local_health/
     series.py      dense series: compressed hourly blocks and rollups
     model.py       metrics, units and storage scales
     discovery.py   recognises health entities of other integrations
-    duplicates.py  readings stored twice through two paths
+    sources.py     what measured a reading: family and kind of each origin
+    duplicates.py  what makes two readings the same
   collector.py     links and collects entities of other integrations
   importers/       apple_health.py
   transfer.py      imports run in the background, export (CSV, SQLite)
@@ -133,7 +134,7 @@ measurements: an Apple Health import alone is millions of rows.
 - `sleep_stages`: `(person, night, origin, start, end, stage)`, the timeline of
   each night per app.
 - `sources`: family and kind of each origin (below).
-- `persons`, `links` (linked entities), `settings`, `rules` (duplicates, below).
+- `persons`, `links` (linked entities), `settings`.
 - `changes`: log of explicit corrections (section "No data loss").
 - Migrations are numbered and tracked with `PRAGMA user_version`.
 
@@ -196,24 +197,26 @@ Health").
   buffered so an HA restart loses at most the unflushed seconds.
 - All database work runs in the executor, never in the event loop.
 
-### Duplicates across sources
+### Copies
 
 Apps forward readings to each other (Withings and Google Health to Apple
-Health), so one reading can arrive through two paths.
-`core/duplicates.py`:
+Health), so one reading can arrive through two paths. A copy is dropped when it
+arrives, without asking; two devices measuring the same thing are not copies
+and are both kept.
 
-- An **origin** is a source plus, for an import, the app behind it
-  (`apple_health/Withings`).
-- Two readings are the same when they share person and metric, come from two
-  origins, are at most 5 minutes apart, and differ by at most 1% plus the
-  metric's resolution. Steps and sleep (one value per day) match on the local
-  day alone.
-- Settling a pair (person, metric, two origins) either keeps both, or keeps
-  one: the other side's copies are deleted, each logged in `changes`, and a row
-  in `rules` makes every later insert (import or collector) skip a copy of the
-  preferred origin, or replace a copy of the other one. Readings found under
-  one origin only are never touched, so years of Apple-only history stay.
-- Nothing is merged silently: the panel lists the pairs and the user decides.
+- **Spot readings** (weight, blood pressure, temperature...): a reading at most
+  5 minutes from one of another origin, and equal to it (1 % plus the metric's
+  resolution), is not stored (`Store._copy_of`). Measured on ten years of one
+  person's data: no two different readings ever matched this way.
+- **Dense series**: the same family (section "Sources") in the same hour is
+  the same device through two paths; the hour with more samples stays and the
+  other is dropped (`Store.add_samples`), counted in `changes`. Sample values
+  alone cannot tell: an iPhone and a watch log the same "1 floor" at the same
+  second hundreds of times.
+- **Daily values** (a day's steps, a night's sleep) of two origins compete; both
+  stay.
+- `Store.drop_copies` ran once on existing data when this replaced the
+  per-pair rules users set by hand before 0.2.1.
 
 Minute means (`rollups_minute`) are written only for hours with more than 120
 samples. An Apple Watch measures every few minutes, so for it they copied each
@@ -387,8 +390,7 @@ other integration.
   - *Integrations*: the sensors to link, per integration.
   - *Devices*: details, people and phones, pairing a new one.
   - *Imported files*: Apple Health, with the date of the last import.
-  - *Your data*: clean up duplicates (pairs of sources, per metric or all at
-    once, and the rules in place), export (CSV or SQLite).
+  - *Your data*: export (CSV or SQLite).
 
 ### What HA allows for a custom panel
 

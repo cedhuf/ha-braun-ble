@@ -49,6 +49,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) 
     entry.runtime_data = LocalHealthData(store, Collector(hass, store, announce=panel))
     imported = await async_import_legacy(hass, entry, store)
     await async_merge_import_duplicates(hass, entry, store)
+    # Once: copies stored before they were caught at write.
+    if not await hass.async_add_executor_job(store.setting, "copies_dropped"):
+        dropped = await hass.async_add_executor_job(store.drop_copies)
+        await hass.async_add_executor_job(store.set_setting, "copies_dropped", str(dropped))
 
     names = {p["id"]: p["name"] for p in await hass.async_add_executor_job(store.persons)}
     for subentry in entry.get_subentries_of_type(SUBENTRY_DEVICE):

@@ -34,6 +34,7 @@ def test_apple_device_and_families():
     assert sources.default("mobile_app") == ("mobile_app", sources.PHONE)
     assert sources.default("apple_health/Sleep Cycle") == ("Sleep Cycle", sources.APP)
     assert sources.default("apple_health/Braun Family Care") == ("Braun Family Care", sources.DEVICE)
+    assert sources.default("apple_health_legacy/Withings") == ("apple_health_legacy/Withings", sources.APP)
 
 
 def test_import_names_the_device_behind_each_app(tmp_path):
@@ -78,15 +79,20 @@ def test_legacy_apple_series_are_replaced_within_the_new_import(tmp_path):
     # Reopen as the previous schema had left it, then migrate.
     raw = sqlite3.connect(db)
     raw.execute("DROP TABLE sources")
+    raw.execute("CREATE TABLE rules (person_id TEXT)")
     raw.execute("UPDATE series SET source = 'apple_health/Watch'")
     raw.execute("UPDATE sleep_stages SET origin = 'apple_health/Watch'")
     version = raw.execute("PRAGMA user_version").fetchone()[0]
-    raw.execute(f"PRAGMA user_version = {version - 1}")
+    raw.execute(f"PRAGMA user_version = {version - 2}")
     raw.commit()
     raw.close()
     store = Store(db)
     legacy = store.series_id(person, "heart_rate", "apple_health_legacy/Watch")
     assert legacy == old
+    # The new import writing the same writer's hour does not take the legacy series for a copy.
+    new = store.series_id(person, "heart_rate", "apple_health/Watch")
+    store.add_samples(new, [(datetime(2025, 1, 1, 10, 5, tzinfo=UTC), 62)])
+    assert len(store.samples(old, datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 1, 2, tzinfo=UTC))) == 1
     store.drop_legacy(person, "apple_health", ["Watch"], datetime(2024, 6, 1, tzinfo=UTC), datetime(2025, 6, 1, tzinfo=UTC))
     # The 2020 sample was outside the new export: it stays.
     assert [v for _, v in store.samples(old, datetime(2019, 1, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC))] == [60]

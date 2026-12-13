@@ -18,7 +18,7 @@ Sick of vendor apps that are bad or no longer maintained? Of handing your vitals
 - **Its own devices**, read over local Bluetooth: Braun ThermoScan and ExactFit, with more to come.
 - **Your other health integrations** (Withings, Google Health and others): link their sensors and every value is kept, instead of what the recorder still holds.
 - **A sidebar panel**: the whole family on one board, a page per person with a chart for each measurement, readings to attribute. It can be turned off in the integration's options.
-- **Your data, in and out**: import years of history from Apple Health, clean up readings that arrived twice through two apps, export everything as CSV or as the whole database.
+- **Your data, in and out**: import years of history from Apple Health, with readings that arrive twice through two apps kept once, export everything as CSV or as the whole database.
 
 Integrations Local Health recognises today are Withings and Google Health, plus weight and heart rate sensors from any integration: see [docs/sources](docs/sources/README.md), one page per source with what is kept and what is not yet. To add another one, open an issue first, the page explains why.
 
@@ -110,9 +110,9 @@ If some of these apps also reach Home Assistant through their own integration (W
 
 ---
 
-## 🧹 Cleaning up duplicates
+## 🧹 Readings that arrive twice
 
-Apps share their readings with each other: Withings sends your weight to Apple Health, Google Health sends SpO₂ there too. Import Apple Health while Withings is linked, and the same weighing arrives twice. **Settings** > **Your data** > **Clean up duplicates** finds readings of the same measurement, less than 5 minutes apart with the same value (or the same day, for steps and sleep), under two sources. For each pair of sources, keep one side for one measurement or for all of them, or keep both. Copies are deleted (the change log keeps them), and a rule sets later ones aside as they arrive. Rules are listed on the same page and can be removed.
+Apps share their readings with each other: Withings sends your weight to Apple Health, Google Health sends SpO₂ there too. Import Apple Health while Withings is linked, and the same weighing arrives twice. Local Health keeps one: a reading equal to another one from a different app, less than 5 minutes apart, is a copy and is not stored. For heart rate and other series, the same device reached through two apps keeps its most detailed hours. Two different devices measuring the same thing (your watch and your phone counting steps) are not copies: both are kept.
 
 ---
 

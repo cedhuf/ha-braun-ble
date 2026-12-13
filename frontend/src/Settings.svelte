@@ -1,7 +1,6 @@
 <script>
   import {
     mdiBluetooth,
-    mdiBroom,
     mdiChevronRight,
     mdiDatabaseExportOutline,
     mdiFileImportOutline,
@@ -103,16 +102,6 @@
 
 <h2>{t("yourData")}</h2>
 <ul class="list">
-  <li>
-    <button class="row" onclick={() => onOpen("/settings/cleanup")}>
-      <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiBroom} /></svg></span>
-      <span class="body">
-        <span class="name">{t("cleanup")}</span>
-        <span class="meta">{t("cleanupMeta")}</span>
-      </span>
-      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
-    </button>
-  </li>
   <li>
     <button class="row" onclick={() => onOpen("/settings/export")}>
       <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiDatabaseExportOutline} /></svg></span>

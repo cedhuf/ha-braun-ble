@@ -6,7 +6,6 @@
   import Board from "./Board.svelte";
   import DeviceDetail from "./DeviceDetail.svelte";
   import Onboarding from "./Onboarding.svelte";
-  import Cleanup from "./Cleanup.svelte";
   import Export from "./Export.svelte";
   import Import from "./Import.svelte";
   import MetricPage from "./MetricPage.svelte";
@@ -36,7 +35,7 @@
     if (scroller) scroller.scrollTop = 0;
   });
   const onSettings = $derived(path === "/settings" || path.startsWith("/settings/"));
-  const detail = $derived(path.match(/^\/settings\/(source|device)\/(.+)$/) ?? path.match(/^\/settings\/(import|export|cleanup)$/));
+  const detail = $derived(path.match(/^\/settings\/(source|device)\/(.+)$/) ?? path.match(/^\/settings\/(import|export)$/));
   const openSource = $derived(
     detail?.[1] === "source" ? sources.find((s) => s.config_entry_id === decodeURIComponent(detail[2])) : null,
   );
@@ -52,7 +51,7 @@
         ? openDevice.title
         : detail?.[1] === "import"
           ? t("importApple")
-          : detail?.[1] === "export" || detail?.[1] === "cleanup"
+          : detail?.[1] === "export"
             ? t(detail[1])
           : onSettings
             ? t("settings")
@@ -150,8 +149,6 @@
                 load();
               }}
             /></div>
-          {:else if detail?.[1] === "cleanup"}
-            <div class="narrow"><Cleanup {hass} {people} {lang} {t} onChanged={() => load()} /></div>
           {:else if detail?.[1] === "export"}
             <div class="narrow"><Export {hass} {people} {t} /></div>
           {:else if detail?.[1] === "import"}

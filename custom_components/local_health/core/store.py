@@ -134,6 +134,10 @@ _MIGRATIONS = [
     UPDATE sleep_stages SET origin = 'apple_health_legacy/' || substr(origin, 14)
         WHERE origin LIKE 'apple_health/%';
     """,
+    # Copies are now found at write; the rules users set per pair of origins are gone.
+    """
+    DROP TABLE rules;
+    """,
 ]
 
 
@@ -162,7 +166,6 @@ class Store:
         self._db.execute("PRAGMA foreign_keys=ON")
         self._tz = tz
         self._migrate()
-        self._load_rules()
 
     def _migrate(self) -> None:
         version = self._db.execute("PRAGMA user_version").fetchone()[0]
@@ -265,7 +268,8 @@ class Store:
         added = []
         with self._lock, self._transaction():
             for m in measurements:
-                if self._rules and not self._admit(m):
+                stored = self._db.execute("SELECT 1 FROM measurements WHERE id = ?", (m.id,)).fetchone()
+                if not stored and self._copy_of(m):
                     continue
                 cursor = self._db.execute(
                     "INSERT OR IGNORE INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -294,8 +298,6 @@ class Store:
     def put_daily(self, measurement: Measurement) -> bool:
         """Store or update the one row of a daily value; return whether anything changed."""
         with self._lock, self._transaction():
-            if self._rules and not self._admit(measurement):
-                return False
             cursor = self._db.execute(
                 "INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT(id) DO UPDATE SET value = excluded.value, measured_at = excluded.measured_at,"
@@ -643,14 +645,6 @@ class Store:
                 samples(),
             )
 
-    def _load_rules(self) -> None:
-        rows = self._db.execute("SELECT * FROM rules").fetchall()
-        self._rules = [dict(r) for r in rows]
-
-    def rules(self) -> list[dict[str, Any]]:
-        with self._lock:
-            return list(self._rules)
-
     def _day(self, ms: int):
         return from_ms(ms).astimezone(self._tz).date()
 
@@ -658,105 +652,61 @@ class Store:
         return [
             dict(r)
             for r in self._db.execute(
-                "SELECT id, value, measured_at, source, extra FROM measurements"
+                "SELECT id, value, measured_at, received_at, source, extra FROM measurements"
                 " WHERE person_id = ? AND metric = ? AND measured_at BETWEEN ? AND ? ORDER BY measured_at",
                 (person_id, metric, start, end),
             )
         ]
-
-    def duplicates(self) -> list[duplicates.Group]:
-        """Readings stored under two origins, except pairs a rule already settles."""
-        with self._lock:
-            keys = self._db.execute(
-                "SELECT DISTINCT person_id, metric FROM measurements WHERE person_id IS NOT NULL"
-            ).fetchall()
-            found = [
-                g
-                for person_id, metric in keys
-                for g in duplicates.find(person_id, metric, self._rows(person_id, metric), self._day)
-            ]
-        settled = {(r["person_id"], r["metric"], r["origin_a"], r["origin_b"]) for r in self._rules}
-        return [g for g in found if (g.person_id, g.metric, g.origin_a, g.origin_b) not in settled]
-
-    def settle(self, person_id: str, metric: str, origin_a: str, origin_b: str, preferred: str | None) -> int:
-        """Keep both origins, or keep the preferred one: drop its duplicates now and from now on."""
-        origin_a, origin_b = sorted((origin_a, origin_b))
-        if preferred not in (None, origin_a, origin_b):
-            raise ValueError(preferred)
-        dropped = 0
-        with self._lock, self._transaction():
-            if preferred:
-                other = origin_b if preferred == origin_a else origin_a
-                rows = self._rows(person_id, metric)
-                for group in duplicates.find(person_id, metric, rows, self._day):
-                    if {group.origin_a, group.origin_b} != {origin_a, origin_b}:
-                        continue
-                    for a, b in group.pairs:
-                        loser = a if a["origin"] == other else b
-                        self._drop(loser["id"], "merge_duplicate")
-                        dropped += 1
-            self._db.execute(
-                "INSERT OR REPLACE INTO rules VALUES (?, ?, ?, ?, ?, ?)",
-                (person_id, metric, origin_a, origin_b, preferred, to_ms(datetime.now(UTC))),
-            )
-            self._log("rule", f"{person_id}:{metric}", None, [origin_a, origin_b, preferred])
-            self._load_rules()
-        return dropped
-
-    def unsettle(self, person_id: str, metric: str, origin_a: str, origin_b: str) -> None:
-        """Forget a rule; what it dropped stays in the change log."""
-        with self._lock, self._transaction():
-            self._db.execute(
-                "DELETE FROM rules WHERE person_id = ? AND metric = ? AND origin_a = ? AND origin_b = ?",
-                (person_id, metric, *sorted((origin_a, origin_b))),
-            )
-            self._log("unrule", f"{person_id}:{metric}", [origin_a, origin_b], None)
-            self._load_rules()
 
     def _drop(self, measurement_id: str, operation: str) -> None:
         row = self._db.execute("SELECT * FROM measurements WHERE id = ?", (measurement_id,)).fetchone()
         self._db.execute("DELETE FROM measurements WHERE id = ?", (measurement_id,))
         self._log(operation, measurement_id, dict(row), None)
 
-    def _admit(self, m: Measurement) -> bool:
-        """Apply the duplicate rules to a reading about to be stored: False to skip it."""
-        mine = duplicates.origin(m.source, m.extra)
-        rules = [
-            r
-            for r in self._rules
-            if r["preferred"]
-            and r["person_id"] == m.person_id
-            and r["metric"] == m.metric
-            and mine in (r["origin_a"], r["origin_b"])
-        ]
-        if not rules:
-            return True
-        at = to_ms(m.measured_at)
-        if m.metric in duplicates.DAILY:
-            day = self._day(at)
-            start = datetime.combine(day, datetime.min.time(), self._tz)
-            near = [
-                r
-                for r in self._rows(m.person_id, m.metric, to_ms(start), to_ms(start + timedelta(days=1)) - 1)
-                if self._day(r["measured_at"]) == day and r["id"] != m.id
-            ]
-        else:
-            window = duplicates.WINDOW_MS
-            near = [
-                r
-                for r in self._rows(m.person_id, m.metric, at - window, at + window)
-                if r["id"] != m.id and duplicates.same_value(m.metric, m.value, r["value"])
-            ]
-        for rule in rules:
-            other = rule["origin_b"] if mine == rule["origin_a"] else rule["origin_a"]
-            twins = [r for r in near if duplicates.origin(r["source"], r["extra"]) == other]
-            if not twins:
-                continue
-            if rule["preferred"] == other:
-                return False
-            for twin in twins:
-                self._drop(twin["id"], "merge_duplicate")
-        return True
+    def _copy_of(self, m: Measurement) -> str | None:
+        """The id of a stored reading this one copies: the same spot reading (within 5 minutes,
+        same value) stored from another origin. Daily values compete rather than copy."""
+        if m.metric in duplicates.DAILY or m.person_id is None:
+            return None
+        at, mine = to_ms(m.measured_at), duplicates.origin(m.source, m.extra)
+        window = duplicates.WINDOW_MS
+        for r in self._rows(m.person_id, m.metric, at - window, at + window):
+            twin = duplicates.same_value(m.metric, m.value, r["value"])
+            if twin and r["id"] != m.id and duplicates.origin(r["source"], r["extra"]) != mine:
+                return r["id"]
+        return None
+
+    def drop_copies(self) -> int:
+        """Drop the spot readings stored twice through two origins, keeping the first stored."""
+        dropped = 0
+        with self._lock, self._transaction():
+            keys = self._db.execute(
+                "SELECT DISTINCT person_id, metric FROM measurements WHERE person_id IS NOT NULL"
+            ).fetchall()
+            for person_id, metric in keys:
+                if metric in duplicates.DAILY:
+                    continue
+                rows = self._rows(person_id, metric)
+                gone: set[str] = set()
+                for i, x in enumerate(rows):
+                    if x["id"] in gone:
+                        continue
+                    for y in rows[i + 1 :]:
+                        if y["measured_at"] - x["measured_at"] > duplicates.WINDOW_MS:
+                            break
+                        if (
+                            y["id"] not in gone
+                            and duplicates.origin(y["source"], y["extra"])
+                            != duplicates.origin(x["source"], x["extra"])
+                            and duplicates.same_value(metric, x["value"], y["value"])
+                        ):
+                            later = max(x, y, key=lambda r: (r["received_at"], r["id"]))
+                            gone.add(later["id"])
+                            self._drop(later["id"], "drop_copy")
+                            dropped += 1
+                            if later is x:
+                                break
+        return dropped
 
     def put_sleep(
         self, person_id: str, night: str, origin: str, segments: list[tuple[int, int, str]]
@@ -901,7 +851,10 @@ class Store:
     def source(self, origin: str) -> tuple[str, str]:
         """(family, kind) of an origin: as recorded, else the default."""
         with self._lock:
-            row = self._db.execute("SELECT family, kind FROM sources WHERE origin = ?", (origin,)).fetchone()
+            return self._source(origin)
+
+    def _source(self, origin: str) -> tuple[str, str]:
+        row = self._db.execute("SELECT family, kind FROM sources WHERE origin = ?", (origin,)).fetchone()
         return (row["family"], row["kind"]) if row else sources.default(origin)
 
     def drop_legacy(
@@ -985,9 +938,24 @@ class Store:
         self, series_id: int, samples: Iterable[tuple[datetime, float] | tuple[datetime, float, int]]
     ) -> list[datetime]:
         """Merge samples, (time, value) or (time, value, duration in ms), into their hourly blocks
-        and rollups; return the hours touched."""
+        and rollups; return the hours touched. Where a series of the same family (the same device
+        through another path) holds the same hour, the hour with fewer samples is dropped."""
         with self._lock:
-            scale = self._db.execute("SELECT scale FROM series WHERE id = ?", (series_id,)).fetchone()[0]
+            scale, person_id, metric, origin = self._db.execute(
+                "SELECT scale, person_id, metric, source FROM series WHERE id = ?", (series_id,)
+            ).fetchone()
+            family = self._source(origin)[0]
+            twins = [
+                r[0]
+                for r in self._db.execute(
+                    "SELECT id, source FROM series WHERE person_id IS ? AND metric = ? AND id != ?",
+                    (person_id, metric, series_id),
+                )
+                if self._source(r[1])[0] == family
+            ]
+            marks = ",".join("?" * len(twins))
+            twins_sql = f"SELECT series_id, data FROM blocks WHERE hour = ? AND series_id IN ({marks})"
+            copies = 0
             by_hour: dict[int, list[series.Span]] = {}
             for moment, value, *duration in samples:
                 ms = to_ms(moment)
@@ -1001,6 +969,17 @@ class Store:
                         "SELECT data FROM blocks WHERE series_id = ? AND hour = ?", (series_id, hour)
                     ).fetchone()
                     merged = series.merge(series.decode_spans(row[0]) if row else [], new)
+                    fuller = False
+                    for twin, data in self._db.execute(twins_sql, (hour, *twins)).fetchall() if twins else []:
+                        copies += 1
+                        if len(series.decode(data)) >= len(merged):
+                            fuller = True
+                        else:
+                            self._drop_hour(twin, hour)
+                    if fuller:
+                        if row:
+                            self._drop_hour(series_id, hour)
+                        continue
                     self._db.execute(
                         "INSERT OR REPLACE INTO blocks VALUES (?, ?, ?)",
                         (series_id, hour, series.encode(merged)),
@@ -1013,7 +992,17 @@ class Store:
                             f"INSERT OR REPLACE INTO {table} VALUES (?, ?, ?, ?, ?, ?)",
                             [(series_id, *r) for r in series.rollups(merged, bucket, scale)],
                         )
+                if copies:
+                    self._log("drop_copy_hours", f"{person_id}/{metric}/{origin}", None, copies)
         return [from_ms(hour) for hour in sorted(by_hour)]
+
+    def _drop_hour(self, series_id: int, hour: int) -> None:
+        self._db.execute("DELETE FROM blocks WHERE series_id = ? AND hour = ?", (series_id, hour))
+        self._db.execute("DELETE FROM rollups_hour WHERE series_id = ? AND bucket = ?", (series_id, hour))
+        self._db.execute(
+            "DELETE FROM rollups_minute WHERE series_id = ? AND bucket >= ? AND bucket < ?",
+            (series_id, hour, hour + series.HOUR_MS),
+        )
 
     def samples(self, series_id: int, start: datetime, end: datetime) -> list[tuple[datetime, float]]:
         start_ms, end_ms = to_ms(start), to_ms(end)

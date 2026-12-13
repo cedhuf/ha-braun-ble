@@ -58,6 +58,9 @@ def default(origin: str) -> tuple[str, str]:
     """(family, kind) of an origin nobody described: integrations and drivers are devices,
     an app's writer without a model is an app unless it is a known device's app."""
     parts = origin.split("/", 2)
+    if parts[0].endswith("_legacy"):
+        # Readings set apart until an import replaces them: never another origin's copy.
+        return origin, APP
     if len(parts) == 1:
         return origin, PHONE if origin in PHONE_PLATFORMS else DEVICE
     if len(parts) == 3:
