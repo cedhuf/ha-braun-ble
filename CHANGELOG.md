@@ -39,7 +39,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### 0.2.1b2
 
 - The panel no longer slides sideways or past its edges on a phone: it stays in place like Home Assistant's own pages and only its content scrolls.
 
