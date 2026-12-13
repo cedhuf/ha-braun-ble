@@ -24,6 +24,14 @@ DAILY = {
     "sleep_awake",
     "sleep_score",
     "apnea_hypopnea_index",
+    "sleep_in_bed",
+    "sleep_latency",
+    "sleep_after_wake",
+    "total_energy",
+    "elevation",
+    "activity_light",
+    "activity_moderate",
+    "activity_vigorous",
 }
 
 

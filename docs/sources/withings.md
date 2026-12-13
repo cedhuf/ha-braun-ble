@@ -23,6 +23,31 @@ Read from Home Assistant's [Withings integration](https://www.home-assistant.io/
 | `sleep_score` | Sleep score, per night |
 | `sleep_apnea_hypopnea_index` | Apnea-hypopnea index, per night |
 | `sleep_respiratory_average_bpm` | Respiratory rate, per night |
+| `systolic_blood_pressure_mmhg`, `diastolic_blood_pressure_mmhg` | Blood pressure |
+| `spo2_pct` | SpO₂ |
+| `body_temperature_c`, `temperature_c` | Body temperature |
+| `skin_temperature_c` | Skin temperature |
+| `height_m` | Height |
+| `vo2_max` | VO₂ max |
+| `hydration` | Body water (kg) |
+| `extracellular_water`, `intracellular_water` | Extracellular and intracellular water |
+| `visceral_fat` | Visceral fat |
+| `vascular_age`, `metabolic_age` | Vascular age, metabolic age |
+| `basal_metabolic_rate` | Basal metabolic rate |
+| `electrodermal_activity_feet`, `_left_foot`, `_right_foot` | Electrodermal activity |
+| `sleep_total_time_in_bed_seconds` | Time in bed, per night |
+| `sleep_tosleep_duration_seconds` | Time to fall asleep, per night |
+| `sleep_towakeup_duration_seconds` | In bed after waking, per night |
+| `sleep_efficiency` | Sleep efficiency, per night |
+| `sleep_wakeup_count`, `sleep_out_of_bed_count`, `sleep_rem_phase_count` | Times woken, times out of bed, REM phases, per night |
+| `sleep_heart_rate_average_bpm`, `_min_bpm`, `_max_bpm` | Heart rate at night, per night |
+| `sleep_hrv_start_ms`, `sleep_hrv_end_ms` | HRV at sleep onset and at waking, per night |
+| `sleep_respiratory_min_bpm`, `sleep_respiratory_max_bpm` | Respiratory rate range, per night |
+| `sleep_breathing_disturbances_intensity` | Breathing disturbance intensity (Withings' scale), per night |
+| `sleep_snoring`, `sleep_snoring_eposode_count` | Snoring and snoring episodes, per night |
+| `activity_total_calories_burnt_today` | Total energy, per day |
+| `activity_floors_climbed_today` | Elevation gained, per day (Withings reports metres, not floors) |
+| `activity_soft_duration_today`, `_moderate_`, `_intense_`, `_active_` | Light, moderate, vigorous and total active time, per day |
 
 The integration gives no sleep timeline, only the night's totals: the night card shows them as a split, not as a hypnogram.
 
@@ -30,20 +55,6 @@ The integration gives no sleep timeline, only the night's totals: the night card
 
 | Sensor | What it is |
 |---|---|
-| `hydration` | Body water, kg |
-| `vascular_age` | Vascular age, years |
-| `activity_total_calories_burnt_today` | Total energy (basal and active), per day |
-| `activity_floors_climbed_today` | Elevation gained, m per day (not floors) |
-| `activity_active_duration_today`, `activity_soft_duration_today`, `activity_moderate_duration_today`, `activity_intense_duration_today` | Time active, per day and by intensity |
-| `sleep_heart_rate_average_bpm`, `sleep_heart_rate_min_bpm`, `sleep_heart_rate_max_bpm` | Heart rate during the night |
-| `sleep_hrv_start_ms`, `sleep_hrv_end_ms` | HRV at sleep start and end |
-| `sleep_respiratory_min_bpm`, `sleep_respiratory_max_bpm` | Respiratory rate range in the night |
-| `sleep_breathing_disturbances_intensity` | Breathing disturbances, Withings' scale |
-| `sleep_total_time_in_bed_seconds` | Time in bed |
-| `sleep_efficiency` | Sleep efficiency, % |
-| `sleep_tosleep_duration_seconds`, `sleep_towakeup_duration_seconds`, `sleep_wakeup_duration_seconds` | Time to fall asleep, to get up, awake after waking |
-| `sleep_wakeup_count`, `sleep_out_of_bed_count`, `sleep_rem_phase_count` | Counts in the night |
-| `sleep_snoring`, `sleep_snoring_eposode_count` | Snoring, min and episodes |
 | `workout_*` (type, duration, pause, intensity, energy, distance, elevation) and the `workouts` calendar | The last workout only: each new one replaces the previous |
 
-Left out on purpose: `step_goal` and `weight_goal` (goals, not measurements), and device batteries.
+Left out on purpose: `step_goal`, `sleep_goal` and `weight_goal` (goals, not measurements), `sleep_wakeup_duration_seconds` (the same time as `sleep_awake_during_sleep_seconds`), and device batteries.

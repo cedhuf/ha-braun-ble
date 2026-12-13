@@ -22,6 +22,17 @@ Read from Home Assistant's Google Health integration. Sensor names below are the
 | `sleep_deep`, `sleep_light`, `sleep_rem` | Deep, light and REM sleep, per night |
 | `sleep_awake` | Awake in the night, per night |
 | `vo2_max` | VO₂ max, per day |
+| `sleep_in_bed` | Time in bed, per night |
+| `sleep_to_fall_asleep` | Time to fall asleep, per night |
+| `sleep_after_wakeup` | In bed after waking, per night |
+| `total_calories` | Total energy, per day |
+| `elevation` | Elevation gained, per day |
+| `light_activity`, `moderate_activity`, `vigorous_activity` | Light, moderate and vigorous activity, per day |
+| `sedentary_time` | Sedentary time, per day |
+| `active_zone_minutes`, `fat_burn_`, `cardio_`, `peak_active_zone_minutes` | Active zone minutes, in all and by zone, per day |
+| `hydration` | Water drunk, per day |
+| `calories_consumed`, `calories_from_fat` | Energy eaten and energy from fat, per day |
+| `total_fat`, `total_carbohydrate`, `protein`, `dietary_fiber`, `sugar`, `sodium` | Nutrition, per day |
 
 The integration gives no sleep timeline, only the night's totals: the night card shows them as a split, not as a hypnogram. Heart rate itself (the continuous series) is not exposed by the integration.
 
@@ -29,14 +40,6 @@ The integration gives no sleep timeline, only the night's totals: the night card
 
 | Sensor | What it is |
 |---|---|
-| `sleep_start_time`, `sleep_end_time` | When the night started and ended |
-| `sleep_in_bed` | Time in bed |
-| `sleep_to_fall_asleep`, `sleep_after_wakeup` | Time to fall asleep, time awake in bed after waking |
-| `total_calories` | Total energy (basal and active), per day |
-| `elevation` | Elevation gained, m per day |
-| `sedentary_time`, `light_activity`, `moderate_activity`, `vigorous_activity` | Time by activity level, per day |
-| `active_zone_minutes`, `fat_burn_active_zone_minutes`, `cardio_active_zone_minutes`, `peak_active_zone_minutes` | Active zone minutes, per day and by zone |
-| `calories_consumed`, `calories_from_fat`, `total_fat`, `total_carbohydrate`, `protein`, `dietary_fiber`, `sugar`, `sodium` | Nutrition, per day |
-| `hydration` | Water drunk, per day |
+| `sleep_start_time`, `sleep_end_time` | When the night started and ended: times of day, which the store does not hold yet |
 
 Left out on purpose: the tracker's battery level and last sync time.

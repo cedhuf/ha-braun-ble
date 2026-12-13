@@ -20,6 +20,16 @@ from local_health.core.discovery import measurement, recognize, to_canonical
         ("withings", "withings_1_fat_free_mass_kg", "lean_body_mass", False),
         ("withings", "withings_1_fat_mass_kg", "fat_mass", False),
         ("withings", "withings_1_sleep_rem_duration_seconds", "sleep_rem", True),
+        ("withings", "withings_1_systolic_blood_pressure_mmhg", "blood_pressure_systolic", False),
+        ("withings", "withings_1_skin_temperature_c", "skin_temperature", False),
+        ("withings", "withings_1_body_temperature_c", "body_temperature", False),
+        ("withings", "withings_1_hydration", "body_water", False),
+        ("withings", "withings_1_activity_floors_climbed_today", "elevation", True),
+        ("withings", "withings_1_sleep_heart_rate_min_bpm", "sleep_heart_rate_min", True),
+        ("google_health", "01M9_hydration", "water_intake", True),
+        ("google_health", "01M9_active_zone_minutes", "zone_minutes", True),
+        ("google_health", "01M9_fat_burn_active_zone_minutes", "zone_fat_burn", True),
+        ("google_health", "01M9_calories_from_fat", "fat_energy", True),
     ],
 )
 def test_known_integrations_are_recognised(platform, unique_id, metric, daily):
@@ -29,7 +39,7 @@ def test_known_integrations_are_recognised(platform, unique_id, metric, daily):
 
 def test_goals_and_unknown_suffixes_are_ignored():
     assert recognize("withings", "withings_1_weight_goal", "weight", "kg") is None
-    assert recognize("google_health", "01M9_fat_burn_active_zone_minutes", None, "min") is None
+    assert recognize("google_health", "01M9_sleep_start_time", None, None) is None
     assert recognize("ha_braun_ble", "x_temperature", "temperature", "°C") is None
 
 
@@ -48,6 +58,11 @@ def test_units_convert_to_canonical():
     assert to_canonical("sleep_deep", 0.25, "h") == 15
     assert to_canonical("distance", 145.43, "m") == pytest.approx(0.14543)
     assert to_canonical("height", 1.72, "m") == pytest.approx(172)
+    assert to_canonical("sleep_wake_count", 3, "times") == 3
+    assert to_canonical("zone_cardio", 12, None) == 12
+    assert to_canonical("vascular_age", 41, None) == 41
+    assert to_canonical("sleep_latency", 540, "s") == 9
+    assert to_canonical("total_energy", 2400, "calories") == 2400
     assert to_canonical("active_energy", 4.67, "calories") == 4.67
     assert to_canonical("floors", 3, "") == 3
     with pytest.raises(ValueError):

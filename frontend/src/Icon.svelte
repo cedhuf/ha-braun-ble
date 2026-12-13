@@ -2,6 +2,7 @@
   import {
     mdiArmFlex,
     mdiFire,
+    mdiFoodApple,
     mdiMapMarkerDistance,
     mdiRuler,
     mdiStairs,
@@ -26,6 +27,7 @@
   const PATHS = {
     arm: mdiArmFlex,
     fire: mdiFire,
+    food: mdiFoodApple,
     map: mdiMapMarkerDistance,
     ruler: mdiRuler,
     stairs: mdiStairs,

@@ -41,6 +41,8 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 #### Unreleased
 
+- Withings and Google Health: most of what the integrations expose is now kept. Night details (time in bed, time to fall asleep, heart rate, HRV and breathing at night, snoring, times woken), total energy, elevation, time by activity level, active zone minutes, water and food, body water and vascular age. They show up on the home page as new measurements to keep.
+- Withings blood pressure, SpO₂, body and skin temperature, height and VO₂ max were never read; they are now.
 - The home page no longer slides sideways on a phone: the Recently strip overflowed the page edges by a few pixels.
 - The Heart card keeps the same size every day, with a dash for a missing value and a note when there is no heart rate through the day.
 - On the day clocks go back, the Heart card shows all 25 hours.
