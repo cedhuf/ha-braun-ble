@@ -206,7 +206,7 @@
     display: block;
     overflow: hidden;
     font-size: 0.6875rem;
-    color: #b8b2d6;
+    color: var(--lh-night-muted);
     white-space: nowrap;
     text-overflow: ellipsis;
   }

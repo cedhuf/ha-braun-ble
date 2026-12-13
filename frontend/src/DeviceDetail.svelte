@@ -36,7 +36,7 @@
 </script>
 
 <div class="detail">
-  <section class="card">
+  <section class="lh-card">
     <dl>
       <dt>{t("model")}</dt>
       <dd>{device.model}</dd>
@@ -58,12 +58,12 @@
   </section>
 
   <h2>{t("people")}</h2>
-  <section class="card">
+  <section class="lh-card">
     <p class="people">{device.people.map((p) => p.name).join(", ") || t("nobody")}</p>
     <button class="flat" onclick={() => (editing = true)}>{t("edit")}</button>
   </section>
 
-  <button class="danger" disabled={busy} onclick={remove}>{t("removeDevice")}</button>
+  <button class="lh-danger" disabled={busy} onclick={remove}>{t("removeDevice")}</button>
 </div>
 
 {#if editing}
@@ -80,6 +80,13 @@
 {/if}
 
 <style>
+  .lh-card {
+    padding: 8px 16px;
+  }
+  .lh-danger {
+    justify-self: start;
+    margin-top: 32px;
+  }
   .detail {
     display: grid;
   }
@@ -88,12 +95,6 @@
     font-size: 0.875rem;
     font-weight: 500;
     color: var(--secondary-text-color);
-  }
-  .card {
-    padding: 8px 16px;
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: var(--ha-card-border-radius, 12px);
   }
   dl {
     display: grid;
@@ -143,7 +144,7 @@
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--lh-on-primary);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
     transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -181,19 +182,5 @@
   }
   .flat:hover {
     background: color-mix(in srgb, var(--primary-color) 10%, transparent);
-  }
-  .danger {
-    justify-self: start;
-    margin-top: 32px;
-    padding: 10px 16px;
-    border: 1px solid color-mix(in srgb, var(--error-color, #db4437) 45%, transparent);
-    border-radius: 999px;
-    background: none;
-    color: var(--error-color, #db4437);
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
-  .danger:hover {
-    background: color-mix(in srgb, var(--error-color, #db4437) 8%, transparent);
   }
 </style>

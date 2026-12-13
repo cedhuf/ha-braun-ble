@@ -42,7 +42,7 @@
   <div class="found" role="status">
     <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiBluetooth} /></svg></span>
     <span class="text"><strong>{found.model}</strong> {t("isInRange")}</span>
-    <button class="primary" onclick={() => (flow = { address: found.address })}>{t("add")}</button>
+    <button class="lh-button" onclick={() => (flow = { address: found.address })}>{t("add")}</button>
   </div>
 {/each}
 
@@ -140,6 +140,9 @@
 {/if}
 
 <style>
+  .lh-button {
+    flex: none;
+  }
   h2 {
     margin: 28px 4px 8px;
     font-size: 0.875rem;
@@ -257,18 +260,5 @@
     width: 22px;
     height: 22px;
     fill: var(--secondary-text-color);
-  }
-  .primary {
-    flex: none;
-    min-height: 36px;
-    padding: 0 18px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--primary-color);
-    color: var(--text-primary-color, #fff);
-    font: inherit;
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
   }
 </style>

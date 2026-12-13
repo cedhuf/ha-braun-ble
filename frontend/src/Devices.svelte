@@ -77,7 +77,7 @@
           <span class="meta">{t("inRange")}, {found.name}</span>
         </div>
         {#if isAdmin}
-          <button class="primary" onclick={() => (flow = { address: found.address })}>{t("add")}</button>
+          <button class="lh-button" onclick={() => (flow = { address: found.address })}>{t("add")}</button>
         {/if}
       </div>
     </article>
@@ -204,19 +204,9 @@
     fill: currentColor;
   }
   .danger {
-    color: var(--error-color, #db4437);
+    color: var(--lh-error);
   }
   .danger:hover {
-    background: color-mix(in srgb, var(--error-color, #db4437) 10%, transparent);
-  }
-  .primary {
-    min-height: 36px;
-    padding: 0 18px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--primary-color);
-    color: var(--text-primary-color, #fff);
-    font-size: 0.875rem;
-    font-weight: 500;
+    background: color-mix(in srgb, var(--lh-error) 10%, transparent);
   }
 </style>

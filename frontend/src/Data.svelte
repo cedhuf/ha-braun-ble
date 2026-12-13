@@ -96,7 +96,7 @@
 
 <Export {hass} {people} {t} />
 
-<section class="card">
+<section class="lh-card">
   <h2>{t("dataSize")}</h2>
   {#if usage}
     <p>{t("dataSizeBody", { size: mb(usage.file), year: mb(perYear) })}</p>
@@ -121,7 +121,7 @@
   {/if}
 </section>
 
-<section class="card">
+<section class="lh-card">
   <h2>{t("compress")}</h2>
   <p>{t("compressBody")}</p>
   {#if usage?.compressed_before}
@@ -129,7 +129,7 @@
   {/if}
   <label>
     <span>{t("compressKeep")}</span>
-    <select bind:value={months} disabled={busy}>
+    <select class="lh-select" bind:value={months} disabled={busy}>
       {#each [6, 12, 24, 36] as m (m)}
         <option value={m}>{t("compressMonths", { n: m })}</option>
       {/each}
@@ -138,54 +138,50 @@
   <p aria-live="polite">
     {preview ? (preview.hours ? t("compressPreview", { size: mb(preview.bytes) }) : t("compressNothing")) : t("loading")}
   </p>
-  <button class="primary" disabled={busy || !preview?.hours} onclick={compress}>
+  <button class="lh-button" disabled={busy || !preview?.hours} onclick={compress}>
     {busy === "compress" ? t("working") : t("compressDo")}
   </button>
 </section>
 
-<section class="card">
+<section class="lh-card">
   <h2>{t("restore")}</h2>
   <p>{t("restoreBody")}</p>
   <label class="file">
     <input type="file" accept=".db,.sqlite,application/octet-stream" disabled={busy} onchange={restore} />
-    <span class="primary">{busy === "restore" ? t("working") : t("restoreChoose")}</span>
+    <span class="lh-button">{busy === "restore" ? t("working") : t("restoreChoose")}</span>
   </label>
 </section>
 
-<section class="card">
+<section class="lh-card">
   <h2>{t("deleteData")}</h2>
   <p>{t("deleteDataBody")}</p>
   <label>
     <span>{t("deleteWho")}</span>
-    <select bind:value={who} disabled={busy}>
+    <select class="lh-select" bind:value={who} disabled={busy}>
       {#each stored as p (p.storeId)}
         <option value={p.storeId}>{p.name}</option>
       {/each}
       <option value="">{t("everything")}</option>
     </select>
   </label>
-  <button class="danger" disabled={busy} onclick={remove}>
+  <button class="lh-danger" disabled={busy} onclick={remove}>
     {busy === "delete" ? t("working") : who ? t("deletePerson", { name: names[who] }) : t("deleteAll")}
   </button>
 </section>
 
 {#if error}
-  <p class="error" role="alert">{error}</p>
+  <p class="lh-error" role="alert">{error}</p>
 {/if}
 {#if done}
   <p class="done" role="status">{done}</p>
 {/if}
 
 <style>
-  .card {
+  .lh-card {
     display: grid;
     gap: 12px;
     justify-items: start;
     margin-bottom: 16px;
-    padding: 16px 20px 20px;
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: var(--ha-card-border-radius, 12px);
   }
   h2 {
     margin: 0;
@@ -222,30 +218,6 @@
     font-size: 0.875rem;
     color: var(--secondary-text-color);
   }
-  select {
-    padding: 8px 10px;
-    font: inherit;
-    font-size: 0.9375rem;
-    color: var(--primary-text-color);
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: 8px;
-  }
-  .primary {
-    margin-top: 4px;
-    padding: 8px 20px;
-    font: inherit;
-    font-weight: 500;
-    color: var(--text-primary-color, #fff);
-    background: var(--primary-color);
-    border: 0;
-    border-radius: 999px;
-    cursor: pointer;
-  }
-  .primary:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
   .file {
     width: auto;
   }
@@ -255,31 +227,9 @@
     height: 1px;
     opacity: 0;
   }
-  .file:focus-within .primary {
+  .file:focus-within .lh-button {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
-  }
-  .danger {
-    margin-top: 4px;
-    padding: 8px 16px;
-    font: inherit;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--error-color, #db4437);
-    background: none;
-    border: 1px solid color-mix(in srgb, var(--error-color, #db4437) 45%, transparent);
-    border-radius: 999px;
-    cursor: pointer;
-  }
-  .danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--error-color, #db4437) 8%, transparent);
-  }
-  .danger:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  .error {
-    color: var(--error-color);
   }
   .done {
     color: var(--primary-text-color);

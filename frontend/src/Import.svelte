@@ -55,7 +55,7 @@
   }
 </script>
 
-<section class="card">
+<section class="lh-card">
   <p>{t("importIntro")}</p>
   <p>{t("importHow")}</p>
   <p class="muted">{t("importWhat")}</p>
@@ -63,7 +63,7 @@
   <div class="fields">
     <label>
       <span>{t("importFor")}</span>
-      <select bind:value={personKey} disabled={busy}>
+      <select class="lh-select" bind:value={personKey} disabled={busy}>
         {#each people as p (p.key)}
           <option value={p.key}>{p.name}</option>
         {/each}
@@ -76,7 +76,7 @@
   </div>
 
   <div class="actions">
-    <button class="primary" disabled={!file || !personKey || busy} onclick={start}>{t("importStart")}</button>
+    <button class="lh-button" disabled={!file || !personKey || busy} onclick={start}>{t("importStart")}</button>
   </div>
 
   {#if status}
@@ -85,7 +85,7 @@
         <p>{t(status.phase === "sending" ? "importSending" : "importReading", { n: Math.round(status.progress * 100) })}</p>
         <div class="bar" aria-hidden="true"><span style:width="{status.progress * 100}%"></span></div>
       {:else if status.phase === "failed"}
-        <p class="error">{t("importFailed", { error: status.error })}</p>
+        <p class="lh-error">{t("importFailed", { error: status.error })}</p>
       {:else}
         {@const counts = Object.entries(status.counts).filter(([, n]) => n)}
         <p><strong>{t("importDone")}</strong></p>
@@ -116,12 +116,6 @@
 </section>
 
 <style>
-  .card {
-    padding: 16px 20px 20px;
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: var(--ha-card-border-radius, 12px);
-  }
   p {
     margin: 0 0 10px;
     line-height: 1.5;
@@ -148,28 +142,8 @@
     font-size: 0.9375rem;
     color: var(--primary-text-color);
   }
-  select {
-    padding: 8px 10px;
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: 8px;
-  }
   .actions {
     margin-top: 18px;
-  }
-  .primary {
-    padding: 8px 20px;
-    font: inherit;
-    font-weight: 500;
-    color: var(--text-primary-color, #fff);
-    background: var(--primary-color);
-    border: 0;
-    border-radius: 999px;
-    cursor: pointer;
-  }
-  .primary:disabled {
-    opacity: 0.4;
-    cursor: default;
   }
   .status {
     margin-top: 18px;
@@ -195,9 +169,6 @@
     cursor: pointer;
     font-size: 0.875rem;
     font-weight: 500;
-  }
-  .error {
-    color: var(--error-color);
   }
   ul {
     display: grid;

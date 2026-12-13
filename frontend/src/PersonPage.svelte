@@ -332,8 +332,8 @@
     gap: 0 20px;
     padding: 24px;
     border-radius: 28px;
-    background: linear-gradient(135deg, #dbe7ff 0%, #e9e2ff 55%, #f6e8ff 100%);
-    color: #1f2340;
+    background: var(--lh-hero);
+    color: var(--primary-text-color);
     box-shadow: var(--lh-shadow);
   }
   .text {
@@ -356,8 +356,8 @@
     margin-left: 10px;
     padding: 2px 8px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.7);
-    color: #1f2340;
+    background: var(--lh-veil);
+    color: var(--primary-text-color);
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0;
@@ -366,7 +366,7 @@
   .date {
     margin: 2px 0 0;
     font-size: 0.875rem;
-    color: #4b5563;
+    color: var(--secondary-text-color);
   }
   .line {
     max-width: 34ch;
@@ -381,9 +381,9 @@
     margin: 16px 0 0;
     padding: 6px 12px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.7);
+    background: var(--lh-veil);
     font-size: 0.8125rem;
-    color: #374151;
+    color: var(--secondary-text-color);
   }
   .score {
     grid-column: 2;
@@ -404,7 +404,7 @@
     stroke-width: 10;
   }
   .ring .track {
-    stroke: rgba(255, 255, 255, 0.6);
+    stroke: var(--lh-veil);
   }
   .ring .fill {
     stroke: var(--lh-violet);
@@ -434,7 +434,7 @@
     max-width: 54cqi;
     font-size: max(9px, 8cqi);
     line-height: 1.15;
-    color: #4b5563;
+    color: var(--secondary-text-color);
     text-wrap: balance;
   }
   /* One row when they all fit, else two by two, else one per line: never a card left alone. */
@@ -468,7 +468,7 @@
     min-width: 0;
     padding: 10px 12px;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.65);
+    background: var(--lh-veil);
   }
   .key div {
     min-width: 0;
@@ -484,13 +484,13 @@
     margin-left: 3px;
     font-size: 0.75rem;
     font-weight: 400;
-    color: #4b5563;
+    color: var(--secondary-text-color);
   }
   .key span:not(.unit) {
     display: block;
     overflow: hidden;
     font-size: 0.75rem;
-    color: #4b5563;
+    color: var(--secondary-text-color);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -648,7 +648,7 @@
   }
   .edit.on {
     background: var(--primary-color);
-    color: var(--text-primary-color, #fff);
+    color: var(--lh-on-primary);
     font-weight: 500;
   }
   .edit svg {

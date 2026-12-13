@@ -62,7 +62,7 @@
 {#if stored.length > 1}
   <label class="who">
     <span>{t("priorityWho")}</span>
-    <select bind:value={who}>
+    <select class="lh-select" bind:value={who}>
       {#each stored as p (p.storeId)}
         <option value={p.storeId}>{p.name}</option>
       {/each}
@@ -71,12 +71,12 @@
 {/if}
 
 {#if error}
-  <p class="error" role="alert">{error}</p>
+  <p class="lh-error" role="alert">{error}</p>
 {/if}
 
 {#if data}
   {#each data.conflicts as conflict (conflict.metric)}
-    <section class="card" aria-busy={saving === conflict.metric}>
+    <section class="lh-card" aria-busy={saving === conflict.metric}>
       <h2>{metricLabel(conflict.metric, t)}</h2>
       <p class="meta">
         {t(conflict.unit === "hour" ? "priorityHours" : "priorityDays", { n: count(conflict.shared) })}
@@ -130,6 +130,10 @@
 {/if}
 
 <style>
+  .lh-card {
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
   .intro {
     margin: 0 0 16px;
     line-height: 1.5;
@@ -142,23 +146,7 @@
     font-size: 0.875rem;
     color: var(--secondary-text-color);
   }
-  select {
-    padding: 8px 10px;
-    font: inherit;
-    font-size: 0.9375rem;
-    color: var(--primary-text-color);
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: 8px;
-  }
-  .card {
-    margin-bottom: 16px;
-    padding: 16px 20px 12px;
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: var(--ha-card-border-radius, 12px);
-  }
-  .card[aria-busy="true"] {
+  .lh-card[aria-busy="true"] {
     opacity: 0.6;
   }
   h2 {
@@ -233,8 +221,5 @@
     border: 0;
     border-bottom: 1px dashed var(--divider-color);
     cursor: pointer;
-  }
-  .error {
-    color: var(--error-color);
   }
 </style>

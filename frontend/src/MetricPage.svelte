@@ -378,7 +378,7 @@
     align-items: center;
     gap: 16px;
     padding: 10px 10px 10px 18px;
-    color: var(--text-primary-color, #fff);
+    color: var(--lh-on-primary);
     background: var(--primary-text-color);
     border-radius: 999px;
     transform: translateX(-50%);

@@ -221,8 +221,8 @@
   .error {
     padding: 10px 12px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--error-color, #db4437) 12%, transparent);
-    color: var(--error-color, #db4437);
+    background: color-mix(in srgb, var(--lh-error) 12%, transparent);
+    color: var(--lh-error);
     font-size: 0.875rem;
   }
   .field {
@@ -293,7 +293,7 @@
   }
   .primary {
     background: var(--primary-color);
-    color: var(--text-primary-color, #fff);
+    color: var(--lh-on-primary);
   }
   .primary:disabled {
     opacity: 0.5;

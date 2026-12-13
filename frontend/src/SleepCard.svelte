@@ -53,8 +53,8 @@
     min-width: 0;
     padding: 16px;
     border-radius: var(--lh-radius);
-    background: #1f1640;
-    color: #fff;
+    background: var(--lh-night);
+    color: var(--lh-night-text);
     box-shadow: var(--lh-shadow);
   }
   .open {
@@ -80,7 +80,7 @@
     background: rgba(255, 255, 255, 0.12);
   }
   header :global(svg) {
-    fill: #d0bfff;
+    fill: var(--lh-night-accent);
   }
   h3 {
     flex: 1;
@@ -90,7 +90,7 @@
   }
   .when {
     font-size: 0.75rem;
-    color: #b5abd8;
+    color: var(--lh-night-muted);
   }
   .numbers {
     display: flex;
@@ -117,7 +117,7 @@
   .part span {
     font-size: 0.75rem;
     font-weight: 400;
-    color: #b5abd8;
+    color: var(--lh-night-muted);
   }
   .graph {
     display: flex;
@@ -128,7 +128,7 @@
   .graph p {
     margin: 0;
     font-size: 0.8125rem;
-    color: #b5abd8;
+    color: var(--lh-night-muted);
     text-align: center;
   }
   .legend {
@@ -139,7 +139,7 @@
     margin: auto 0 0;
     padding-top: 12px;
     font-size: 0.75rem;
-    color: #b5abd8;
+    color: var(--lh-night-muted);
   }
   .legend span::before {
     content: "";

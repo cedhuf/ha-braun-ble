@@ -216,6 +216,69 @@
     --lh-core: #4c6ef5;
     --lh-asleep: #4c6ef5;
     --lh-deep: #b197fc;
+    --lh-error: var(--error-color, #db4437);
+    --lh-on-primary: var(--text-primary-color, #fff);
+    /* The night card stays dark in every theme. */
+    --lh-night: #1f1640;
+    --lh-night-text: #fff;
+    --lh-night-muted: #b5abd8;
+    --lh-night-accent: #d0bfff;
+    --lh-hero: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--lh-blue) 16%, var(--card-background-color)) 0%,
+      color-mix(in srgb, var(--lh-violet) 12%, var(--card-background-color)) 55%,
+      color-mix(in srgb, var(--lh-deep) 14%, var(--card-background-color)) 100%
+    );
+    --lh-veil: color-mix(in srgb, var(--card-background-color) 70%, transparent);
+  }
+  /* Shared controls of the settings pages: one place to change a button or a card. */
+  :global(.lh-card) {
+    padding: 16px 20px 20px;
+    background: var(--card-background-color);
+    border: 1px solid var(--divider-color);
+    border-radius: var(--ha-card-border-radius, 12px);
+  }
+  :global(.lh-button),
+  :global(.lh-danger) {
+    min-height: 36px;
+    padding: 0 18px;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  :global(.lh-button) {
+    display: inline-flex;
+    align-items: center;
+    color: var(--lh-on-primary);
+    background: var(--primary-color);
+    border: 0;
+  }
+  :global(.lh-danger) {
+    color: var(--lh-error);
+    background: none;
+    border: 1px solid color-mix(in srgb, var(--lh-error) 45%, transparent);
+  }
+  :global(.lh-danger:hover:not(:disabled)) {
+    background: color-mix(in srgb, var(--lh-error) 8%, transparent);
+  }
+  :global(.lh-button:disabled),
+  :global(.lh-danger:disabled) {
+    opacity: 0.4;
+    cursor: default;
+  }
+  :global(.lh-select) {
+    min-height: 36px;
+    padding: 0 10px;
+    font: inherit;
+    color: var(--primary-text-color);
+    background: var(--card-background-color);
+    border: 1px solid var(--divider-color);
+    border-radius: 8px;
+  }
+  :global(.lh-error) {
+    color: var(--lh-error);
   }
   :global(::selection) {
     background: color-mix(in srgb, var(--primary-color) 28%, transparent);

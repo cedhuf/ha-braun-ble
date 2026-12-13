@@ -91,7 +91,7 @@
   }
   .primary {
     background: var(--primary-color);
-    color: var(--text-primary-color, #fff);
+    color: var(--lh-on-primary);
   }
   .text {
     background: none;

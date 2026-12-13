@@ -30,45 +30,41 @@
   }
 </script>
 
-<section class="card">
+<section class="lh-card">
   <h2>{t("exportOpen")}</h2>
   <p>{t("exportOpenBody")}</p>
   <label>
     <span>{t("exportWho")}</span>
-    <select bind:value={who} disabled={busy}>
+    <select class="lh-select" bind:value={who} disabled={busy}>
       <option value="">{t("everyone")}</option>
       {#each stored as p (p.storeId)}
         <option value={p.storeId}>{p.name}</option>
       {/each}
     </select>
   </label>
-  <button class="primary" disabled={busy} onclick={() => download("csv")}>
+  <button class="lh-button" disabled={busy} onclick={() => download("csv")}>
     {busy === "csv" ? t("exportPreparing") : t("exportCsv")}
   </button>
 </section>
 
-<section class="card">
+<section class="lh-card">
   <h2>{t("exportBackup")}</h2>
   <p>{t("exportBackupBody")}</p>
-  <button class="primary" disabled={busy} onclick={() => download("sqlite")}>
+  <button class="lh-button" disabled={busy} onclick={() => download("sqlite")}>
     {busy === "sqlite" ? t("exportPreparing") : t("exportSqlite")}
   </button>
 </section>
 
 {#if error}
-  <p class="error" role="alert">{error}</p>
+  <p class="lh-error" role="alert">{error}</p>
 {/if}
 
 <style>
-  .card {
+  .lh-card {
     display: grid;
     gap: 12px;
     justify-items: start;
     margin-bottom: 16px;
-    padding: 16px 20px 20px;
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: var(--ha-card-border-radius, 12px);
   }
   h2 {
     margin: 0;
@@ -86,32 +82,5 @@
     width: 100%;
     font-size: 0.875rem;
     color: var(--secondary-text-color);
-  }
-  select {
-    padding: 8px 10px;
-    font: inherit;
-    font-size: 0.9375rem;
-    color: var(--primary-text-color);
-    background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
-    border-radius: 8px;
-  }
-  .primary {
-    margin-top: 4px;
-    padding: 8px 20px;
-    font: inherit;
-    font-weight: 500;
-    color: var(--text-primary-color, #fff);
-    background: var(--primary-color);
-    border: 0;
-    border-radius: 999px;
-    cursor: pointer;
-  }
-  .primary:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  .error {
-    color: var(--error-color);
   }
 </style>

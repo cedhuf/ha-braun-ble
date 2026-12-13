@@ -75,7 +75,7 @@
           <div class="for">
               <label class="person">
                 <span>{t("forPerson")}</span>
-                <select bind:value={pick.person} disabled={pick.busy}>
+                <select class="lh-select" bind:value={pick.person} disabled={pick.busy}>
                   {#each choosable as person (person.key)}
                     <option value={person.haPerson}>{person.name}</option>
                   {/each}
@@ -112,7 +112,7 @@
 
         {#if open.length}
           <footer>
-            <button class="primary" disabled={pick.busy || !pick.ticked.size || !pick.person} onclick={() => link(source)}>
+            <button class="lh-button" disabled={pick.busy || !pick.ticked.size || !pick.person} onclick={() => link(source)}>
               {#if pick.busy}{t("linking")}...{:else if pick.ticked.size === 1}{t("linkOne")}{:else}{t("link", { n: pick.ticked.size })}{/if}
             </button>
           </footer>
@@ -266,32 +266,9 @@
     color: var(--secondary-text-color);
     cursor: default;
   }
-  select {
-    min-height: 36px;
-    padding: 0 10px;
-    border: 1px solid var(--divider-color);
-    border-radius: 8px;
-    background: var(--card-background-color);
-    color: var(--primary-text-color);
-    font: inherit;
-  }
   button {
     font: inherit;
     cursor: pointer;
-  }
-  .primary {
-    min-height: 40px;
-    padding: 0 20px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--primary-color);
-    color: var(--text-primary-color, #fff);
-    font-weight: 500;
-    transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .primary:disabled {
-    opacity: 0.45;
-    cursor: default;
   }
   .text {
     padding: 6px 10px;
