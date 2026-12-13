@@ -39,6 +39,10 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- **Activity trends fixed**: since 0.2.0b8 the steps, energy, distance and floors charts mixed hourly detail with daily totals, and the latest steps could show one sample instead of the day's total.
+
 #### 0.2.0b9
 
 - **Panel can be turned off**: in the integration's options (**Configure**). Without it, Local Health works like Braun Health BLE did: device sensors and notifications, devices added from the integration page. Readings are still kept in the local database.

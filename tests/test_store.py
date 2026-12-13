@@ -256,6 +256,17 @@ def test_dense_series_in_latest_and_means(tmp_path):
     assert daily[0][1] == 70
 
 
+def test_counter_samples_stay_out_of_latest_and_means(store):
+    person = store.add_person("A")
+    day = datetime(2026, 12, 12, tzinfo=UTC)
+    total = Measurement(id="d", metric="steps", value=8120, measured_at=day, source="apple", person_id=person)
+    store.put_daily(total)
+    iphone = store.series_id(person, "steps", "apple_health/iPhone")
+    store.add_samples(iphone, [(day + timedelta(hours=18), 42)])
+    assert [r["value"] for r in store.latest() if r["metric"] == "steps"] == [8120]
+    assert store.dense_means(person, "steps", None, 3_600_000) == []
+
+
 def test_drop_daily_except_keeps_listed_rows_and_logs(tmp_path):
     store = Store(tmp_path / "h.db")
     person = store.add_person("A")
