@@ -26,6 +26,7 @@ from homeassistant.helpers.dispatcher import (
 
 from .const import DOMAIN, SIGNAL_UPDATED
 from .core.store import Store
+from .core import sources
 from .importers import apple_health
 
 _LOGGER = logging.getLogger(__name__)
@@ -106,7 +107,7 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
 
     def work() -> None:
         def on_batch(batch: apple_health.Result) -> None:
-            for m in store.add_measurements(batch.measurements):
+            for m in store.add_measurements(batch.measurements, refresh_extra=True):
                 counts[m.metric] = counts.get(m.metric, 0) + 1
             for (metric, app), samples in batch.samples.items():
                 store.add_samples(store.series_id(person_id, metric, f"{apple_health.SOURCE}/{app}"), samples)
@@ -127,6 +128,9 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
                 store.drop_daily_except(person_id, apple_health.SOURCE, metric, keep, span)
         for (night, app), segments in apple_health.nights(result).items():
             store.put_sleep(person_id, night, f"{apple_health.SOURCE}/{app}", segments)
+        store.put_sources(sources.resolve(apple_health.SOURCE, result.writers))
+        if result.span:
+            store.drop_legacy(person_id, apple_health.SOURCE, result.writers, *result.span)
         # Imports before 0.2.0b8 kept heart rate in one series without the app; this one has it.
         if any(metric == "heart_rate" for metric, _app in result.seen):
             store.drop_series(person_id, "heart_rate", apple_health.SOURCE)

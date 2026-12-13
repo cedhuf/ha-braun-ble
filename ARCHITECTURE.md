@@ -128,6 +128,7 @@ measurements: an Apple Health import alone is millions of rows.
   when the user zooms into raw samples.
 - `sleep_stages`: `(person, night, origin, start, end, stage)`, the timeline of
   each night per app.
+- `sources`: family and kind of each origin (below).
 - `persons`, `links` (linked entities), `settings`, `rules` (duplicates, below).
 - `changes`: log of explicit corrections (section "No data loss").
 - Migrations are numbered and tracked with `PRAGMA user_version`.
@@ -149,6 +150,28 @@ Real data, 2026-12-12: a nine-year Apple Health export (874,000 heart rate
 samples, 21,000 discrete measurements, 4,500 daily steps and sleep rows) imports
 in 17 s on a laptop into a 28 MB database; importing it again adds nothing. Inserts reached 2 M rows/s and a one-day
 range query took 2 ms on the narrow table: speed is not the constraint, size is.
+
+### Sources
+
+An origin names the path a reading came by, the writer behind it, and that
+writer's device model when the path tells it: `withings`,
+`apple_health/Withings`, `apple_health/Withings/Withings Scale`. The `sources`
+table gives each origin a **family** (one kind of device across renames and
+models: "Apple Watch", "Withings Scale") and a **kind**: `device`, `phone`, or
+`app` (computed from other data, entered by hand, or relayed).
+
+`core/sources.py` sets the defaults, from what the data says rather than from
+names: Apple's `device` description gives manufacturer and model (a model of
+`iPhone` is a phone; a device named "X via Y" is a relay, so an app); a writer
+whose records name a single family lends it to its records without a model; an
+HA integration is a device, `mobile_app` a phone. A short list of device apps
+(`DEVICE_APPS`) covers writers that never name their device. A choice the user
+makes (`Store.set_source`) is kept by later imports.
+
+The same app can be several sources. Measured on a ten-year export: "Withings"
+in Apple Health wrote for a scale, a bed sensor, and active energy its app
+computed from the iPhone ("Withings Tracker", named "Apple Watch via Apple
+Health").
 
 ### No data loss
 
@@ -275,16 +298,16 @@ other integration.
   the Health app, read without unzipping, `export.xml` stream-parsed (1.8 GB
   uncompressed on a real export). Mapping:
   - heart rate, steps, active energy, distance and floors go to dense series,
-    one per app (`apple_health/<sourceName>`), rounded to the series resolution
-    (`sample_scale`: finer than the daily value for the counters); imports
-    before 0.2.0b8 kept heart rate without the app, and the next import drops
-    that series;
+    one per app and device model (`apple_health/<sourceName>/<model>`, or
+    `apple_health/<sourceName>` when the record names no model), rounded to the
+    series resolution (`sample_scale`: finer than the daily value for the
+    counters);
   - resting and walking heart rate, HRV (SDNN), SpO₂, respiratory rate,
     weight, body fat, lean body mass, BMI, height, VO₂ max, blood pressure, body
     temperature, sleeping wrist temperature and breathing disturbances become
-    measurements, with `sourceName` in `extra`;
+    measurements, with `sourceName` and the model in `extra` (`app`, `device`);
   - steps, active energy, walking and running distance, floors and sleep are
-    also summed per day and per app, and the daily row keeps the largest total
+    also summed per day, app and model, and the daily row keeps the largest total
     (iPhone and Watch count the same steps); the other apps stay in their
     series; a night belongs to the day one wakes up;
   - records repeated inside a correlation or a workout are skipped;
@@ -296,8 +319,11 @@ other integration.
   Sleep stages (core, deep, REM, awake, and in-bed time as `inbed`) of every
   app go to `sleep_stages` (person, night, origin, start, end, stage), replaced
   per night and app on each import. Reading picks, per night, the app with
-  stages that slept longest; in-bed time is stored, not shown. Record
-  metadata (device, motion context and the like) is not kept yet.
+  stages that slept longest; in-bed time is stored, not shown. Other record
+  metadata (motion context and the like) is not kept.
+  Imports before 0.2.1 did not read models: the migration renames their series
+  and stages to `apple_health_legacy/<sourceName>`, and the next import
+  removes them within the span it covers again.
 - **Upload**: the panel posts the raw zip to `/api/local_health/import` (admin
   only), streamed to a temporary file. HA's `file_upload` is not used: it caps
   files at 100 MB and a Takeout export is several hundred.

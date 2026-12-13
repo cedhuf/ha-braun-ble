@@ -19,7 +19,7 @@ from typing import Any
 import uuid
 import zipfile
 
-from . import duplicates, series
+from . import duplicates, series, sources
 from .model import COUNTERS, METRICS, Measurement, sample_scale
 
 _MIGRATIONS = [
@@ -119,6 +119,20 @@ _MIGRATIONS = [
         stage TEXT NOT NULL
     );
     CREATE INDEX sleep_stages_night ON sleep_stages (person_id, night);
+    """,
+    # Apple imports now name the device behind each app: what came before cannot be split, so it
+    # is set apart until the next import replaces it.
+    """
+    CREATE TABLE sources (
+        origin TEXT PRIMARY KEY,
+        family TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        by_user INTEGER NOT NULL DEFAULT 0
+    );
+    UPDATE series SET source = 'apple_health_legacy/' || substr(source, 14)
+        WHERE source LIKE 'apple_health/%';
+    UPDATE sleep_stages SET origin = 'apple_health_legacy/' || substr(origin, 14)
+        WHERE origin LIKE 'apple_health/%';
     """,
 ]
 
@@ -242,8 +256,11 @@ class Store:
 
     # Discrete measurements
 
-    def add_measurements(self, measurements: Iterable[Measurement]) -> list[Measurement]:
-        """Store new measurements and return those that were not already stored."""
+    def add_measurements(
+        self, measurements: Iterable[Measurement], refresh_extra: bool = False
+    ) -> list[Measurement]:
+        """Store new measurements and return those that were not already stored; with
+        refresh_extra, a stored one takes the new extra fields (a reimport that knows more)."""
         now = to_ms(datetime.now(UTC))
         added = []
         with self._lock, self._transaction():
@@ -268,6 +285,10 @@ class Store:
                 )
                 if cursor.rowcount:
                     added.append(m)
+                elif refresh_extra and m.extra:
+                    self._db.execute(
+                        "UPDATE measurements SET extra = ? WHERE id = ?", (json.dumps(m.extra), m.id)
+                    )
         return added
 
     def put_daily(self, measurement: Measurement) -> bool:
@@ -846,6 +867,66 @@ class Store:
                 "INSERT INTO series (person_id, metric, source, unit, scale) VALUES (?, ?, ?, ?, ?)",
                 (person_id, metric, source, definition.unit, sample_scale(metric)),
             ).lastrowid
+
+    def put_sources(self, found: dict[str, tuple[str, str]]) -> None:
+        """Record the family and kind of origins, keeping what the user set."""
+        with self._lock, self._transaction():
+            self._db.executemany(
+                "INSERT INTO sources (origin, family, kind) VALUES (?, ?, ?)"
+                " ON CONFLICT (origin) DO UPDATE SET family = excluded.family, kind = excluded.kind"
+                " WHERE by_user = 0",
+                [(origin, family, kind) for origin, (family, kind) in found.items()],
+            )
+
+    def set_source(self, origin: str, family: str, kind: str) -> None:
+        """The user's family and kind for an origin, which later imports keep."""
+        if kind not in sources.KINDS:
+            raise ValueError(f"unknown kind {kind}")
+        with self._lock, self._transaction():
+            self._db.execute("INSERT OR REPLACE INTO sources VALUES (?, ?, ?, 1)", (origin, family, kind))
+
+    def source(self, origin: str) -> tuple[str, str]:
+        """(family, kind) of an origin: as recorded, else the default."""
+        with self._lock:
+            row = self._db.execute("SELECT family, kind FROM sources WHERE origin = ?", (origin,)).fetchone()
+        return (row["family"], row["kind"]) if row else sources.default(origin)
+
+    def drop_legacy(
+        self, person_id: str, prefix: str, writers: Iterable[str], start: datetime, end: datetime
+    ) -> None:
+        """Remove what an import made before it named devices, for the writers and the span
+        (first and last record) a new import has just covered again."""
+        hours = (to_ms(start) - to_ms(start) % series.HOUR_MS, to_ms(end) + 1)
+        # A night is named after the day one wakes up, half a day after it starts at most.
+        nights = (start.date().isoformat(), (end + timedelta(days=1)).date().isoformat())
+        with self._lock, self._transaction():
+            for writer in writers:
+                origin = f"{prefix}_legacy/{writer}"
+                ids = [
+                    r[0]
+                    for r in self._db.execute(
+                        "SELECT id FROM series WHERE person_id = ? AND source = ?", (person_id, origin)
+                    )
+                ]
+                for series_id in ids:
+                    for table, column in (
+                        ("blocks", "hour"),
+                        ("rollups_minute", "bucket"),
+                        ("rollups_hour", "bucket"),
+                    ):
+                        self._db.execute(
+                            f"DELETE FROM {table} WHERE series_id = ? AND {column} >= ? AND {column} < ?",
+                            (series_id, *hours),
+                        )
+                    if not self._db.execute(
+                        "SELECT 1 FROM blocks WHERE series_id = ?", (series_id,)
+                    ).fetchone():
+                        self._db.execute("DELETE FROM series WHERE id = ?", (series_id,))
+                self._db.execute(
+                    "DELETE FROM sleep_stages"
+                    " WHERE person_id = ? AND origin = ? AND night >= ? AND night < ?",
+                    (person_id, origin, *nights),
+                )
 
     def drop_series(self, person_id: str, metric: str, source: str) -> None:
         """Delete one series with its samples, when a fresh import has replaced it."""

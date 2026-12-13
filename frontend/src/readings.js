@@ -90,8 +90,8 @@ export const metricLabel = (metric, t) =>
 export function originLabel(origin, t) {
   const cut = origin.indexOf("/");
   const source = cut < 0 ? origin : origin.slice(0, cut);
-  const name = source === "apple_health" ? t("appleHealth") : (SOURCE_NAMES[source] ?? source);
-  return cut < 0 ? name : `${name} (${origin.slice(cut + 1)})`;
+  const name = source.startsWith("apple_health") ? t("appleHealth") : (SOURCE_NAMES[source] ?? source);
+  return cut < 0 ? name : `${name} (${origin.slice(cut + 1).replace("/", ", ")})`;
 }
 
 /** Values of one row as text, such as "120/80" or "7 h 05". */

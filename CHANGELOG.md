@@ -41,6 +41,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 #### Unreleased
 
+- Apple Health: each reading now keeps the device that measured it, not just the app that wrote it. One app can stand for several devices (Withings wrote for a scale, a bed sensor and an estimate from the phone), and the same device can show up under several names (a phone renamed, two watches in a row). This is the groundwork for choosing which source counts. **Import your Apple Health export again** after updating: what earlier imports stored is replaced as the new import covers it.
 - A person's page no longer opens with its top card across the whole width before shrinking beside Today: the page waits for the day to load, and switching person no longer shows the previous one's day for a moment.
 - Withings and Google Health: most of what the integrations expose is now kept. Night details (time in bed, time to fall asleep, heart rate, HRV and breathing at night, snoring, times woken), total energy, elevation, time by activity level, active zone minutes, water and food, body water and vascular age. They show up on the home page as new measurements to keep.
 - Withings blood pressure, SpO₂, body and skin temperature, height and VO₂ max were never read; they are now.

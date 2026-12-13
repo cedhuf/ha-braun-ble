@@ -2,9 +2,9 @@
 
 The export is one XML file that can exceed 2 GB once unzipped: it is parsed as a stream and
 never loaded whole. Heart rate and the day counters (steps, energy, distance, floors) go to
-dense series, one per app. Daily totals and nightly sleep are also summed per app, and the
-daily row keeps the app with the largest total (iPhone and Watch both count the same steps).
-Every app's sleep stages are kept, in-bed time included.
+dense series, one per app and device model. Daily totals and nightly sleep are also summed per
+app and model, and the daily row keeps the largest total (iPhone and Watch both count the same
+steps). Every app's sleep stages are kept, in-bed time included.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from typing import IO
 import xml.etree.ElementTree as ET
 import zipfile
 
+from ..core import sources
 from ..core.model import METRICS, Measurement, on_scale
 from ..core.store import to_ms
 
@@ -102,6 +103,10 @@ class Result:
     stages: dict[tuple[str, str], list[tuple[int, int, str]]] = field(default_factory=dict)
     # Apple types left out: name: count
     skipped: dict[str, int] = field(default_factory=dict)
+    # app: {device model, "" for none: manufacturer}, for what is kept
+    writers: dict[str, dict[str, str]] = field(default_factory=dict)
+    # first and last start time of what is kept
+    span: list[datetime] = field(default_factory=list)
 
 
 class _Counting:
@@ -127,15 +132,29 @@ def _skip(result: Result, name: str) -> None:
     result.skipped[name] = result.skipped.get(name, 0) + 1
 
 
+def _writer(result: Result, attrs: dict[str, str]) -> tuple[str, str]:
+    """(app, key): the app, and the app with its device model when the record names one."""
+    app = attrs.get("sourceName", "")
+    device = sources.apple_device(attrs.get("device"))
+    manufacturer, model = device or ("", "")
+    result.writers.setdefault(app, {})[model] = manufacturer
+    start = apple_time(attrs["startDate"])
+    result.span = [min(result.span[0], start), max(result.span[1], start)] if result.span else [start, start]
+    return app, f"{app}/{model}" if model else app
+
+
 def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
     kind = attrs.get("type", "")
-    source = attrs.get("sourceName", "")
+    if kind.startswith(_HK) and kind[len(_HK) :] not in (*DISCRETE, *DAILY, "HeartRate"):
+        _skip(result, kind[len(_HK) :])
+        return
     if kind.startswith(_HK):
         kind = kind[len(_HK) :]
         try:
             value = float(attrs["value"])
         except (KeyError, ValueError):
             return
+        app, source = _writer(result, attrs)
         if kind == "HeartRate":
             # Some sources average beats into fractions; the series keeps the metric's resolution.
             _sample(result, "heart_rate", source, apple_time(attrs["startDate"]), value)
@@ -151,18 +170,18 @@ def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
             metric = DISCRETE[kind][0]
             result.measurements.append(
                 Measurement(
-                    id=_id(person_id, kind, attrs["startDate"], attrs["value"], source),
+                    # The app, not the model: ids stay those of imports that did not read models.
+                    id=_id(person_id, kind, attrs["startDate"], attrs["value"], app),
                     metric=metric,
                     value=convert(kind, attrs.get("unit"), value),
                     measured_at=apple_time(attrs["startDate"]),
                     source=SOURCE,
                     person_id=person_id,
-                    extra={"app": source} if source else {},
+                    extra={k: v for k, v in (("app", app), ("device", source[len(app) + 1 :])) if v},
                 )
             )
-        else:
-            _skip(result, kind)
     elif kind == "HKCategoryTypeIdentifierSleepAnalysis" and attrs.get("value") in STAGES:
+        _app, source = _writer(result, attrs)
         start, end = apple_time(attrs["startDate"]), apple_time(attrs["endDate"])
         # Sleep runs noon to noon: a night belongs to the day one wakes up, both halves of it.
         wake = start + timedelta(hours=12)
