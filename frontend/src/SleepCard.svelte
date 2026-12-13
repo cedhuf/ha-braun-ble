@@ -3,12 +3,13 @@
   import Spark from "./Spark.svelte";
   import { formatValues, rowOf } from "./readings.js";
 
-  // Last night in stages, on the dark card.
+  // A night in stages, on the dark card; the same zones on every night, so the card keeps its size.
   let { night, totals, minutes, hint = null, title = null, t, lang, onOpen, children } = $props();
 
   const row = rowOf("sleep_session");
   const STAGES = ["awake", "rem", "core", "deep"];
   const time = (ms) => new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+  const parts = $derived(STAGES.filter((s) => totals[s]));
   const span = $derived(
     night?.segments.length ? `${time(night.segments[0][0])} ${t("to")} ${time(Math.max(...night.segments.map((s) => s[1])))}` : "",
   );
@@ -22,27 +23,25 @@
     <span class="when">{span}</span>
   </header>
   <div class="numbers">
-    <p class="value">{formatValues(row, [minutes], lang)}</p>
+    <p class="value">{minutes != null ? formatValues(row, [minutes], lang) : "–"}</p>
     {#each ["deep", "rem", "awake"] as stage (stage)}
       {#if totals[stage]}
         <p class="part"><span>{t(`stage_${stage}`)}</span>{formatValues(row, [totals[stage]], lang)}</p>
       {/if}
     {/each}
   </div>
-  {#if night}
-    <Spark kind="stages" data={night.segments} height={112} />
-    <p class="legend">
-      {#each STAGES as stage (stage)}<span style:--d="var(--lh-{stage})">{t(`stage_${stage}`)}</span>{/each}
-    </p>
-  {:else if Object.keys(totals).length}
-    {@const parts = STAGES.filter((s) => totals[s])}
-    <Spark kind="split" data={parts.map((s) => [s, totals[s]])} height={28} />
-    <p class="legend">
-      {#each parts as stage (stage)}<span style:--d="var(--lh-{stage})">{t(`stage_${stage}`)}</span>{/each}
-    </p>
-  {:else}
-    <p class="legend">{hint ?? t("noStages")}</p>
-  {/if}
+  <div class="graph">
+    {#if night}
+      <Spark kind="stages" data={night.segments} height={112} />
+    {:else if parts.length}
+      <Spark kind="split" data={parts.map((s) => [s, totals[s]])} height={28} />
+    {:else}
+      <p>{hint ?? t(minutes == null ? "noNight" : "noStages")}</p>
+    {/if}
+  </div>
+  <p class="legend">
+    {#each night ? STAGES : parts as stage (stage)}<span style:--d="var(--lh-{stage})">{t(`stage_${stage}`)}</span>{/each}
+  </p>
   {@render children?.()}
 </article>
 
@@ -120,10 +119,23 @@
     font-weight: 400;
     color: #b5abd8;
   }
+  .graph {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 112px;
+  }
+  .graph p {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: #b5abd8;
+    text-align: center;
+  }
   .legend {
     display: flex;
     flex-wrap: wrap;
     gap: 6px 16px;
+    min-height: 1lh;
     margin: auto 0 0;
     padding-top: 12px;
     font-size: 0.75rem;

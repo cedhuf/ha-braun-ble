@@ -195,7 +195,7 @@
       </div>
     {/if}
     {#if keys.length}
-      <div class="keys">
+      <div class="keys n{keys.length}">
         {#each keys as key (key.row.key)}
           <div class="key">
             <Icon row={key.row} size={24} />
@@ -317,6 +317,7 @@
   }
   .me {
     position: relative;
+    container-type: inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -428,15 +429,31 @@
     color: #4b5563;
     text-wrap: balance;
   }
+  /* One row when they all fit, else two by two, else one per line: never a card left alone. */
   .keys {
     grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     margin-top: 18px;
   }
+  @container (min-width: 24rem) {
+    .keys.n2,
+    .keys.n4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 34rem) {
+    .keys.n3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 46rem) {
+    .keys.n4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
   .key {
-    flex: 1 1 10rem;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -482,9 +499,11 @@
       height: 100px;
     }
   }
+  /* Rows share the card's height when the band beside it is taller. */
   .today {
     display: flex;
     flex-direction: column;
+    justify-content: space-around;
     padding: 16px 20px;
     border-radius: 28px;
     background: var(--card-background-color);

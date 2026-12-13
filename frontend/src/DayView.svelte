@@ -22,12 +22,9 @@
 
   const sleepMinutes = $derived(valueOf("sleep_session"));
   const totals = $derived(stageTotals(day?.night ?? null, valueOf));
-  const nightExtras = $derived(
-    ["apnea_hypopnea_index", "breathing_disturbances", "wrist_temperature", "respiratory_rate"]
-      .map((metric) => [metric, valueOf(metric)])
-      .filter(([, v]) => v != null)
-      .slice(0, 3),
-  );
+  // Always three slots, "–" when a night lacks one, so the card keeps its size from day to day.
+  const breathing = $derived(valueOf("apnea_hypopnea_index") != null ? "apnea_hypopnea_index" : "breathing_disturbances");
+  const nightExtras = $derived(["respiratory_rate", breathing, "wrist_temperature"].map((metric) => [metric, valueOf(metric)]));
 
   const ACTIVITY = ["active_energy", "distance", "floors"];
   const steps = $derived(valueOf("steps"));
@@ -56,24 +53,15 @@
   <p class="nothing">{t("dayEmpty")}</p>
 {:else}
   <div class="day">
-    {#if sleepMinutes != null}
       <div class="s7">
         <SleepCard night={day.night} {totals} minutes={sleepMinutes} title={t("night")} {hint} {t} {lang} onOpen={() => onOpen("sleep_session")}>
-          {#if nightExtras.length}
-            <div class="extras">
-              {#each nightExtras as [metric, v] (metric)}
-                <div><span>{t(metric)}</span><b>{fmt(metric, v)} {unit(metric)}</b></div>
-              {/each}
-            </div>
-          {/if}
+          <div class="extras">
+            {#each nightExtras as [metric, v] (metric)}
+              <div><span>{t(metric)}</span><b>{v != null ? `${fmt(metric, v)} ${unit(metric)}` : "–"}</b></div>
+            {/each}
+          </div>
         </SleepCard>
       </div>
-    {:else}
-      <article class="card s7 none">
-        <header><Icon row={rowOf("sleep_session")} /><h3>{t("night")}</h3></header>
-        <p>{t("noNight")}</p>
-      </article>
-    {/if}
 
     <article class="card s5">
         <button class="open" aria-label={t("openMetric", { name: t("steps") })} onclick={() => onOpen("steps")}></button>
@@ -330,12 +318,6 @@
   }
   .byhour {
     margin-top: 16px;
-  }
-  .none p {
-    margin: auto 0;
-    padding: 24px 0;
-    color: var(--secondary-text-color);
-    text-align: center;
   }
   .axis {
     display: flex;
