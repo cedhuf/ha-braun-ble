@@ -39,7 +39,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### 0.2.0b10
 
 - **Same layout every day**: the night card keeps its stage zone, legend and three night readings whether the night has a timeline, only totals or nothing, so it no longer changes size from one day to the next. The personal band lays its key readings out one row, two by two or one per line, never leaving one alone, and the Today card spreads its rows to match.
 - **Activity trends fixed**: since 0.2.0b8 the steps, energy, distance and floors charts mixed hourly detail with daily totals, and the latest steps could show one sample instead of the day's total.
