@@ -203,10 +203,12 @@ def _sample(result: Result, metric: str, source: str, at: datetime, value: float
     result.pending += 1
 
 
-def _best(totals: dict[tuple[str, str], float]) -> dict[str, float]:
-    best: dict[str, float] = {}
-    for (day, _source), total in totals.items():
-        best[day] = max(best.get(day, 0), total)
+def _best(totals: dict[tuple[str, str], float]) -> dict[str, tuple[float, str]]:
+    """The largest total of each day, with the app (and model) that counted it."""
+    best: dict[str, tuple[float, str]] = {}
+    for (day, source), total in totals.items():
+        if total > best.get(day, (0, ""))[0]:
+            best[day] = (total, source)
     return best
 
 
@@ -215,7 +217,8 @@ def daily(person_id: str, result: Result) -> list[Measurement]:
     rows = []
     for metric, totals in (*result.totals.items(), ("sleep_session", result.sleep)):
         scale = METRICS[metric].scale
-        for day, total in _best(totals).items():
+        for day, (total, source) in _best(totals).items():
+            app, _, model = source.partition("/")
             rows.append(
                 Measurement(
                     id=f"{SOURCE}_{person_id[:8]}_{metric}_{day}",
@@ -224,7 +227,7 @@ def daily(person_id: str, result: Result) -> list[Measurement]:
                     measured_at=result.days[day],
                     source=SOURCE,
                     person_id=person_id,
-                    extra={"daily": True},
+                    extra={"daily": True, "app": app, **({"device": model} if model else {})},
                 )
             )
     return rows

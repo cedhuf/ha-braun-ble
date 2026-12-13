@@ -9,9 +9,11 @@ from homeassistant.const import Platform
 from homeassistant.util import dt as dt_util
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .collector import Collector
-from .const import CONF_DISABLED, CONF_PANEL, DATABASE, DOMAIN, SUBENTRY_DEVICE
+from .const import CONF_DISABLED, CONF_PANEL, DATABASE, DOMAIN, SIGNAL_UPDATED, SUBENTRY_DEVICE
+from .core.model import COUNTERS
 from .core.store import Store
 from .devices.device import Device
 from .migrate import async_import_legacy, async_merge_import_duplicates
@@ -53,6 +55,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) 
     if not await hass.async_add_executor_job(store.setting, "copies_dropped"):
         dropped = await hass.async_add_executor_job(store.drop_copies)
         await hass.async_add_executor_job(store.set_setting, "copies_dropped", str(dropped))
+    if not await hass.async_add_executor_job(store.setting, "totals_built"):
+        entry.async_create_background_task(hass, _async_build_totals(hass, store), "local_health_totals")
 
     names = {p["id"]: p["name"] for p in await hass.async_add_executor_job(store.persons)}
     for subentry in entry.get_subentries_of_type(SUBENTRY_DEVICE):
@@ -77,6 +81,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) 
         # The websocket API stays until Home Assistant restarts: aiohttp routes cannot be removed.
         async_remove_panel(hass)
     return True
+
+
+async def _async_build_totals(hass: HomeAssistant, store: Store) -> None:
+    """Once: count every day of the day counters from their samples, as the priority says."""
+    for person in await hass.async_add_executor_job(store.persons):
+        for metric in COUNTERS:
+            await hass.async_add_executor_job(store.refresh_totals, person["id"], metric)
+    await hass.async_add_executor_job(store.set_setting, "totals_built", "1")
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
 
 
 @callback

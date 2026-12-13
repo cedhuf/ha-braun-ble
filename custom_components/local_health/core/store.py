@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 import csv
 import io
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, date, datetime, timedelta, tzinfo
 import json
 from pathlib import Path
 import sqlite3
@@ -19,7 +19,7 @@ from typing import Any
 import uuid
 import zipfile
 
-from . import duplicates, series, sources
+from . import duplicates, priority, series, sources
 from .model import COUNTERS, METRICS, Measurement, sample_scale
 
 _MIGRATIONS = [
@@ -137,6 +137,18 @@ _MIGRATIONS = [
     # Copies are now found at write; the rules users set per pair of origins are gone.
     """
     DROP TABLE rules;
+    """,
+    # A day counter's total as the priority counts it, rebuilt from the samples.
+    """
+    CREATE TABLE day_totals (
+        person_id TEXT NOT NULL,
+        metric TEXT NOT NULL,
+        day TEXT NOT NULL,
+        start INTEGER NOT NULL,
+        value REAL NOT NULL,
+        origins TEXT NOT NULL,
+        PRIMARY KEY (person_id, metric, day)
+    ) WITHOUT ROWID;
     """,
 ]
 
@@ -301,8 +313,9 @@ class Store:
             cursor = self._db.execute(
                 "INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT(id) DO UPDATE SET value = excluded.value, measured_at = excluded.measured_at,"
-                " received_at = excluded.received_at"
-                " WHERE value != excluded.value OR measured_at != excluded.measured_at",
+                " received_at = excluded.received_at, extra = excluded.extra"
+                " WHERE value != excluded.value OR measured_at != excluded.measured_at"
+                " OR extra IS NOT excluded.extra",
                 (
                     measurement.id,
                     measurement.person_id,
@@ -397,30 +410,49 @@ class Store:
     ) -> dict[str, list[list[float]]]:
         """[measured_at ms, value] of each metric for one person, oldest first, for charts."""
         marks = ",".join("?" * len(metrics))
+        start = to_ms(since) if since else 0
         with self._lock:
             rows = self._db.execute(
-                f"SELECT metric, measured_at, value FROM measurements WHERE person_id = ?"
-                f" AND metric IN ({marks}) AND measured_at >= ? ORDER BY measured_at",
-                (person_id, *metrics, to_ms(since) if since else 0),
+                "SELECT person_id, metric, measured_at, value, source, extra FROM measurements"
+                f" WHERE person_id = ? AND metric IN ({marks}) AND measured_at >= ? ORDER BY measured_at",
+                (person_id, *metrics, start),
             ).fetchall()
+            rows = self._counted_only([dict(r) for r in rows]) + self._totals(
+                person_id, metrics, start, 2**62
+            )
         result: dict[str, list[list[float]]] = {m: [] for m in metrics}
-        for row in rows:
+        for row in sorted(rows, key=lambda r: r["measured_at"]):
             result[row["metric"]].append([row["measured_at"], row["value"]])
         return result
 
     def latest(self) -> list[dict[str, Any]]:
         """The most recent measurement of each person and metric, dense series included."""
         with self._lock:
-            rows = self._db.execute(
-                "SELECT person_id, metric, value, unit, max(measured_at) AS measured_at"
-                " FROM measurements WHERE person_id IS NOT NULL GROUP BY person_id, metric"
+            last = self._db.execute(
+                "SELECT person_id, metric, max(measured_at) AS at FROM measurements"
+                " WHERE person_id IS NOT NULL GROUP BY person_id, metric"
             ).fetchall()
+            rows = [
+                dict(r)
+                for p, m, at in last
+                for r in self._db.execute(
+                    "SELECT person_id, metric, value, unit, measured_at, source, extra FROM measurements"
+                    " WHERE person_id = ? AND metric = ? AND measured_at >= ?",
+                    (p, m, at - 36 * series.HOUR_MS if m in duplicates.DAILY else at),
+                )
+            ]
+            rows = self._counted_only(rows)
+            rows += [r for r in self._totals(None, COUNTERS, 0, 2**62) if r["person_id"] is not None]
             dense = self._db.execute(
                 "SELECT s.person_id, s.metric, s.unit, s.scale, b.data, max(b.hour)"
                 " FROM series s JOIN blocks b ON b.series_id = s.id"
                 f" WHERE s.person_id IS NOT NULL AND {_NOT_COUNTER} GROUP BY s.id"
             ).fetchall()
-        latest = {(r["person_id"], r["metric"]): dict(r) for r in rows}
+        latest: dict[tuple[str, str], dict[str, Any]] = {}
+        for r in rows:
+            key = (r["person_id"], r["metric"])
+            if key not in latest or latest[key]["measured_at"] < r["measured_at"]:
+                latest[key] = {k: r[k] for k in ("person_id", "metric", "value", "unit", "measured_at")}
         for row in dense:
             ms, raw = series.decode(row["data"])[-1]
             known = latest.get((row["person_id"], row["metric"]))
@@ -437,17 +469,40 @@ class Store:
     def dense_means(
         self, person_id: str, metric: str, since: datetime | None, bucket_ms: int
     ) -> list[list[float]]:
-        """[bucket ms, mean] of a person's dense series of one metric, all sources together; none for
-        day counters, whose daily rows are the chart."""
+        """[bucket ms, mean] of a person's dense series of one metric, the best-ranked source of each
+        hour; none for day counters, whose day totals are the chart."""
+        if metric in COUNTERS:
+            return []
+        buckets: dict[int, list[float]] = {}
+        for hour in self._ranked_hours(person_id, metric, to_ms(since) if since else 0, 2**62):
+            b = buckets.setdefault(hour["hour"] - hour["hour"] % bucket_ms, [0.0, 0])
+            b[0] += hour["mean"] * hour["count"]
+            b[1] += hour["count"]
+        return [[b, total / count] for b, (total, count) in sorted(buckets.items())]
+
+    def _ranked_hours(
+        self, person_id: str, metric: str, start: int, end: int, last: int | None = None
+    ) -> list[dict[str, Any]]:
+        """Hourly summaries of a dense series, oldest first, each from the best-ranked source that
+        has that hour; with last, only the last hours that have one."""
         with self._lock:
+            rank = self._ranker(person_id, metric)
+            ids = self._db.execute(
+                "SELECT count(*) FROM series WHERE person_id = ? AND metric = ?", (person_id, metric)
+            ).fetchone()[0]
             rows = self._db.execute(
-                "SELECT r.bucket - r.bucket % ? AS b, sum(r.mean * r.count) / sum(r.count)"
-                " FROM rollups_hour r"
+                "SELECT r.bucket AS hour, r.count, r.mean, r.min, r.max, s.source FROM rollups_hour r"
                 " JOIN series s ON s.id = r.series_id WHERE s.person_id = ? AND s.metric = ?"
-                f" AND r.bucket >= ? AND {_NOT_COUNTER} GROUP BY b ORDER BY b",
-                (bucket_ms, person_id, metric, to_ms(since) if since else 0),
+                " AND r.bucket >= ? AND r.bucket < ? ORDER BY r.bucket DESC LIMIT ?",
+                # Each hour has a row per source at most: this many rows hold the last hours.
+                (person_id, metric, start, end, last * ids if last else -1),
             ).fetchall()
-        return [[row[0], row[1]] for row in rows]
+            best: dict[int, tuple[Any, dict[str, Any]]] = {}
+            for r in rows:
+                key = rank(r["source"])
+                if r["hour"] not in best or key < best[r["hour"]][0]:
+                    best[r["hour"]] = (key, dict(r))
+        return [row for _, (_, row) in sorted(best.items())]
 
     def hour_summary(self, person_id: str, metric: str, hour: datetime) -> dict[str, float] | None:
         """Count, mean, min and max of the measurements in the hour starting at `hour`."""
@@ -526,18 +581,13 @@ class Store:
         ]
 
     def hours(self, person_id: str, metric: str, before_ms: int | None, limit: int) -> list[dict[str, Any]]:
-        """Hourly summaries of one person's dense series of a metric, newest first."""
-        with self._lock:
-            rows = self._db.execute(
-                "SELECT r.bucket AS hour, sum(r.count) AS count,"
-                " sum(r.mean * r.count) / sum(r.count) AS mean, min(r.min) AS min, max(r.max) AS max,"
-                " group_concat(DISTINCT s.source) AS sources"
-                " FROM rollups_hour r JOIN series s ON s.id = r.series_id"
-                " WHERE s.person_id = ? AND s.metric = ? AND r.bucket < ?"
-                " GROUP BY r.bucket ORDER BY r.bucket DESC LIMIT ?",
-                (person_id, metric, before_ms if before_ms is not None else 2**62, limit),
-            ).fetchall()
-        return [{**dict(r), "sources": r["sources"].split(",")} for r in rows]
+        """Hourly summaries of one person's dense series of a metric, newest first, each hour from
+        its best-ranked source."""
+        hours = self._ranked_hours(person_id, metric, 0, before_ms if before_ms is not None else 2**62, limit)
+        return [
+            {**{k: h[k] for k in ("hour", "count", "mean", "min", "max")}, "sources": [h["source"]]}
+            for h in reversed(hours[-limit:])
+        ]
 
     def delete_hour(self, person_id: str, metric: str, hour_ms: int) -> int:
         """Delete one hour of a person's dense series of a metric; its samples go to the change log."""
@@ -567,6 +617,8 @@ class Store:
                     {"source": row["source"], "samples": [[ms, raw / row["scale"]] for ms, raw in samples]},
                     None,
                 )
+        if metric in COUNTERS and deleted:
+            self.refresh_totals(person_id, metric, [self._day(hour_ms)])
         return deleted
 
     def copy_to(self, path: Path | str) -> None:
@@ -747,16 +799,20 @@ class Store:
         """One person's readings between start and end, every metric, oldest first."""
         with self._lock:
             rows = self._db.execute(
-                "SELECT metric, value, measured_at, source, extra FROM measurements"
+                "SELECT person_id, metric, value, measured_at, source, extra FROM measurements"
                 " WHERE person_id = ? AND measured_at >= ? AND measured_at < ? ORDER BY measured_at",
                 (person_id, to_ms(start), to_ms(end)),
             ).fetchall()
+            rows = self._with_totals(
+                self._counted_only([dict(r) for r in rows]), person_id, COUNTERS, to_ms(start), to_ms(end)
+            )
         return [
             {
                 "metric": r["metric"],
                 "value": r["value"],
                 "measured_at": r["measured_at"],
-                "origin": duplicates.origin(r["source"], r["extra"]),
+                # A total counted from several sources has no single origin.
+                "origin": duplicates.origin(r["source"], r["extra"]) if "source" in r else "counted",
             }
             for r in rows
         ]
@@ -766,11 +822,17 @@ class Store:
         marks = ",".join("?" * len(metrics))
         with self._lock:
             rows = self._db.execute(
-                f"SELECT metric, avg(value) FROM measurements WHERE person_id = ? AND metric IN ({marks})"
-                " AND measured_at >= ? AND measured_at < ? GROUP BY metric",
+                "SELECT person_id, metric, value, measured_at, source, extra FROM measurements"
+                f" WHERE person_id = ? AND metric IN ({marks}) AND measured_at >= ? AND measured_at < ?",
                 (person_id, *metrics, to_ms(start), to_ms(end)),
             ).fetchall()
-        return {r[0]: r[1] for r in rows}
+            rows = self._with_totals(
+                self._counted_only([dict(r) for r in rows]), person_id, metrics, to_ms(start), to_ms(end)
+            )
+        values: dict[str, list[float]] = {}
+        for r in rows:
+            values.setdefault(r["metric"], []).append(r["value"])
+        return {metric: sum(v) / len(v) for metric, v in values.items()}
 
     def recent(self, limit: int) -> list[dict[str, Any]]:
         """The household's latest readings, newest first."""
@@ -908,31 +970,131 @@ class Store:
             self._db.execute("DELETE FROM series WHERE id = ?", (row[0],))
             self._log("drop_series", f"{person_id}/{metric}/{source}", None, None)
 
+    def order(self, person_id: str) -> dict[str, list[str]]:
+        """A person's order of families: {"*": [...], metric: [...]}, best first."""
+        value = self.setting(f"order:{person_id}")
+        return json.loads(value) if value else {}
+
+    def set_order(self, person_id: str, order: dict[str, list[str]]) -> None:
+        """Change which sources count for a person, and recount the day counters' history."""
+        self.set_setting(f"order:{person_id}", json.dumps(order))
+        for metric in COUNTERS:
+            self.refresh_totals(person_id, metric)
+
+    def _ranker(self, person_id: str, metric: str):
+        value = self._db.execute(
+            "SELECT value FROM settings WHERE key = ?", (f"order:{person_id}",)
+        ).fetchone()
+        return priority.ranker(json.loads(value[0]) if value else {}, metric, self._source)
+
+    def _counted_only(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Rows with, for daily values, only the best-ranked origin of each person, metric and
+        local day. Rows need person_id, metric, measured_at, source and extra."""
+        rankers: dict[tuple[str, str], Any] = {}
+        best: dict[tuple[str, str, date], tuple[Any, dict[str, Any]]] = {}
+        kept = []
+        for r in rows:
+            if r["metric"] not in duplicates.DAILY:
+                kept.append(r)
+                continue
+            key = (r["person_id"], r["metric"])
+            if key not in rankers:
+                rankers[key] = self._ranker(*key)
+            rank = rankers[key](duplicates.origin(r["source"], r["extra"]))
+            day = (*key, self._day(r["measured_at"]))
+            if day not in best or rank < best[day][0]:
+                best[day] = (rank, r)
+        return sorted([*kept, *(r for _, r in best.values())], key=lambda r: r["measured_at"])
+
+    def _with_totals(
+        self, rows: list[dict[str, Any]], person_id: str | None, metrics: Iterable[str], start: int, end: int
+    ) -> list[dict[str, Any]]:
+        """Rows where a day counted from samples replaces that day's daily rows; days without
+        samples keep their daily row."""
+        totals = self._totals(person_id, metrics, start, end)
+        counted = {(t["person_id"], t["metric"], self._day(t["measured_at"])) for t in totals}
+        rows = [r for r in rows if (r["person_id"], r["metric"], self._day(r["measured_at"])) not in counted]
+        return sorted([*rows, *totals], key=lambda r: r["measured_at"])
+
+    def _totals(
+        self, person_id: str | None, metrics: Iterable[str], start: int, end: int
+    ) -> list[dict[str, Any]]:
+        """Day counter totals as rows, dated at the start of their local day."""
+        marks = ",".join("?" * len(metrics := [m for m in metrics if m in COUNTERS]))
+        if not metrics:
+            return []
+        rows = self._db.execute(
+            "SELECT person_id, metric, start AS measured_at, value, origins FROM day_totals"
+            f" WHERE (person_id = ? OR ? IS NULL) AND metric IN ({marks}) AND start >= ? AND start < ?",
+            (person_id, person_id, *metrics, start, end),
+        ).fetchall()
+        return [{**dict(r), "unit": METRICS[r["metric"]].unit} for r in rows]
+
+    def _counted(
+        self, person_id: str, metric: str, start: int, end: int, bucket_ms: int
+    ) -> tuple[dict[int, float], dict[str, float]]:
+        """A day counter between start and end (ms), as the priority counts it: amounts per
+        bucket, and how much each origin gave."""
+        rank = self._ranker(person_id, metric)
+        by_origin: dict[str, list[tuple[int, int, float]]] = {}
+        for series_id, origin, scale in self._db.execute(
+            "SELECT id, source, scale FROM series WHERE person_id = ? AND metric = ?", (person_id, metric)
+        ).fetchall():
+            samples = [
+                (ms, raw / scale, duration)
+                for (data,) in self._db.execute(
+                    "SELECT data FROM blocks WHERE series_id = ? AND hour >= ? AND hour < ? ORDER BY hour",
+                    (series_id, start - start % series.HOUR_MS, end),
+                ).fetchall()
+                for ms, raw, duration in series.decode_spans(data)
+                if start <= ms < end
+            ]
+            if samples:
+                by_origin[origin] = priority.spans(origin, samples, start)
+        origins = sorted(by_origin, key=rank)
+        buckets, totals = priority.count([by_origin[o] for o in origins], bucket_ms)
+        return buckets, dict(zip(origins, totals))
+
     def counted_hours(self, person_id: str, metric: str, start: datetime, end: datetime) -> list[list[float]]:
-        """A day counter hour by hour between start and end, [hour ms, amount], from the source
-        with the largest total. Imported series hold amounts; integration series hold the day's
-        running total as the sensor showed it, so their amounts are the rises between states."""
+        """A day counter hour by hour between start and end, [hour ms, amount], every source
+        counted where better ones measured nothing."""
         assert metric in COUNTERS
         with self._lock:
-            rows = self._db.execute(
-                "SELECT id, source FROM series WHERE person_id = ? AND metric = ?", (person_id, metric)
-            ).fetchall()
-        best: dict[int, float] = {}
-        for row in rows:
-            hours: dict[int, float] = {}
-            previous = 0.0
-            for moment, value in self.samples(row["id"], start, end):
-                ms = to_ms(moment)
-                if row["source"].startswith("apple_health"):
-                    amount = value
-                else:
-                    # A counter lower than before was reset or corrected: what it shows is new.
-                    amount = value - previous if value >= previous else value
-                    previous = value
-                hours[ms - ms % series.HOUR_MS] = hours.get(ms - ms % series.HOUR_MS, 0) + amount
-            if sum(hours.values()) > sum(best.values()):
-                best = hours
-        return [[hour, amount] for hour, amount in sorted(best.items())]
+            buckets, _ = self._counted(person_id, metric, to_ms(start), to_ms(end), series.HOUR_MS)
+        return [[hour, amount] for hour, amount in sorted(buckets.items())]
+
+    def refresh_totals(self, person_id: str, metric: str, days: Iterable[date] | None = None) -> None:
+        """Recount the day totals of a counter, for some local days or all that have samples."""
+        with self._lock:
+            if days is None:
+                hours = self._db.execute(
+                    "SELECT DISTINCT b.hour FROM blocks b JOIN series s ON s.id = b.series_id"
+                    " WHERE s.person_id = ? AND s.metric = ?",
+                    (person_id, metric),
+                ).fetchall()
+                days = {self._day(h) for (h,) in hours}
+            for day in sorted(set(days)):
+                start = datetime.combine(day, datetime.min.time(), self._tz)
+                end = datetime.combine(day + timedelta(days=1), datetime.min.time(), self._tz)
+                _, given = self._counted(person_id, metric, to_ms(start), to_ms(end), series.HOUR_MS)
+                with self._transaction():
+                    if given:
+                        self._db.execute(
+                            "INSERT OR REPLACE INTO day_totals VALUES (?, ?, ?, ?, ?, ?)",
+                            (
+                                person_id,
+                                metric,
+                                day.isoformat(),
+                                to_ms(start),
+                                sum(given.values()),
+                                json.dumps(given),
+                            ),
+                        )
+                    else:
+                        self._db.execute(
+                            "DELETE FROM day_totals WHERE person_id = ? AND metric = ? AND day = ?",
+                            (person_id, metric, day.isoformat()),
+                        )
 
     def add_samples(
         self, series_id: int, samples: Iterable[tuple[datetime, float] | tuple[datetime, float, int]]

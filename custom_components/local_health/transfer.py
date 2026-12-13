@@ -25,6 +25,7 @@ from homeassistant.helpers.dispatcher import (
 )
 
 from .const import DOMAIN, SIGNAL_UPDATED
+from .core.model import COUNTERS
 from .core.store import Store
 from .core import sources
 from .importers import apple_health
@@ -131,6 +132,8 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
         store.put_sources(sources.resolve(apple_health.SOURCE, result.writers))
         if result.span:
             store.drop_legacy(person_id, apple_health.SOURCE, result.writers, *result.span)
+        for metric in COUNTERS:
+            store.refresh_totals(person_id, metric)
         # Imports before 0.2.0b8 kept heart rate in one series without the app; this one has it.
         if any(metric == "heart_rate" for metric, _app in result.seen):
             store.drop_series(person_id, "heart_rate", apple_health.SOURCE)

@@ -178,6 +178,30 @@ in Apple Health wrote for a scale, a bed sensor, and active energy its app
 computed from the iPhone ("Withings Tracker", named "Apple Watch via Apple
 Health").
 
+### Priority
+
+When several sources measured the same thing, all are kept and the reading
+decides which counts (`core/priority.py`), so changing the order later corrects
+the whole history.
+
+- **Order**: per person, a list of families for all metrics and per metric
+  (setting `order:<person>`); then by kind, a device before a phone before an
+  app.
+- **Day counters** (steps, energy, distance, floors): a source that counted
+  anything in an hour takes the whole hour; worse sources count only outside
+  it, and an interval with nothing counted takes nothing. Checked against the
+  Apple Health app on five days: the same totals, to 0.4 %, where a plain sum
+  of watch and phone was up to 74 % too high. Totals per local day are kept in
+  `day_totals`, rebuilt for the days an import or a collected state touches and
+  for all days when the order changes; a day with no samples keeps its daily
+  row.
+- **Other daily values** (a night's sleep, sleep stages, energy totals): the
+  best-ranked origin of each day.
+- **Dense series** (heart rate): the best-ranked source of each hour.
+- **Spot readings** are not ranked: two weighings are two events.
+
+The export and a metric's page of readings keep every source.
+
 ### No data loss
 
 - **Every raw sample is kept** with its exact timestamp. Compression is lossless.

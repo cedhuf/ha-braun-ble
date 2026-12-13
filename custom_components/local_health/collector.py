@@ -206,6 +206,12 @@ class Collector:
                     series_id = await self._run(self.store.series_id, m.person_id, m.metric, link["platform"])
                     sample = (state.last_changed, on_scale(m.metric, m.value))
                     await self._run(self.store.add_samples, series_id, [sample])
+                    await self._run(
+                        self.store.refresh_totals,
+                        m.person_id,
+                        m.metric,
+                        [dt_util.as_local(state.last_changed).date()],
+                    )
             elif self._last.get(state.entity_id) != m.value:
                 # A restored or repeated state carries no new reading.
                 added += len(await self._run(self.store.add_measurements, [m]))

@@ -1,0 +1,108 @@
+from datetime import UTC, datetime, timedelta
+
+from local_health.core import priority, sources
+from local_health.core.model import Measurement
+from local_health.core.store import Store
+
+DAY = datetime(2026, 12, 1, tzinfo=UTC)
+MIN = 60_000
+
+
+def test_a_better_source_takes_the_hours_it_counted_in():
+    HOUR = 60 * MIN
+    watch = [(0, 10 * MIN, 1000.0)]
+    # The phone counted from 0:30 to 1:30: the half outside the watch's hour still counts.
+    phone = [(30 * MIN, 90 * MIN, 2000.0), (2 * HOUR, 2 * HOUR + 10 * MIN, 300.0)]
+    _, totals = priority.count([watch, phone], HOUR)
+    assert totals == [1000.0, 1300.0]
+    _, swapped = priority.count([phone, watch], HOUR)
+    assert swapped == [2300.0, 0.0]
+
+
+def test_an_interval_with_nothing_counted_hides_nothing():
+    band = [(0, 60 * MIN, 0.0), (60 * MIN, 120 * MIN, 30.0)]
+    phone = [(10 * MIN, 20 * MIN, 500.0), (70 * MIN, 80 * MIN, 400.0)]
+    # The band's hour with 30 steps hides the phone's 400 in it, as in the Health app.
+    _, totals = priority.count([band, phone], 3_600_000)
+    assert totals == [30.0, 500.0]
+
+
+def test_an_instant_counts_unless_covered():
+    _, totals = priority.count(
+        [[(0, 10 * MIN, 5.0)], [(5 * MIN, 5 * MIN, 1.0), (70 * MIN, 70 * MIN, 1.0)]], MIN
+    )
+    assert totals == [5.0, 1.0]
+
+
+def test_rank_by_order_then_kind():
+    described = {
+        "a/Phone/iPhone": ("Apple iPhone", sources.PHONE),
+        "b": ("Fitbit", sources.DEVICE),
+        "c": ("Notes", sources.APP),
+    }
+    rank = priority.ranker({}, "steps", described.__getitem__)
+    assert sorted(described, key=rank) == ["b", "a/Phone/iPhone", "c"]
+    rank = priority.ranker({"*": ["Notes"], "steps": ["Apple iPhone"]}, "steps", described.__getitem__)
+    assert sorted(described, key=rank) == ["a/Phone/iPhone", "c", "b"]
+
+
+def test_steps_are_counted_once_and_the_order_can_change(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    store.set_source("apple_health/W/Watch", "Apple Watch", sources.DEVICE)
+    store.set_source("apple_health/P/iPhone", "Apple iPhone", sources.PHONE)
+    watch = store.series_id(p, "steps", "apple_health/W/Watch")
+    phone = store.series_id(p, "steps", "apple_health/P/iPhone")
+    store.add_samples(watch, [(DAY + timedelta(hours=9), 1000, 10 * MIN)])
+    # The phone counted the same hour, and one more.
+    store.add_samples(
+        phone, [(DAY + timedelta(hours=9), 800, 20 * MIN), (DAY + timedelta(hours=11), 300, 5 * MIN)]
+    )
+    store.refresh_totals(p, "steps")
+    # Watch first: its 1000, then the phone's hour the watch did not count in.
+    assert store.points(p, ["steps"], None)["steps"] == [[int(DAY.timestamp() * 1000), 1300.0]]
+    store.set_order(p, {"steps": ["Apple iPhone"]})
+    assert store.points(p, ["steps"], None)["steps"][0][1] == 1100.0
+
+
+def test_a_daily_value_shows_once_from_the_best_source(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    store.set_source("withings", "Withings Sleep", sources.DEVICE)
+    store.set_source("apple_health/Pillow", "Pillow", sources.APP)
+    for id_, source, extra, value in (
+        ("s1", "apple_health", {"daily": True, "app": "Pillow"}, 420),
+        ("s2", "withings", {}, 400),
+    ):
+        store.put_daily(
+            Measurement(
+                id=id_,
+                metric="sleep_session",
+                value=value,
+                measured_at=DAY,
+                source=source,
+                person_id=p,
+                extra=extra,
+            )
+        )
+    assert store.points(p, ["sleep_session"], None)["sleep_session"] == [[int(DAY.timestamp() * 1000), 400]]
+    store.set_order(p, {"*": ["Pillow"]})
+    assert store.points(p, ["sleep_session"], None)["sleep_session"][0][1] == 420
+    # A day counter without samples keeps its daily row.
+    store.put_daily(
+        Measurement(id="d", metric="steps", value=5000, measured_at=DAY, source="withings", person_id=p)
+    )
+    assert store.points(p, ["steps"], None)["steps"] == [[int(DAY.timestamp() * 1000), 5000]]
+
+
+def test_heart_rate_takes_the_best_source_each_hour(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    store.set_source("band", "Band", sources.DEVICE)
+    store.set_source("apple_health/X", "X", sources.APP)
+    band = store.series_id(p, "heart_rate", "band")
+    app = store.series_id(p, "heart_rate", "apple_health/X")
+    store.add_samples(band, [(DAY + timedelta(hours=1), 60)])
+    store.add_samples(app, [(DAY + timedelta(hours=1, minutes=1), 90), (DAY + timedelta(hours=2), 80)])
+    hours = store.hours(p, "heart_rate", None, 10)
+    assert [(h["mean"], h["sources"]) for h in hours] == [(80, ["apple_health/X"]), (60, ["band"])]

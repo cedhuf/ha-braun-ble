@@ -33,11 +33,11 @@ DAILY = {
 
 
 def origin(source: str, extra: str | dict[str, Any] | None) -> str:
-    """Where a reading came from: its source, and the app behind it for an import."""
+    """Where a reading came from: its source, and for an import the app and device behind it."""
     if isinstance(extra, str):
         extra = json.loads(extra)
-    app = (extra or {}).get("app")
-    return f"{source}/{app}" if app else source
+    extra = extra or {}
+    return "/".join(part for part in (source, extra.get("app"), extra.get("device")) if part)
 
 
 def same_value(metric: str, a: float, b: float) -> bool:

@@ -80,10 +80,11 @@ def test_legacy_apple_series_are_replaced_within_the_new_import(tmp_path):
     raw = sqlite3.connect(db)
     raw.execute("DROP TABLE sources")
     raw.execute("CREATE TABLE rules (person_id TEXT)")
+    raw.execute("DROP TABLE day_totals")
     raw.execute("UPDATE series SET source = 'apple_health/Watch'")
     raw.execute("UPDATE sleep_stages SET origin = 'apple_health/Watch'")
     version = raw.execute("PRAGMA user_version").fetchone()[0]
-    raw.execute(f"PRAGMA user_version = {version - 2}")
+    raw.execute(f"PRAGMA user_version = {version - 3}")
     raw.commit()
     raw.close()
     store = Store(db)

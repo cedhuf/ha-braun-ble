@@ -436,9 +436,11 @@ def test_counted_hours_from_amounts_and_running_totals(store):
     store.add_samples(google, [(day + timedelta(hours=h), v) for h, v in running])
     hour = 3_600_000
     base = int(day.timestamp() * 1000)
-    # The source with the larger day wins: Google, 1500 against 500.
+    # Google, a device, ranks before "Watch", an app nobody described; its running total covers
+    # the morning from midnight, so the watch's two instants are not counted on top.
     hours = store.counted_hours(person, "steps", day, day + timedelta(days=1))
-    assert hours == [[base + 9 * hour, 100], [base + 10 * hour, 800], [base + 11 * hour, 600]]
+    # A state shows what was counted before it: its rise belongs to the hour that ends there.
+    assert hours == [[base + 8 * hour, 100], [base + 9 * hour, 800], [base + 10 * hour, 600]]
 
 
 def test_sleep_keeps_every_app_and_shows_the_longest(store):
