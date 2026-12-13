@@ -25,8 +25,12 @@ custom_components/local_health/
   __init__.py      setup, the store per entry, backup hooks (backup.py)
   core/            no Home Assistant import, unit tested on its own
     store.py       SQLite store: persons, measurements, dense series, change log
+    ranking.py     the store's sources and their order, day totals (mixed into Store)
+    admin.py       size, compression, deletion, restore, CSV export (mixed into Store)
+    migrations.py  the schema, one script per version
+    priority.py    which source counts, as pure functions
     series.py      dense series: compressed hourly blocks and rollups
-    model.py       metrics, units and storage scales
+    model.py       metrics: unit, storage scale, daily or day counter
     discovery.py   recognises health entities of other integrations
     sources.py     what measured a reading: family and kind of each origin
     duplicates.py  what makes two readings the same
@@ -38,6 +42,8 @@ custom_components/local_health/
   migrate.py       takes over ha_braun_ble entries (section 10)
   sensor.py, button.py, logbook.py
 frontend/          Svelte 5 panel, built into custom_components/local_health/frontend
+  src/i18n/        one file per language; App.svelte holds the theme variables
+                   and the shared controls (lh-card, lh-button, lh-select)
 ```
 
 ## 3. Why one integration and not several
