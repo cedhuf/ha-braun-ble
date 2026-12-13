@@ -145,6 +145,7 @@ export default {
   priorityDays: "{n} jours mesurés par plusieurs sources",
   priorityHoursOf: "{n} heures",
   priorityDaysOf: "{n} jours",
+  priorityKind: "Ce qu'est {name}",
   priorityUp: "Monter {name}",
   priorityDown: "Descendre {name}",
   kind_device: "Appareil",

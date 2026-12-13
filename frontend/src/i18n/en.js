@@ -144,6 +144,7 @@ export default {
   priorityDays: "{n} days measured by several sources",
   priorityHoursOf: "{n} hours",
   priorityDaysOf: "{n} days",
+  priorityKind: "What {name} is",
   priorityUp: "Move {name} up",
   priorityDown: "Move {name} down",
   kind_device: "Device",

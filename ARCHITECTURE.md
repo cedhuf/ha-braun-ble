@@ -165,12 +165,14 @@ table gives each origin a **family** (one kind of device across renames and
 models: "Apple Watch", "Withings Scale") and a **kind**: `device`, `phone`, or
 `app` (computed from other data, entered by hand, or relayed).
 
-`core/sources.py` sets the defaults, from what the data says rather than from
-names: Apple's `device` description gives manufacturer and model (a model of
-`iPhone` is a phone; a device named "X via Y" is a relay, so an app); a writer
-whose records name a single family lends it to its records without a model; an
-HA integration is a device, `mobile_app` a phone. A short list of device apps
-(`DEVICE_APPS`) covers writers that never name their device. A choice the user
+Each importer gives the kind, since only its format says it: Apple's `device`
+description gives manufacturer and model (Apple names every iPhone `iPhone`, so
+that model is a phone; a device named "X via Y" is a relay, so an app; a short
+list of apps that never name their device covers the rest). `core/sources.py`
+holds no device names: it names families from manufacturer and model, lends a
+writer's single family to its records without a model, and defaults an HA
+integration to a device, `mobile_app` to a phone, any other writer to an app.
+A choice the user
 makes (`Store.set_source`) is kept by later imports.
 
 The same app can be several sources. Measured on a ten-year export: "Withings"

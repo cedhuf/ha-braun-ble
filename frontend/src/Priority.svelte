@@ -23,6 +23,21 @@
   });
 
   const count = (n) => new Intl.NumberFormat(lang).format(n);
+  const KINDS = ["device", "phone", "app"];
+  const names = (family) => SOURCE_NAMES[family] ?? family;
+
+  async function setKind(family, kind) {
+    saving = family.family;
+    error = null;
+    try {
+      await ws({ type: "local_health/sources/kind", family: family.family, origins: family.origins, kind });
+      data = await ws({ type: "local_health/priority", person_id: who });
+    } catch (e) {
+      error = e.message;
+    } finally {
+      saving = null;
+    }
+  }
 
   async function move(conflict, index, by) {
     const families = conflict.families.slice();
@@ -71,15 +86,26 @@
           <li class:first={i === 0}>
             <span class="rank">{i + 1}</span>
             <span class="body">
-              <span class="name">{SOURCE_NAMES[family.family] ?? family.family}</span>
-              <span class="meta">{t(`kind_${family.kind}`)} · {t(conflict.unit === "hour" ? "priorityHoursOf" : "priorityDaysOf", { n: count(family.count) })}</span>
+              <span class="name">{names(family.family)}</span>
+              <span class="meta">
+                <select
+                  class="kind"
+                  value={family.kind}
+                  disabled={saving}
+                  aria-label={t("priorityKind", { name: names(family.family) })}
+                  onchange={(e) => setKind(family, e.currentTarget.value)}
+                >
+                  {#each KINDS as kind (kind)}<option value={kind}>{t(`kind_${kind}`)}</option>{/each}
+                </select>
+                · {t(conflict.unit === "hour" ? "priorityHoursOf" : "priorityDaysOf", { n: count(family.count) })}
+              </span>
             </span>
             <button
               class="icon"
               disabled={i === 0 || saving}
               onclick={() => move(conflict, i, -1)}
-              aria-label={t("priorityUp", { name: family.family })}
-              title={t("priorityUp", { name: family.family })}
+              aria-label={t("priorityUp", { name: names(family.family) })}
+              title={t("priorityUp", { name: names(family.family) })}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiArrowUp} /></svg>
             </button>
@@ -87,8 +113,8 @@
               class="icon"
               disabled={i === conflict.families.length - 1 || saving}
               onclick={() => move(conflict, i, 1)}
-              aria-label={t("priorityDown", { name: family.family })}
-              title={t("priorityDown", { name: family.family })}
+              aria-label={t("priorityDown", { name: names(family.family) })}
+              title={t("priorityDown", { name: names(family.family) })}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiArrowDown} /></svg>
             </button>
@@ -198,6 +224,15 @@
     width: 20px;
     height: 20px;
     fill: currentColor;
+  }
+  .kind {
+    padding: 0 2px;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-bottom: 1px dashed var(--divider-color);
+    cursor: pointer;
   }
   .error {
     color: var(--error-color);

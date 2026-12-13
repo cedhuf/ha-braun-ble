@@ -41,6 +41,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 #### Unreleased
 
+- Order of sources: each source's kind (device, phone, app) can be corrected when the default guess is wrong; an importer, not a list of brands, says which devices are phones.
 - Resting and walking heart rate show one value a day, from the first source in the order, instead of one per source.
 - Settings, Data: the database's size per person and measurement, restore a downloaded backup (the current one is kept as health.db.bak), compress the past (hourly summaries before the last months; charts and totals unchanged), and delete a person or everything. See docs/data.md.
 - When two devices count the same thing (a watch and a phone counting steps), each day now counts once, the way the Apple Health app does: in each hour, the device that ranks first counts, the other only fills the hours it missed. Charts, averages and the day's figures used to mix every source or take the largest. Heart rate takes one source per hour, a night's sleep one source per night. A device first, then a phone, then an app; Settings, Order of sources, shows which measurements several sources share and changes the order.

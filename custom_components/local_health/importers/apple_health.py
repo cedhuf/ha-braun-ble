@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import hashlib
+import re
 from typing import IO
 import xml.etree.ElementTree as ET
 import zipfile
@@ -103,8 +104,8 @@ class Result:
     stages: dict[tuple[str, str], list[tuple[int, int, str]]] = field(default_factory=dict)
     # Apple types left out: name: count
     skipped: dict[str, int] = field(default_factory=dict)
-    # app: {device model, "" for none: manufacturer}, for what is kept
-    writers: dict[str, dict[str, str]] = field(default_factory=dict)
+    # app: {device model, "" for none: (manufacturer, kind)}, for what is kept
+    writers: dict[str, dict[str, tuple[str, str]]] = field(default_factory=dict)
     # first and last start time of what is kept
     span: list[datetime] = field(default_factory=list)
 
@@ -132,12 +133,41 @@ def _skip(result: Result, name: str) -> None:
     result.skipped[name] = result.skipped.get(name, 0) + 1
 
 
+_FIELD = re.compile(r"(\w+):([^,>]*)")
+# Apple names every iPhone "iPhone" in a record's device, whatever the model.
+_PHONE_MODELS = {"iPhone"}
+# Apps that write without naming a device although a device of theirs measured.
+_DEVICE_APPS = {"Braun Family Care", "Fossil Hybrid", "iHealth", "Omron Connect", "Garmin Connect"}
+
+
+def apple_device(text: str | None) -> tuple[str, str] | None:
+    """(manufacturer, model) of a record's `device` description, if it has a model."""
+    if not text:
+        return None
+    fields = {key: value.strip() for key, value in _FIELD.findall(text)}
+    model = fields.get("model", "")
+    # Accessories such as headphones carry a hexadecimal product id instead of a model.
+    if not model or model.startswith("0x"):
+        return None
+    if " via " in fields.get("name", ""):
+        # A device the writing app relayed or computed from, not one that measured.
+        return fields.get("manufacturer", ""), f"{model} ({fields['name']})"
+    return fields.get("manufacturer", ""), model
+
+
+def _kind(app: str, model: str) -> str:
+    if not model:
+        return sources.DEVICE if app in _DEVICE_APPS else sources.APP
+    if model in _PHONE_MODELS:
+        return sources.PHONE
+    return sources.APP if " via " in model else sources.DEVICE
+
+
 def _writer(result: Result, attrs: dict[str, str]) -> tuple[str, str]:
     """(app, key): the app, and the app with its device model when the record names one."""
     app = attrs.get("sourceName", "")
-    device = sources.apple_device(attrs.get("device"))
-    manufacturer, model = device or ("", "")
-    result.writers.setdefault(app, {})[model] = manufacturer
+    manufacturer, model = apple_device(attrs.get("device")) or ("", "")
+    result.writers.setdefault(app, {})[model] = (manufacturer, _kind(app, model))
     start = apple_time(attrs["startDate"])
     result.span = [min(result.span[0], start), max(result.span[1], start)] if result.span else [start, start]
     return app, f"{app}/{model}" if model else app

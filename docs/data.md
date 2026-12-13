@@ -27,7 +27,7 @@ sources that overlap and how often, and lets you reorder them:
 - **Spot readings** (a weighing, a temperature) are never ranked: two
   weighings are two events.
 
-By default a device ranks before a phone, and a phone before an app. Changing
+By default a device ranks before a phone, and a phone before an app. The kind comes from the import (Apple Health says which device is an iPhone) or from the integration, and can be corrected next to each source. Changing
 the order recounts the whole history; the CSV export and a measurement's list
 of readings always keep every source.
 

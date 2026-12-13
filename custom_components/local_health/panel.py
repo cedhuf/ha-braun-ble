@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_DISABLED, CONF_PEOPLE, DOMAIN, SIGNAL_UPDATED, SUBENTRY_DEVICE
 from .core.model import METRICS
+from .core.sources import KINDS
 from .core.store import to_ms
 from .core.series import HOUR_MS
 from .drivers import async_devices
@@ -59,6 +60,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_dismiss,
             ws_priority,
             ws_set_order,
+            ws_set_kind,
             ws_data,
             ws_compress,
             ws_delete_data,
@@ -547,6 +549,28 @@ async def ws_set_order(
     if (data := _data(hass, connection, msg)) is None:
         return
     await hass.async_add_executor_job(data.store.set_order, msg["person_id"], msg["order"])
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/sources/kind",
+        vol.Required("family"): str,
+        vol.Required("origins"): [str],
+        vol.Required("kind"): vol.In(KINDS),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_kind(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Say what a source is, a device, a phone or an app, when its default is wrong."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    origins = dict.fromkeys(msg["origins"], msg["family"])
+    await hass.async_add_executor_job(data.store.set_kind, origins, msg["kind"])
     async_dispatcher_send(hass, SIGNAL_UPDATED)
     connection.send_result(msg["id"])
 

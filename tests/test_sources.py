@@ -5,6 +5,7 @@ import zipfile
 
 from local_health.core import sources
 from local_health.core.store import Store
+from local_health.importers import apple_health
 from local_health.importers.apple_health import parse
 
 WATCH = "&lt;&lt;HKDevice: 0x3, name:Apple Watch, manufacturer:Apple Inc., model:Watch, hardware:Watch5,4, software:9.1&gt;&gt;"
@@ -25,17 +26,19 @@ XML = f"""<?xml version="1.0" encoding="UTF-8"?>
 
 
 def test_apple_device_and_families():
-    assert sources.apple_device(WATCH.replace("&lt;", "<").replace("&gt;", ">")) == ("Apple Inc.", "Watch")
+    assert apple_health.apple_device(WATCH.replace("&lt;", "<").replace("&gt;", ">")) == (
+        "Apple Inc.",
+        "Watch",
+    )
     assert (
-        sources.apple_device("<<HKDevice: 0x4, name:AirPods, manufacturer:Apple Inc., model:0x2002>>") is None
+        apple_health.apple_device("<<HKDevice: 0x4, name:AirPods, manufacturer:Apple Inc., model:0x2002>>")
+        is None
     )
     assert sources.family_of("Apple Inc.", "Watch") == "Apple Watch"
     assert sources.family_of("Withings", "Withings Scale") == "Withings Scale"
-    assert sources.kind_of_device("iPhone") == sources.PHONE
     assert sources.default("withings") == ("withings", sources.DEVICE)
     assert sources.default("mobile_app") == ("mobile_app", sources.PHONE)
     assert sources.default("apple_health/Sleep Cycle") == ("Sleep Cycle", sources.APP)
-    assert sources.default("apple_health/Braun Family Care") == ("Braun Family Care", sources.DEVICE)
     assert sources.default("apple_health_legacy/Withings") == ("apple_health_legacy/Withings", sources.APP)
 
 

@@ -27,10 +27,17 @@ class Ranking:
 
     def set_source(self, origin: str, family: str, kind: str) -> None:
         """The user's family and kind for an origin, which later imports keep."""
+        self.set_kind({origin: family}, kind)
+
+    def set_kind(self, origins: dict[str, str], kind: str) -> None:
+        """The user's kind for some origins, {origin: family}, which later imports keep."""
         if kind not in sources.KINDS:
             raise ValueError(f"unknown kind {kind}")
         with self._lock, self._transaction():
-            self._db.execute("INSERT OR REPLACE INTO sources VALUES (?, ?, ?, 1)", (origin, family, kind))
+            self._db.executemany(
+                "INSERT OR REPLACE INTO sources VALUES (?, ?, ?, 1)",
+                [(origin, family, kind) for origin, family in origins.items()],
+            )
         for person in self.persons():
             for metric in COUNTERS:
                 self.refresh_totals(person["id"], metric)
