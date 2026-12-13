@@ -78,7 +78,12 @@
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
       .replace(/\*(.+?)\*/g, "<em>$1</em>")
       .split(/\n{2,}/)
-      .map((block) => `<p>${block.replace(/\n/g, "<br>")}</p>`)
+      .map((block) => {
+        const lines = block.split("\n");
+        const list = lines.every((l) => /^- /.test(l)) ? "ul" : lines.every((l) => /^\d+\. /.test(l)) ? "ol" : null;
+        if (!list) return `<p>${lines.join("<br>")}</p>`;
+        return `<${list}>${lines.map((l) => `<li>${l.replace(/^(- |\d+\. )/, "")}</li>`).join("")}</${list}>`;
+      })
       .join("");
   }
 
@@ -207,6 +212,11 @@
   }
   .text :global(p) {
     margin: 0 0 10px;
+  }
+  .text :global(ul),
+  .text :global(ol) {
+    margin: 0 0 10px;
+    padding-left: 20px;
   }
   .error {
     padding: 10px 12px;
