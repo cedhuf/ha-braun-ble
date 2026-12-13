@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 
 from .collector import Collector
-from .const import CONF_DISABLED, DATABASE, DOMAIN, SUBENTRY_DEVICE
+from .const import CONF_DISABLED, CONF_PANEL, DATABASE, DOMAIN, SUBENTRY_DEVICE
 from .core.store import Store
 from .devices.device import Device
 from .migrate import async_import_legacy, async_merge_import_duplicates
@@ -45,7 +45,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) 
     """Open the store, take over legacy devices, start devices and collection, show the panel."""
     tz = dt_util.get_default_time_zone()
     store = await hass.async_add_executor_job(Store, hass.config.path(DATABASE), tz)
-    entry.runtime_data = LocalHealthData(store, Collector(hass, store))
+    panel = entry.options.get(CONF_PANEL, True)
+    entry.runtime_data = LocalHealthData(store, Collector(hass, store, announce=panel))
     imported = await async_import_legacy(hass, entry, store)
     await async_merge_import_duplicates(hass, entry, store)
 
@@ -66,7 +67,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) 
     await entry.runtime_data.collector.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
-    await async_register_panel(hass)
+    if panel:
+        await async_register_panel(hass)
+    else:
+        # The websocket API stays until Home Assistant restarts: aiohttp routes cannot be removed.
+        async_remove_panel(hass)
     return True
 
 

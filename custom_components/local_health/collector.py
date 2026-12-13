@@ -27,9 +27,11 @@ NOTIFICATION_ID = f"{DOMAIN}_sources"
 
 
 class Collector:
-    def __init__(self, hass: HomeAssistant, store: Store) -> None:
+    def __init__(self, hass: HomeAssistant, store: Store, announce: bool = True) -> None:
         self.hass = hass
         self.store = store
+        # Without the panel there is nowhere to link new entities, so nothing to announce.
+        self._announce = announce
         self._links: dict[str, dict[str, Any]] = {}
         self._last: dict[str, float] = {}
         self._unsubscribe: list[CALLBACK_TYPE] = []
@@ -99,6 +101,8 @@ class Collector:
 
     async def _async_announce(self) -> None:
         """Notify once per config entry that brings health entities nobody has linked yet."""
+        if not self._announce:
+            return
         seen = await self._run(self.store.seen_entries)
         new = [
             s

@@ -8,11 +8,16 @@
       "bluetooth_confirm": {
         "title": "{name} is in range",
         "description": "Add it to Local Health from the [Local Health panel](/local-health/sources): it asks who uses it and, if needed, its PIN."
+      },
+      "bluetooth_confirm_settings": {
+        "title": "{name} is in range",
+        "description": "Add it from Settings, Devices & services, Local Health: choose **Add device**. It asks who uses it and, when needed, its PIN."
       }
     },
     "abort": {
       "already_configured": "This device is already in Local Health.",
-      "add_in_panel": "Open the [Local Health panel](/local-health/sources) to add {name}."
+      "add_in_panel": "Open the [Local Health panel](/local-health/sources) to add {name}.",
+      "add_in_settings": "Add {name} from Settings, Devices & services, Local Health, with **Add device**."
     },
     "flow_title": "{name}"
   },
@@ -205,6 +210,17 @@
     "sync": {
       "name": "Synchronize devices",
       "description": "Connects to every paired device in range and reads its new measurements."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Local Health",
+        "description": "Without the panel, Local Health works like Braun Health BLE did: device sensors and notifications only. Readings are still kept in the local database, and integrations already linked keep being collected.",
+        "data": {
+          "panel": "Show the Local Health panel in the sidebar"
+        }
+      }
     }
   }
 }

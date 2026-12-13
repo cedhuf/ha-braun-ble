@@ -3,7 +3,7 @@
 ## 0.2.0 (beta)
 
 > [!WARNING]
-> **Work in progress, early stage.** Braun Health BLE is becoming Local Health. If you want to keep the simpler Braun Health BLE for your devices, do not upgrade: stay on 0.1.21.
+> **Work in progress, early stage.** Braun Health BLE is becoming Local Health. If you only want your Braun devices as before, turn the panel off in the integration's options (**Configure**): Local Health then works like Braun Health BLE did, with device sensors and notifications only.
 >
 > If you would rather have Braun Health BLE stay a simple integration of its own, tell me in the issues. Maintaining two integrations is a lot of work, though, and so far I see no good reason not to upgrade.
 
@@ -38,6 +38,10 @@ Braun Health BLE kept hourly averages and the last reading; every individual mea
 Please report anything odd in the issues, with the logs filtered on `local_health`.
 
 ### Changes during the beta
+
+#### Unreleased
+
+- **Panel can be turned off**: in the integration's options (**Configure**). Without it, Local Health works like Braun Health BLE did: device sensors and notifications, devices added from the integration page. Readings are still kept in the local database.
 
 #### 0.2.0b8
 

@@ -37,6 +37,7 @@ from ..const import (
     CONF_DEFAULT_PERSON,
     CONF_MODEL,
     CONF_NOTIFY,
+    CONF_PANEL,
     CONF_PEOPLE,
     DOMAIN,
     EVENT_ATTRIBUTION,
@@ -376,7 +377,8 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
             persistent_notification.async_dismiss(self.hass, notification_id)
             return
         lines = [text(self.hass, "pending_line", record) for record in self.pending]
-        lines += ["", text(self.hass, "pending_link")]
+        if self.entry.options.get(CONF_PANEL, True):
+            lines += ["", text(self.hass, "pending_link")]
         persistent_notification.async_create(
             self.hass,
             "\n".join(lines),

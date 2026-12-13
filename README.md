@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > [!WARNING]
-> **Work in progress, early stage.** Braun Health BLE is becoming Local Health. If you want to keep the simpler Braun Health BLE for your devices, do not upgrade past 0.1.21.
+> **Work in progress, early stage.** Braun Health BLE is becoming Local Health. If you only want your Braun devices as before, turn the panel off in the integration's options (**Configure**): Local Health then works like Braun Health BLE did, with device sensors and notifications only.
 >
 > If you would rather have Braun Health BLE stay a simple integration of its own, tell me in the [issues](https://github.com/cedhuf/ha-braun-ble/issues). Maintaining two integrations is a lot of work, though, and so far I see no good reason not to upgrade.
 
@@ -17,7 +17,7 @@ Sick of vendor apps that are bad or no longer maintained? Of handing your vitals
 
 - **Its own devices**, read over local Bluetooth: Braun ThermoScan and ExactFit, with more to come.
 - **Your other health integrations** (Withings, Google Health and others): link their sensors and every value is kept, instead of what the recorder still holds.
-- **A sidebar panel**: the whole family on one board, a page per person with a chart for each measurement, readings to attribute.
+- **A sidebar panel**: the whole family on one board, a page per person with a chart for each measurement, readings to attribute. It can be turned off in the integration's options.
 - **Your data, in and out**: import years of history from Apple Health, clean up readings that arrived twice through two apps, export everything as CSV or as the whole database.
 
 Integrations Local Health recognises today are Withings and Google Health, plus weight and heart rate sensors from any integration: see [docs/integrations.md](docs/integrations.md). To add another one, open an issue first, the document explains why.

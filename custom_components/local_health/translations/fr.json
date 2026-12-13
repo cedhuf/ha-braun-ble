@@ -8,11 +8,16 @@
       "bluetooth_confirm": {
         "title": "{name} est à portée",
         "description": "Ajoutez-le à Local Health depuis le [panneau Local Health](/local-health/sources) : il demande qui l'utilise et, si besoin, son code PIN."
+      },
+      "bluetooth_confirm_settings": {
+        "title": "{name} est à portée",
+        "description": "Ajoutez-le depuis Paramètres, Appareils et services, Local Health : choisissez **Ajouter un appareil**. Il demande qui l'utilise et, si besoin, son code PIN."
       }
     },
     "abort": {
       "already_configured": "Cet appareil est déjà dans Local Health.",
-      "add_in_panel": "Ouvrez le [panneau Local Health](/local-health/sources) pour ajouter {name}."
+      "add_in_panel": "Ouvrez le [panneau Local Health](/local-health/sources) pour ajouter {name}.",
+      "add_in_settings": "Ajoutez {name} depuis Paramètres, Appareils et services, Local Health, avec **Ajouter un appareil**."
     },
     "flow_title": "{name}"
   },
@@ -205,6 +210,17 @@
     "sync": {
       "name": "Synchroniser les appareils",
       "description": "Se connecte à chaque appareil à portée et lit ses nouvelles mesures."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Local Health",
+        "description": "Sans le panneau, Local Health fonctionne comme Braun Health BLE : capteurs des appareils et notifications seulement. Les mesures restent gardées dans la base locale, et les intégrations déjà liées continuent d'être collectées.",
+        "data": {
+          "panel": "Afficher le panneau Local Health dans la barre latérale"
+        }
+      }
     }
   }
 }

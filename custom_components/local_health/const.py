@@ -19,6 +19,8 @@ CONF_NOTIFY = "notify"
 CONF_ALWAYS_ASK = "always_ask"
 CONF_DEFAULT_PERSON = "default_person"
 CONF_DISABLED = "disabled"
+# Entry option: show the sidebar panel. Off, Local Health works like Braun Health BLE did.
+CONF_PANEL = "panel"
 
 EVENT_MEASUREMENT = f"{DOMAIN}_measurement"
 EVENT_ATTRIBUTION = f"{DOMAIN}_attribution"
