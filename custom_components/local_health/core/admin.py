@@ -11,7 +11,7 @@ from pathlib import Path
 import sqlite3
 from typing import Any
 
-from . import duplicates, priority, series
+from . import duplicates, series
 from .migrations import MIGRATIONS
 from .model import COUNTERS, METRICS
 from .series import from_ms, to_ms
@@ -189,8 +189,8 @@ class DataAdmin:
             if not apply:
                 return {"bytes": freed[0] + 40 * (freed[1] + minutes), "hours": freed[1]}
             with self._transaction():
-                for series_id, metric, person_id, origin in self._db.execute(
-                    "SELECT id, metric, person_id, source FROM series"
+                for series_id, metric, running_total in self._db.execute(
+                    "SELECT id, metric, running_total FROM series"
                 ).fetchall():
                     rows = self._db.execute(
                         "SELECT hour, data FROM blocks WHERE series_id = ? AND hour < ?", (series_id, cutoff)
@@ -204,11 +204,10 @@ class DataAdmin:
                         continue
                     # Days count samples by where they start: one sample per block keeps them.
                     # A running total keeps its last state of the hour, an amount its sum.
-                    amounts = priority.is_amounts(origin)
                     hourly = []
                     for hour, data in rows:
                         spans = series.decode_spans(data)
-                        if amounts:
+                        if not running_total:
                             # From the first start to the last end: the hours it covers stay covered.
                             first, last = spans[0][0], max(ms + d for ms, _, d in spans)
                             hourly.append(

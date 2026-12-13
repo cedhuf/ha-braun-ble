@@ -132,4 +132,9 @@ MIGRATIONS = [
         PRIMARY KEY (person_id, metric, day)
     ) WITHOUT ROWID;
     """,
+    # A day counter's samples are amounts over intervals, or the running totals HA states hold.
+    """
+    ALTER TABLE series ADD COLUMN running_total INTEGER NOT NULL DEFAULT 0;
+    UPDATE series SET running_total = 1 WHERE instr(source, '/') = 0;
+    """,
 ]

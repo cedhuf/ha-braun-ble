@@ -14,8 +14,6 @@ from .series import HOUR_MS
 from .sources import APP, DEVICE, PHONE
 
 KIND_RANK = {DEVICE: 0, PHONE: 1, APP: 2}
-# Origins whose counter samples are amounts over an interval; integrations hold running totals.
-AMOUNT_PATHS = ("apple_health", "apple_health_legacy", "google_takeout")
 
 Rank = tuple[int, int, str]
 
@@ -33,16 +31,12 @@ def ranker(order: dict[str, list[str]], metric: str, describe: Callable[[str], t
     return rank
 
 
-def is_amounts(origin: str) -> bool:
-    return origin.split("/", 1)[0] in AMOUNT_PATHS
-
-
 def spans(
-    origin: str, samples: Iterable[tuple[int, float, int]], day_start: int
+    samples: Iterable[tuple[int, float, int]], day_start: int, running_total: bool
 ) -> list[tuple[int, int, float]]:
     """(start ms, end ms, amount) of a counter series. An integration's running total becomes the
     rise since the previous state, over the time since it; a total lower than before was reset."""
-    if is_amounts(origin):
+    if not running_total:
         return [(ms, ms + duration, value) for ms, value, duration in samples]
     out, previous, since = [], 0.0, day_start
     for ms, value, _ in samples:

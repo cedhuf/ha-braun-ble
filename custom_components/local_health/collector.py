@@ -203,7 +203,9 @@ class Collector:
                 added += await self._run(self.store.put_daily, m)
                 if m.metric in COUNTERS:
                     # The running total as the sensor showed it: the day's detail, hour by hour.
-                    series_id = await self._run(self.store.series_id, m.person_id, m.metric, link["platform"])
+                    series_id = await self._run(
+                        self.store.series_id, m.person_id, m.metric, link["platform"], True
+                    )
                     sample = (state.last_changed, on_scale(m.metric, m.value))
                     await self._run(self.store.add_samples, series_id, [sample])
                     await self._run(

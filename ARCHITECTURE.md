@@ -284,8 +284,9 @@ Limits:
   rate) is one row per day, dated at local midnight like Apple Health's daily
   summaries, so duplicate detection pairs the two. Day counters (steps, active
   energy, distance, floors) also keep every state as a sample of a dense series
-  (person, metric, platform): the running total as the sensor showed it, so the
-  day can be read hour by hour (`Store.counted_hours`, by differences). These
+  (person, metric, platform) flagged `running_total`: the total as the sensor
+  showed it, so the day can be read hour by hour (`Store.counted_hours`, by
+  differences). Imported counter series hold amounts over intervals instead. These
   counter series are detail only: the latest reading and the trend charts
   (`Store.latest`, `Store.dense_means`) leave them out and read the daily rows.
 - Identical consecutive values do not produce a state change in HA, so they are

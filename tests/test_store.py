@@ -431,7 +431,7 @@ def test_counted_hours_from_amounts_and_running_totals(store):
     day = datetime(2026, 12, 12, tzinfo=UTC)
     watch = store.series_id(person, "steps", "apple_health/Watch")
     store.add_samples(watch, [(day + timedelta(hours=8, minutes=m), v) for m, v in ((5, 300), (40, 200))])
-    google = store.series_id(person, "steps", "google_health")
+    google = store.series_id(person, "steps", "google_health", running_total=True)
     running = [(9, 100), (10, 900), (11, 1500)]
     store.add_samples(google, [(day + timedelta(hours=h), v) for h, v in running])
     hour = 3_600_000

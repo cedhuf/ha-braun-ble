@@ -175,8 +175,9 @@ class Ranking:
         bucket, and how much each origin gave."""
         rank = self._ranker(person_id, metric)
         by_origin: dict[str, list[tuple[int, int, float]]] = {}
-        for series_id, origin, scale in self._db.execute(
-            "SELECT id, source, scale FROM series WHERE person_id = ? AND metric = ?", (person_id, metric)
+        for series_id, origin, scale, running_total in self._db.execute(
+            "SELECT id, source, scale, running_total FROM series WHERE person_id = ? AND metric = ?",
+            (person_id, metric),
         ).fetchall():
             samples = [
                 (ms, raw / scale, duration)
@@ -188,7 +189,7 @@ class Ranking:
                 if start <= ms < end
             ]
             if samples:
-                by_origin[origin] = priority.spans(origin, samples, start)
+                by_origin[origin] = priority.spans(samples, start, running_total)
         origins = sorted(by_origin, key=rank)
         buckets, totals = priority.count([by_origin[o] for o in origins], bucket_ms)
         return buckets, dict(zip(origins, totals))

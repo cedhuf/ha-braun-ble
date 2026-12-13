@@ -667,7 +667,9 @@ class Store(DataAdmin, Ranking):
 
     # Dense series
 
-    def series_id(self, person_id: str | None, metric: str, source: str) -> int:
+    def series_id(self, person_id: str | None, metric: str, source: str, running_total: bool = False) -> int:
+        """A series' id, created if new; running_total for a counter whose samples are the day's
+        total so far, as HA states are, rather than amounts over intervals."""
         definition = METRICS[metric]
         with self._lock, self._transaction():
             # Looked up first: UNIQUE does not catch a repeated NULL person.
@@ -678,8 +680,9 @@ class Store(DataAdmin, Ranking):
             if row:
                 return row[0]
             return self._db.execute(
-                "INSERT INTO series (person_id, metric, source, unit, scale) VALUES (?, ?, ?, ?, ?)",
-                (person_id, metric, source, definition.unit, sample_scale(metric)),
+                "INSERT INTO series (person_id, metric, source, unit, scale, running_total)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (person_id, metric, source, definition.unit, sample_scale(metric), running_total),
             ).lastrowid
 
     def drop_legacy(
