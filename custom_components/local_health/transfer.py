@@ -105,14 +105,12 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
         dispatcher_send(hass, SIGNAL_IMPORT)
 
     def work() -> None:
-        heart_rate = store.series_id(person_id, "heart_rate", apple_health.SOURCE)
-
         def on_batch(batch: apple_health.Result) -> None:
             for m in store.add_measurements(batch.measurements):
                 counts[m.metric] = counts.get(m.metric, 0) + 1
-            if batch.heart_rate:
-                store.add_samples(heart_rate, batch.heart_rate)
-                counts["heart_rate"] = counts.get("heart_rate", 0) + len(batch.heart_rate)
+            for (metric, app), samples in batch.samples.items():
+                store.add_samples(store.series_id(person_id, metric, f"{apple_health.SOURCE}/{app}"), samples)
+                counts[metric] = counts.get(metric, 0) + len(samples)
 
         result = apple_health.parse(path, person_id, on_batch, progress)
         job["skipped"] = dict(sorted(result.skipped.items(), key=lambda item: -item[1]))
@@ -127,8 +125,11 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
             for metric in (*apple_health.DAILY.values(), "sleep_session"):
                 keep = {m.id for m in rows if m.metric == metric}
                 store.drop_daily_except(person_id, apple_health.SOURCE, metric, keep, span)
-        for night, (app, segments) in apple_health.nights(result).items():
+        for (night, app), segments in apple_health.nights(result).items():
             store.put_sleep(person_id, night, f"{apple_health.SOURCE}/{app}", segments)
+        # Imports before 0.2.0b8 kept heart rate in one series without the app; this one has it.
+        if any(metric == "heart_rate" for metric, _app in result.seen):
+            store.drop_series(person_id, "heart_rate", apple_health.SOURCE)
 
     try:
         await hass.async_add_executor_job(work)

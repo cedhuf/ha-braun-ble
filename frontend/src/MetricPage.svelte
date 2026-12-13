@@ -154,7 +154,7 @@
     {#each day.items as item (item.key)}
       <li>
         <button class="line" aria-expanded={open === item.key} onclick={() => (open = open === item.key ? null : item.key)}>
-          <span class="time">{time(item.at)}</span>
+          <span class="time">{row.daily ? "" : time(item.at)}</span>
           <span class="value">{formatValues(row, item.values, lang)} <span class="unit">{unit}</span></span>
           <span class="from">
             {#if dense}{t("hourRange", { min: formatValues(row, [item.h.min], lang), max: formatValues(row, [item.h.max], lang) })}{:else}{originLabel(item.first.origin, t)}{/if}

@@ -55,6 +55,22 @@ METRICS: dict[str, Metric] = {
 }
 
 
+# Day counters: amounts that add up over a day. Their samples keep the detail behind the daily
+# total, finer than the daily value's resolution.
+COUNTERS = {"steps": 1, "active_energy": 1000, "distance": 1000, "floors": 1}
+
+
+def sample_scale(metric: str) -> int:
+    """Storage resolution of a metric's dense samples."""
+    return COUNTERS.get(metric, METRICS[metric].scale)
+
+
+def on_scale(metric: str, value: float) -> float:
+    """A value rounded to its metric's sample resolution."""
+    scale = sample_scale(metric)
+    return round(value * scale) / scale
+
+
 @dataclass
 class Measurement:
     """One discrete reading, in the canonical unit of its metric."""

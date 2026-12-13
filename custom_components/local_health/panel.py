@@ -550,6 +550,7 @@ async def ws_day(
             "readings": store.day(person_id, start, end),
             "night": night,
             "hours": [h for h in reversed(hours) if h["hour"] >= to_ms(start)],
+            "steps": store.counted_hours(person_id, "steps", start, end),
             "means": store.means(person_id, _DAILY, start - timedelta(days=7), start),
         }
 

@@ -1,9 +1,10 @@
 """Read an Apple Health export (the zip from the Health app) into Local Health measurements.
 
 The export is one XML file that can exceed 2 GB once unzipped: it is parsed as a stream and
-never loaded whole. Heart rate goes to a dense series; daily steps and nightly sleep are
-totalled per source, keeping the source with the largest total (iPhone and Watch both count
-the same steps).
+never loaded whole. Heart rate and the day counters (steps, energy, distance, floors) go to
+dense series, one per app. Daily totals and nightly sleep are also summed per app, and the
+daily row keeps the app with the largest total (iPhone and Watch both count the same steps).
+Every app's sleep stages are kept, in-bed time included.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from typing import IO
 import xml.etree.ElementTree as ET
 import zipfile
 
-from ..core.model import METRICS, Measurement
+from ..core.model import METRICS, Measurement, on_scale
 from ..core.store import to_ms
 
 SOURCE = "apple_health"
@@ -55,6 +56,7 @@ STAGES = {
     "HKCategoryValueSleepAnalysisAsleepDeep": "deep",
     "HKCategoryValueSleepAnalysisAsleep": "asleep",
     "HKCategoryValueSleepAnalysisAsleepUnspecified": "asleep",
+    "HKCategoryValueSleepAnalysisInBed": "inbed",
 }
 ASLEEP = {
     "HKCategoryValueSleepAnalysisAsleep",
@@ -87,7 +89,11 @@ def convert(kind: str, unit: str | None, value: float) -> float:
 @dataclass
 class Result:
     measurements: list[Measurement] = field(default_factory=list)
-    heart_rate: list[tuple[datetime, float]] = field(default_factory=list)
+    # (metric, app): [(time, value)], heart rate and day counter samples
+    samples: dict[tuple[str, str], list[tuple[datetime, float]]] = field(default_factory=dict)
+    pending: int = 0
+    # (metric, app) with samples anywhere in the export
+    seen: set[tuple[str, str]] = field(default_factory=set)
     # metric: {(local day, source): total}
     totals: dict[str, dict[tuple[str, str], float]] = field(default_factory=dict)
     sleep: dict[tuple[str, str], float] = field(default_factory=dict)
@@ -132,14 +138,15 @@ def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
             return
         if kind == "HeartRate":
             # Some sources average beats into fractions; the series keeps the metric's resolution.
-            scale = METRICS["heart_rate"].scale
-            result.heart_rate.append((apple_time(attrs["startDate"]), round(value * scale) / scale))
+            _sample(result, "heart_rate", source, apple_time(attrs["startDate"]), value)
         elif kind in DAILY:
             start = apple_time(attrs["startDate"])
+            value = convert(kind, attrs.get("unit"), value)
             day = start.date().isoformat()
             result.days.setdefault(day, start.replace(hour=0, minute=0, second=0))
             totals = result.totals.setdefault(DAILY[kind], {})
-            totals[day, source] = totals.get((day, source), 0) + convert(kind, attrs.get("unit"), value)
+            totals[day, source] = totals.get((day, source), 0) + value
+            _sample(result, DAILY[kind], source, start, value)
         elif kind in DISCRETE:
             metric = DISCRETE[kind][0]
             result.measurements.append(
@@ -165,10 +172,14 @@ def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
         if attrs["value"] in ASLEEP:
             minutes = (end - start) / timedelta(minutes=1)
             result.sleep[day, source] = result.sleep.get((day, source), 0) + minutes
-    elif kind == "HKCategoryTypeIdentifierSleepAnalysis":
-        _skip(result, "SleepAnalysisInBed")
     else:
         _skip(result, kind)
+
+
+def _sample(result: Result, metric: str, source: str, at: datetime, value: float) -> None:
+    result.samples.setdefault((metric, source), []).append((at, on_scale(metric, value)))
+    result.seen.add((metric, source))
+    result.pending += 1
 
 
 def _best(totals: dict[tuple[str, str], float]) -> dict[str, float]:
@@ -198,18 +209,9 @@ def daily(person_id: str, result: Result) -> list[Measurement]:
     return rows
 
 
-def nights(result: Result) -> dict[str, tuple[str, list[tuple[int, int, str]]]]:
-    """Per night, the stages of the source that slept longest, when that source knows stages."""
-    best: dict[str, tuple[float, str]] = {}
-    for (day, source), total in result.sleep.items():
-        if total > best.get(day, (0, ""))[0]:
-            best[day] = (total, source)
-    found = {}
-    for day, (_total, source) in best.items():
-        segments = sorted(result.stages.get((day, source), []))
-        if any(stage in ("core", "deep", "rem") for *_, stage in segments):
-            found[day] = (source, segments)
-    return found
+def nights(result: Result) -> dict[tuple[str, str], list[tuple[int, int, str]]]:
+    """Every app's stages, by night and app."""
+    return {key: sorted(segments) for key, segments in result.stages.items()}
 
 
 def export_member(archive: zipfile.ZipFile) -> zipfile.ZipInfo:
@@ -252,10 +254,10 @@ def parse(
                     elif element.tag not in ("Me", "ExportDate", "Correlation"):
                         _skip(result, element.tag)
                     root.clear()
-                    if len(result.measurements) + len(result.heart_rate) >= batch:
-                        on_batch(Result(result.measurements, result.heart_rate))
-                        result.measurements, result.heart_rate = [], []
+                    if len(result.measurements) + result.pending >= batch:
+                        on_batch(Result(result.measurements, result.samples))
+                        result.measurements, result.samples, result.pending = [], {}, 0
                         on_progress(counting.done / info.file_size)
-            on_batch(Result(result.measurements, result.heart_rate))
+            on_batch(Result(result.measurements, result.samples))
             on_progress(1.0)
     return result

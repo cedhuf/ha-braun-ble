@@ -392,3 +392,37 @@ def test_day_and_means(store):
     store.add_measurements([steps(0, 8000), steps(1, 6000), steps(2, 10000), steps(9, 99999)])
     assert [r["value"] for r in store.day(person, day, day + timedelta(days=1))] == [8000]
     assert store.means(person, ["steps", "weight"], day - timedelta(days=7), day) == {"steps": 8000}
+
+
+def test_counted_hours_from_amounts_and_running_totals(store):
+    person = store.add_person("A")
+    day = datetime(2026, 12, 12, tzinfo=UTC)
+    watch = store.series_id(person, "steps", "apple_health/Watch")
+    store.add_samples(watch, [(day + timedelta(hours=8, minutes=m), v) for m, v in ((5, 300), (40, 200))])
+    google = store.series_id(person, "steps", "google_health")
+    running = [(9, 100), (10, 900), (11, 1500)]
+    store.add_samples(google, [(day + timedelta(hours=h), v) for h, v in running])
+    hour = 3_600_000
+    base = int(day.timestamp() * 1000)
+    # The source with the larger day wins: Google, 1500 against 500.
+    hours = store.counted_hours(person, "steps", day, day + timedelta(days=1))
+    assert hours == [[base + 9 * hour, 100], [base + 10 * hour, 800], [base + 11 * hour, 600]]
+
+
+def test_sleep_keeps_every_app_and_shows_the_longest(store):
+    person = store.add_person("A")
+    store.put_sleep(person, "2026-12-12", "apple_health/Phone", [(0, 100, "core"), (0, 500, "inbed")])
+    store.put_sleep(person, "2026-12-12", "apple_health/Watch", [(0, 300, "core"), (300, 400, "deep")])
+    store.put_sleep(person, "2026-12-12", "apple_health/Phone", [(0, 100, "core"), (0, 500, "inbed")])
+    (night,) = store.sleep(person, "2026-12-01")
+    assert night["origin"] == "apple_health/Watch"
+    with store._lock:
+        assert store._db.execute("SELECT count(*) FROM sleep_stages").fetchone()[0] == 4
+
+
+def test_drop_series(store):
+    person = store.add_person("A")
+    sid = store.series_id(person, "heart_rate", "apple_health")
+    store.add_samples(sid, [(datetime(2026, 12, 12, tzinfo=UTC), 60)])
+    store.drop_series(person, "heart_rate", "apple_health")
+    assert store.hours(person, "heart_rate", None, 10) == []

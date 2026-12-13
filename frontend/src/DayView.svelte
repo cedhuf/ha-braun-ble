@@ -33,6 +33,12 @@
   const steps = $derived(valueOf("steps"));
   const activity = $derived(ACTIVITY.map((metric) => [metric, valueOf(metric)]).filter(([, v]) => v != null));
   const stepsShare = $derived(steps != null && day?.means.steps ? steps / day.means.steps : null);
+  const stepHours = $derived.by(() => {
+    if (!day?.steps.length) return null;
+    const values = Array(24).fill(0);
+    for (const [hour, amount] of day.steps) values[new Date(hour).getHours()] += Math.max(0, amount);
+    return values;
+  });
 
   const hours = $derived(day?.hours ?? []);
   const resting = $derived(valueOf("resting_heart_rate"));
@@ -92,6 +98,12 @@
             {/each}
           </div>
         </div>
+        {#if stepHours}
+          <div class="byhour">
+            <Spark kind="bars" data={{ values: stepHours, mean: 0 }} height={56} color="var(--lh-green)" />
+            <p class="axis"><span>00:00</span><span>{t("stepsByHour")}</span><span>23:00</span></p>
+          </div>
+        {/if}
       </article>
     {/if}
 
@@ -315,6 +327,9 @@
     font-size: 1.125rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+  .byhour {
+    margin-top: 16px;
   }
   .axis {
     display: flex;

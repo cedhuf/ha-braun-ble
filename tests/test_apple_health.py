@@ -44,13 +44,19 @@ def test_parse_apple_health(tmp_path):
     assert by_metric["spo2"] == 98
     # The copy inside the correlation is skipped.
     assert [m.value for m in measurements if m.metric == "blood_pressure_systolic"] == [154]
-    assert [v for b in batches for _, v in b.heart_rate] == [56]
+    samples = {}
+    for b in batches:
+        for key, values in b.samples.items():
+            samples.setdefault(key, []).extend(v for _, v in values)
+    assert [v for (metric, _), values in samples.items() if metric == "heart_rate" for v in values] == [56]
+    assert samples["steps", "iPhone"] == [600]
+    assert samples["steps", "Watch"] == [650, 100]
     from local_health.importers.apple_health import daily
 
     rows = {(m.metric, m.measured_at.date().isoformat()): m.value for m in daily("person1234", result)}
     assert rows[("steps", "2025-10-15")] == 750
     assert rows[("distance", "2025-10-15")] == 1.61
-    assert result.skipped == {"WalkingSpeed": 1, "SleepAnalysisInBed": 1, "Workout": 1}
+    assert result.skipped == {"WalkingSpeed": 1, "Workout": 1}
     # The hour before midnight counts for the night that ends on the 16th.
     assert rows[("sleep_session", "2025-10-16")] == 480
     assert ("sleep_session", "2025-10-15") not in rows
@@ -58,6 +64,6 @@ def test_parse_apple_health(tmp_path):
 
     from local_health.importers.apple_health import nights
 
-    app, segments = nights(result)["2025-10-16"]
-    assert app == "Watch"
-    assert [stage for *_, stage in segments] == ["core", "core", "awake", "deep"]
+    found = nights(result)
+    assert [stage for *_, stage in found["2025-10-16", "Watch"]] == ["core", "core", "awake", "deep"]
+    assert any(stage == "inbed" for segments in found.values() for *_, stage in segments)

@@ -285,7 +285,10 @@ Limits to state in the panel, not hide:
   entity carries a timestamp attribute that the mapping table knows. A value
   recognised as daily (a day's total, a night's sleep, a daily resting heart
   rate) is one row per day, dated at local midnight like Apple Health's daily
-  summaries, so duplicate detection pairs the two.
+  summaries, so duplicate detection pairs the two. Day counters (steps, active
+  energy, distance, floors) also keep every state as a sample of a dense series
+  (person, metric, platform): the running total as the sensor showed it, so the
+  day can be read hour by hour (`Store.counted_hours`, by differences).
 - Identical consecutive values do not produce a state change in HA, so they are
   not seen. Acceptable for daily totals; this is why first-party drivers emit
   events instead (section 8).
@@ -351,25 +354,30 @@ other integration.
 - **Apple Health** (built, 0.2.0b3, `importers/apple_health.py`): the zip from
   the Health app, read without unzipping, `export.xml` stream-parsed (1.8 GB
   uncompressed on a real export). Mapping:
-  - heart rate goes to a dense series, rounded to the series resolution (some
-    sources write fractional bpm);
+  - heart rate, steps, active energy, distance and floors go to dense series,
+    one per app (`apple_health/<sourceName>`), rounded to the series resolution
+    (`sample_scale`: finer than the daily value for the counters); imports
+    before 0.2.0b8 kept heart rate without the app, and the next import drops
+    that series;
   - resting and walking heart rate, HRV (SDNN), SpO₂, respiratory rate,
     weight, body fat, lean body mass, BMI, height, VO₂ max, blood pressure, body
     temperature, sleeping wrist temperature and breathing disturbances become
     measurements, with `sourceName` in `extra`;
   - steps, active energy, walking and running distance, floors and sleep are
-    summed per day and per source, and the largest total is kept (iPhone and
-    Watch count the same steps); a night belongs to the day one wakes up;
+    also summed per day and per app, and the daily row keeps the largest total
+    (iPhone and Watch count the same steps); the other apps stay in their
+    series; a night belongs to the day one wakes up;
   - records repeated inside a correlation or a workout are skipped;
   - every other record type, workouts and activity summaries are counted, not
     stored: the counts go with the import result (`skipped`) and the panel
     lists them. Measured on a real export: 3.2 M records left out, mostly
     basal energy, walking metrics and sound exposure; the store is 20 MB after
     a full import, in 23 s.
-  Sleep stages (core, deep, REM, awake) of the source kept for a night go to
-  `sleep_stages` (person, night, origin, start, end, stage), replaced night by
-  night on each import; nights whose best source has no stages keep only the
-  total.
+  Sleep stages (core, deep, REM, awake, and in-bed time as `inbed`) of every
+  app go to `sleep_stages` (person, night, origin, start, end, stage), replaced
+  per night and app on each import. Reading picks, per night, the app with
+  stages that slept longest; in-bed time is stored, not shown. Record
+  metadata (device, motion context and the like) is not kept yet.
 - **Upload**: the panel posts the raw zip to `/api/local_health/import` (admin
   only), streamed to a temporary file. HA's `file_upload` is not used: it caps
   files at 100 MB and a Takeout export is several hundred.

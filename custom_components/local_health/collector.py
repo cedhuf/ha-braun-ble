@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_UPDATED
 from .core.discovery import measurement, recognize
-from .core.model import Measurement
+from .core.model import COUNTERS, Measurement, on_scale
 from .core.store import Store
 
 _LOGGER = logging.getLogger(__name__)
@@ -197,6 +197,11 @@ class Collector:
                 continue
             if link["daily"]:
                 added += await self._run(self.store.put_daily, m)
+                if m.metric in COUNTERS:
+                    # The running total as the sensor showed it: the day's detail, hour by hour.
+                    series_id = await self._run(self.store.series_id, m.person_id, m.metric, link["platform"])
+                    sample = (state.last_changed, on_scale(m.metric, m.value))
+                    await self._run(self.store.add_samples, series_id, [sample])
             elif self._last.get(state.entity_id) != m.value:
                 # A restored or repeated state carries no new reading.
                 added += len(await self._run(self.store.add_measurements, [m]))

@@ -20,7 +20,7 @@ import uuid
 import zipfile
 
 from . import duplicates, series
-from .model import METRICS, Measurement
+from .model import COUNTERS, METRICS, Measurement, sample_scale
 
 _MIGRATIONS = [
     """
@@ -722,29 +722,37 @@ class Store:
     def put_sleep(
         self, person_id: str, night: str, origin: str, segments: list[tuple[int, int, str]]
     ) -> None:
-        """Replace one night's sleep stages; night is the local date one wakes up."""
+        """Replace one app's stages of a night; night is the local date one wakes up."""
         with self._lock, self._transaction():
-            self._db.execute("DELETE FROM sleep_stages WHERE person_id = ? AND night = ?", (person_id, night))
+            self._db.execute(
+                "DELETE FROM sleep_stages WHERE person_id = ? AND night = ? AND origin = ?",
+                (person_id, night, origin),
+            )
             self._db.executemany(
                 "INSERT INTO sleep_stages VALUES (?, ?, ?, ?, ?, ?)",
                 [(person_id, night, origin, *segment) for segment in segments],
             )
 
     def sleep(self, person_id: str, since: str) -> list[dict[str, Any]]:
-        """Nights from a local date on, newest first, each with its stages."""
+        """Nights from a local date on, newest first, each with its stages: of every app that
+        knows stages, the one that slept longest. In-bed time is stored, not shown."""
         with self._lock:
             rows = self._db.execute(
                 "SELECT night, origin, start, end, stage FROM sleep_stages"
-                " WHERE person_id = ? AND night >= ? ORDER BY night DESC, start",
+                " WHERE person_id = ? AND night >= ? AND stage != 'inbed' ORDER BY night DESC, start",
                 (person_id, since),
             ).fetchall()
-        nights: dict[str, dict[str, Any]] = {}
+        apps: dict[tuple[str, str], list[list[Any]]] = {}
         for r in rows:
-            night = nights.setdefault(
-                r["night"], {"night": r["night"], "origin": r["origin"], "segments": []}
-            )
-            night["segments"].append([r["start"], r["end"], r["stage"]])
-        return list(nights.values())
+            apps.setdefault((r["night"], r["origin"]), []).append([r["start"], r["end"], r["stage"]])
+        nights: dict[str, tuple[float, dict[str, Any]]] = {}
+        for (night, origin), segments in apps.items():
+            if not any(stage in ("core", "deep", "rem") for *_, stage in segments):
+                continue
+            asleep = sum(end - start for start, end, stage in segments if stage != "awake")
+            if asleep > nights.get(night, (0, {}))[0]:
+                nights[night] = (asleep, {"night": night, "origin": origin, "segments": segments})
+        return [nights[night][1] for night in sorted(nights, reverse=True)]
 
     def day(self, person_id: str, start: datetime, end: datetime) -> list[dict[str, Any]]:
         """One person's readings between start and end, every metric, oldest first."""
@@ -831,8 +839,48 @@ class Store:
                 return row[0]
             return self._db.execute(
                 "INSERT INTO series (person_id, metric, source, unit, scale) VALUES (?, ?, ?, ?, ?)",
-                (person_id, metric, source, definition.unit, definition.scale),
+                (person_id, metric, source, definition.unit, sample_scale(metric)),
             ).lastrowid
+
+    def drop_series(self, person_id: str, metric: str, source: str) -> None:
+        """Delete one series with its samples, when a fresh import has replaced it."""
+        with self._lock, self._transaction():
+            row = self._db.execute(
+                "SELECT id FROM series WHERE person_id = ? AND metric = ? AND source = ?",
+                (person_id, metric, source),
+            ).fetchone()
+            if row is None:
+                return
+            for table in ("blocks", "rollups_minute", "rollups_hour"):
+                self._db.execute(f"DELETE FROM {table} WHERE series_id = ?", (row[0],))
+            self._db.execute("DELETE FROM series WHERE id = ?", (row[0],))
+            self._log("drop_series", f"{person_id}/{metric}/{source}", None, None)
+
+    def counted_hours(self, person_id: str, metric: str, start: datetime, end: datetime) -> list[list[float]]:
+        """A day counter hour by hour between start and end, [hour ms, amount], from the source
+        with the largest total. Imported series hold amounts; integration series hold the day's
+        running total as the sensor showed it, so their amounts are the rises between states."""
+        assert metric in COUNTERS
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT id, source FROM series WHERE person_id = ? AND metric = ?", (person_id, metric)
+            ).fetchall()
+        best: dict[int, float] = {}
+        for row in rows:
+            hours: dict[int, float] = {}
+            previous = 0.0
+            for moment, value in self.samples(row["id"], start, end):
+                ms = to_ms(moment)
+                if row["source"].startswith("apple_health"):
+                    amount = value
+                else:
+                    # A counter lower than before was reset or corrected: what it shows is new.
+                    amount = value - previous if value >= previous else value
+                    previous = value
+                hours[ms - ms % series.HOUR_MS] = hours.get(ms - ms % series.HOUR_MS, 0) + amount
+            if sum(hours.values()) > sum(best.values()):
+                best = hours
+        return [[hour, amount] for hour, amount in sorted(best.items())]
 
     def add_samples(self, series_id: int, samples: Iterable[tuple[datetime, float]]) -> list[datetime]:
         """Merge samples into their hourly blocks and rollups; return the hours touched."""
