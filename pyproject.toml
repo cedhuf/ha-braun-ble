@@ -1,6 +1,6 @@
 [project]
 name = "ha-local-health"
-version = "0.2.0b7"
+version = "0.2.0b8"
 description = "Home Assistant integration that keeps household health measurements locally, with no time limit"
 requires-python = ">=3.12"
 license = "MIT"

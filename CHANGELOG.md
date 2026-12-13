@@ -39,7 +39,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### 0.2.0b8
 
 - **Person page redesigned**: a personal band with the day in one sentence, last night's score and today against the week; *The day*, which goes back one day at a time (night, activity, heart hour by hour); and *Trends*, grouped by theme, where the period applies.
 - **Nothing dropped from Apple Health's activity and sleep**: steps, active energy, distance and floors are kept sample by sample for every app, heart rate keeps the app it came from, and every app's sleep stages are kept, in-bed time included. Import your export again to fill in the past.
