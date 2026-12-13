@@ -137,7 +137,7 @@ What is known about each device, with captured bytes and evidence levels:
 - [ExactFit 5 Connect (BUA6350)](docs/bua6350-support.md): experimental.
 - [Sources](docs/sources/README.md): for Apple Health, Withings, Google Health and any other integration, what Local Health keeps and what it does not keep yet.
 - [Scope policy](docs/scope-policy.md): what the integration will not do, such as firmware updates.
-- [Architecture](ARCHITECTURE.md): storage, model and what is built so far.
+- [Architecture](ARCHITECTURE.md): how it is built and why: storage, model, sources, drivers.
 - [Changelog](CHANGELOG.md).
 
 ---

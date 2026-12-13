@@ -1,35 +1,45 @@
-# Local Health: architecture note
+# Local Health: architecture
 
-Status: in beta (0.2.0b4), 2026-12-12. Written first as a proposal; each
-section now says what is built and what is still planned. Every decision marked
-**Open** must be settled with Cédric first.
+How Local Health is built, and why. What it does for users is in the README;
+adding a device is in CONTRIBUTING.md.
 
 ## 1. Goal
 
-One Home Assistant custom integration that keeps a person's health measurements
-locally and permanently, shows them in a dedicated panel, and talks directly to
-supported hardware over Bluetooth. A user installs one thing from HACS and gets
+One Home Assistant custom integration that keeps a household's health
+measurements locally and permanently, shows them in its own panel, and talks
+directly to supported hardware over Bluetooth. One install from HACS gives
 storage, history, export and the device drivers together.
 
-The purpose is a precise and complete health history that lives outside the
-proprietary platforms (Apple Health, Google Fitbit, Garmin, Withings) and never
-loses a sample, unlike HA, which purges raw states as it goes. Three kinds of
-sources feed it:
+Three kinds of sources feed it:
 
-1. **First-party drivers** for devices it talks to directly (section 8).
-2. **Official and third-party HA integrations** already installed (Google
-   Health, Withings...): detected, proposed to the user, then collected
-   automatically (section 7).
+1. **First-party drivers** for devices it talks to directly (section 7).
+2. **HA integrations** already installed (Withings, Google Health...): detected,
+   proposed, then collected automatically (section 6).
 3. **Imports** of platform exports, for the history those integrations never
-   expose (section 9).
+   expose (section 8).
 
-It absorbs the standalone `ha-braun-ble` integration (`~/Development/ha-braun-ble`,
-public as `cedhuf/ha-braun-ble`, v0.1.20): Braun becomes a built-in driver,
-paired and configured from the panel, and the separate integration is retired
-(section 11). It is also the home of the drivers for the open bracelet in design
-(`~/Development/ESPBand`) and for later devices.
+## 2. Structure
 
-## 2. Why one integration and not several
+```
+custom_components/local_health/
+  __init__.py      setup, the store per entry, backup hooks (backup.py)
+  core/            no Home Assistant import, unit tested on its own
+    store.py       SQLite store: persons, measurements, dense series, change log
+    series.py      dense series: compressed hourly blocks and rollups
+    model.py       metrics, units and storage scales
+    discovery.py   recognises health entities of other integrations
+    duplicates.py  readings stored twice through two paths
+  collector.py     links and collects entities of other integrations
+  importers/       apple_health.py
+  transfer.py      imports run in the background, export (CSV, SQLite)
+  panel.py         serves the panel and its websocket API
+  devices/         first-party drivers (section 7)
+  migrate.py       takes over ha_braun_ble entries (section 10)
+  sensor.py, button.py, logbook.py
+frontend/          Svelte 5 panel, built into custom_components/local_health/frontend
+```
+
+## 3. Why one integration and not several
 
 - **Home Assistant does not keep raw data.** The recorder purges states after 10
   days by default. Only long-term statistics survive, as hourly mean, min and max.
@@ -39,8 +49,7 @@ paired and configured from the panel, and the separate integration is retired
   install dependencies of custom integrations. Users who install a device
   integration alone would get no storage at all. Bundling storage with the
   drivers guarantees every user has it.
-- **An HA app (add-on) cannot own the Bluetooth link.** In typical setups, and in
-  Cédric's, HA has no local adapter: every BLE device is reached through ESPHome
+- **An HA app (add-on) cannot own the Bluetooth link.** In typical setups, HA has no local adapter: every BLE device is reached through ESPHome
   Bluetooth proxies managed by HA's `bluetooth` integration. An app container would
   have to open its own connections to the proxies and compete with HA for their
   few connection slots. Device drivers must therefore run inside the integration.
@@ -64,36 +73,6 @@ zero setup. InfluxDB brings nothing SQLite cannot do here, and costs setup:
 - A SQLite file under `/config` needs no setup, works on every install, is in
   every HA backup, and is itself an open export format.
 
-## 3. Structure
-
-```
-custom_components/local_health/
-  __init__.py, manifest.json, config_flow.py, const.py
-  core/
-    store.py         SQLite store: measurements table, changes log, migrations
-    series.py        dense series: compressed hourly blocks and rollups (section 5)
-    model.py         Measurement, Metric, Source dataclasses
-    persons.py       mapping between sources and HA person entities
-    statistics.py    HA long-term statistics derived from the store
-    discovery.py     finds health entities of installed integrations (section 7)
-    collector.py     listens to linked third-party entities (section 7)
-    importers/       apple_health.py, google_takeout.py (section 9)
-    export.py        CSV/JSON export per person
-    panel.py         registers the sidebar panel and its websocket API
-  devices/
-    base.py          Driver interface
-    braun/           ThermoScan 7 / 4, ExactFit (moved from ha-braun-ble)
-    espband/         the open bracelet
-    polar/           Open: see section 8
-    terraillon/      Open: only if Cédric buys a device
-  frontend/          panel bundle (built JS, shipped in the repo)
-```
-
-The current Braun code already follows this split in spirit: `protocols/` holds
-the per-model decoding, `kinds.py` the measurement kinds, `coordinator.py` the
-link and attribution. The move is mostly relocation, plus replacing its
-statistics writer (section 6).
-
 ## 4. Measurement model
 
 Two shapes, because the volumes differ by four orders of magnitude:
@@ -112,26 +91,23 @@ Every discrete value, whatever its source, becomes one row:
 | Field | Type | Notes |
 |---|---|---|
 | `id` | text | stable, unique: source id + device record id, or a hash. Deduplication key |
-| `person_id` | text or null | internal person id from the `persons` table (section 16); null while unattributed |
+| `person_id` | text or null | internal person id from the `persons` table; null while unattributed |
 | `metric` | text | canonical name, see below |
 | `value` | real | in the canonical unit of the metric |
 | `unit` | text | canonical unit, stored explicitly |
 | `measured_at` | timestamp (UTC) | **the device's measurement time**, never the HA reception time when the device gives one |
 | `received_at` | timestamp (UTC) | when HA got it |
-| `source` | text | `braun`, `espband`, `google_health`, `apple_health_import`... |
+| `source` | text | `braun`, `withings`, `google_health`, `apple_health`... |
 | `device_id` | text or null | HA device registry id |
 | `session_id` | text or null | groups readings taken together (a blood pressure series, a sleep session) |
 | `extra` | JSON | fields specific to a source: cuff position, arrhythmia flag, sleep stage... |
 
-Canonical metrics (first set): `body_temperature`, `blood_pressure_systolic`,
-`blood_pressure_diastolic`, `pulse`, `heart_rate`, `resting_heart_rate`, `hrv_rmssd`,
-`hrv_sdnn`, `spo2`, `respiratory_rate`, `weight`, `body_fat`, `steps`,
-`sleep_session` (value = minutes asleep, stages in `extra`). Units follow HA
-conventions (°C, mmHg, bpm, ms, %, kg). Conversion happens once, at ingestion.
+Metrics, their canonical units and storage scales are declared in `core/model.py`.
+Units follow HA conventions (°C, mmHg, bpm, ms, %, kg). Conversion happens once,
+at ingestion.
 
-Blood pressure is three rows sharing a `session_id`, so the panel can apply the
-home measurement protocol (French "règle des 3": three readings morning and
-evening, 1 to 2 minutes apart, three days in a row) and show protocol averages.
+Blood pressure is three rows (systolic, diastolic, pulse) sharing a
+`session_id`.
 
 ## 5. Storage
 
@@ -146,14 +122,15 @@ measurements: an Apple Health import alone is millions of rows.
   its storage scale (below).
 - `blocks`: `(series_id, hour, data)`, primary key `(series_id, hour)`,
   `WITHOUT ROWID`. `data` holds every sample of that hour, as timestamps and
-  values delta-encoded then zlib-compressed. Samples at irregular times
-  (beat-to-beat intervals) keep their own timestamps; regular ones may store a
-  start time and a period.
+  values delta-encoded then zlib-compressed. Every sample keeps its own timestamp.
 - `rollups_minute`, `rollups_hour`: `(series_id, bucket, count, mean, min, max)`,
   written with each block. The panel reads these; it decompresses a block only
   when the user zooms into raw samples.
+- `sleep_stages`: `(person, night, origin, start, end, stage)`, the timeline of
+  each night per app.
+- `persons`, `links` (linked entities), `settings`, `rules` (duplicates, below).
 - `changes`: log of explicit corrections (section "No data loss").
-- `schema_version`, with migrations from day one.
+- Migrations are numbered and tracked with `PRAGMA user_version`.
 
 ### Measured sizes
 
@@ -172,8 +149,6 @@ Real data, 2026-12-12: a nine-year Apple Health export (874,000 heart rate
 samples, 21,000 discrete measurements, 4,500 daily steps and sleep rows) imports
 in 17 s on a laptop into a 28 MB database; importing it again adds nothing. Inserts reached 2 M rows/s and a one-day
 range query took 2 ms on the narrow table: speed is not the constraint, size is.
-Still to measure: compression on real data, and block decompression cost on a
-Raspberry Pi.
 
 ### No data loss
 
@@ -191,15 +166,14 @@ Raspberry Pi.
   backup never captures a half-written file. Samples arriving during the pause
   are buffered in memory and written after.
 - A block of the current hour is rewritten as samples arrive; samples are also
-  buffered so an HA restart loses at most the unflushed seconds (flush interval
-  to settle during phase 1).
+  buffered so an HA restart loses at most the unflushed seconds.
 - All database work runs in the executor, never in the event loop.
 
 ### Duplicates across sources
 
 Apps forward readings to each other (Withings and Google Health to Apple
-Health), so one reading can arrive through two paths. Built in 0.2.0b4
-(`core/duplicates.py`):
+Health), so one reading can arrive through two paths.
+`core/duplicates.py`:
 
 - An **origin** is a source plus, for an import, the app behind it
   (`apple_health/Withings`).
@@ -218,69 +192,32 @@ Minute means (`rollups_minute`) are written only for hours with more than 120
 samples. An Apple Watch measures every few minutes, so for it they copied each
 sample; dropping them halved the real database (28 to 13 MB).
 
-## 6. Long-term statistics
+## 6. Linking integrations already installed
 
-The store is the source of truth. HA statistics are a derived view, so the
-native history graphs, energy-style cards and other integrations keep working.
+Local Health finds health data that other HA integrations already expose,
+proposes it, and once the user accepts, collects it (`collector.py`).
 
-- Per person and metric, an external statistic `local_health:<person>_<metric>`.
-- Each hourly row is **recomputed from the store** (count, mean, min, max) every
-  time a measurement in that hour is added or changed. For dense series it is
-  copied from `rollups_hour`.
+1. **Detect**, at setup and whenever HA adds an entity, from the entity
+   registry. Entities are grouped by config entry.
+2. **Recognise** health entities (`core/discovery.py`): a table of known
+   integrations keyed on the end of the entity's `unique_id`, the longest match
+   winning; otherwise a weight in kg or lb, or a value in bpm. Units are
+   converted to the metric's canonical unit.
+3. **Propose**: one persistent notification per new config entry, and the
+   panel's Integrations page. Nothing is collected before the user picks a
+   person and links: health data from another account may belong to someone
+   else.
+4. **Backfill** at link time the raw states the recorder still holds (the last
+   `purge_keep_days`, 10 by default).
+5. **Collect**: the collector follows state changes of linked entities and
+   writes each valid value with `source` = the integration's platform, across
+   restarts, with no further action.
 
-This fixes a bug in `ha-braun-ble` 0.1.20 (`coordinator.py`,
-`_async_add_statistic`): the hourly mean is updated as `(stored_mean + new) / 2`,
-correct for two readings, wrong from the third (120, 130, 140 gives 132.5 instead
-of 130). The fix should also ship as a 0.1.x patch of `ha-braun-ble` for users who
-have not migrated.
-
-## 7. Linking integrations already installed
-
-The integration finds health data that other HA integrations already expose,
-proposes it, and once the user accepts, collects it automatically with no further
-action.
-
-1. **Detect**, at setup and whenever HA adds an entity or a config entry
-   (entity registry and config entry events), so an integration installed later
-   is found the moment it appears. Entities are grouped by integration
-   (`platform`): `withings`, `google_health`, `garmin_connect`, `fitbit`...
-2. **Recognise** health entities:
-   - a built-in table for known integrations, keyed on the entity's `unique_id`
-     suffix or translation key (exact and stable);
-   - otherwise device class and unit (weight in kg, temperature on a person-worn
-     device, bpm, mmHg, %).
-   Entities that match neither are listed as "unrecognised", selectable with a
-   manual metric choice.
-3. **Propose**: a persistent notification ("Withings found: 6 health
-   measurements") and a badge on the panel's Sources page. The proposal card shows
-   which metric each entity maps to, a person selector (default: the HA person
-   whose user created that config entry, else ask), and recognised entities
-   pre-ticked. One click links them. Nothing is collected before that click:
-   health data from another account may belong to someone else.
-4. **Backfill** at link time, from what HA still holds:
-   - raw states from the recorder (the last `purge_keep_days`, 10 by default),
-     stored as measurements;
-   - older long-term statistics, optionally, stored as hourly aggregates flagged
-     as such (`extra.resolution = "hour"`, source `ha_statistics`), never
-     presented as raw readings.
-5. **Collect**: the collector subscribes to state changes of linked entities
-   and writes each new valid value with `source` = that integration. From then on
-   it runs without user action, across restarts.
-6. **Follow changes**: a recognised entity that later appears on an already
-   linked config entry (a new metric after an integration update) is linked
-   automatically and announced; a per-source setting turns this off. An entity
-   that disappears is reported on the Sources page; its stored data stays.
-
-The same metric may arrive from several sources (a Withings scale through the
-integration and through an import). All rows are kept, each with its `source`;
-the panel shows one preferred source per person and metric, chosen by the user,
-with the others one click away.
-
-Limits to state in the panel, not hide:
+Limits:
 
 - A polled integration only exposes what HA sees. Google Health is polled every 15
   minutes and gives daily totals and daily resting heart rate, not minute data.
-  Fine-grained history comes from the importers (section 9).
+  Fine-grained history comes from the importers (section 8).
 - For third-party entities, `measured_at` is the HA state change time unless the
   entity carries a timestamp attribute that the mapping table knows. A value
   recognised as daily (a day's total, a night's sleep, a daily resting heart
@@ -293,12 +230,11 @@ Limits to state in the panel, not hide:
   (`Store.latest`, `Store.dense_means`) leave them out and read the daily rows.
 - Identical consecutive values do not produce a state change in HA, so they are
   not seen. Acceptable for daily totals; this is why first-party drivers emit
-  events instead (section 8).
+  events instead (section 7).
 
-## 8. First-party drivers
+## 7. First-party drivers
 
-Built-in drivers replace standalone device integrations: Braun first, then
-ESPBand and later devices. Everything about a device (discovery, pairing, person
+Built-in drivers replace standalone device integrations. Everything about a device (discovery, pairing, person
 mapping, removal) happens in the panel's Devices page; there is no separate
 integration to install and no HA config flow to go through per device.
 
@@ -319,41 +255,23 @@ profiles (`PROFILES`) and protocols; `devices/kinds.py` the measurement kinds;
 - **Unattributed measurements** are stored right away with no person, queued,
   and attributed later from a phone notification, the panel or the device's
   buttons. Ignoring one deletes it through the logged `delete_measurement`.
-- **Statistics** are recomputed per hour from the store
-  (`local_health:<person id>_<metric>`), so several devices measuring the same
-  person feed one statistic.
+- **Statistics**: each attributed measurement recomputes its hour from the
+  store into an HA external statistic (`local_health:<person id>_<metric>`), so
+  several devices measuring the same person feed one statistic. HA's own mean
+  update would be wrong from the third reading of an hour. Collected and
+  imported data do not write statistics.
 
-Drivers never write to the store directly: they hand measurements to the core,
-which deduplicates, stores, attributes, updates statistics and fires
-`local_health_measurement` (person, metric, value, measured_at, source) for
-automations and the logbook.
+Each attributed measurement fires `local_health_measurement` (person, metric,
+value, measured_at, source) for automations and the logbook.
 
 Adding new compatible hardware: the user brings the device in range, the
 Devices page shows it, the pairing wizard pairs it, and the person mapping step
 (device user slot to HA person) attaches it to a person. No YAML, no restart, no
 other integration.
 
-### Device notes
+## 8. Imports and export
 
-- **Braun**: ThermoScan 7 (IRT6520), ThermoScan 4 / IRT6575, ExactFit 5 Connect
-  (BUA6350). Existing protocols, captures and `docs/scope-policy.md` move as they
-  are. The scope policy (no firmware writes, no cloud, no unverified claims)
-  becomes the policy of the whole project.
-- **ESPBand**: its specification already asks for an HA integration with its own
-  database and open export (`specification.md`, R-DAT-4, R-DAT-5, R-DAT-10). This
-  project is that integration. Define the band's sync format together with
-  section 4, so per-minute aggregates and beat-to-beat intervals map to metrics
-  without a translation layer.
-- **Polar**: Open. Polar's official SDK targets mobile apps. Before promising
-  support, check whether the devices of interest expose their data over plain BLE
-  (standard Heart Rate Service, or a documented protocol) reachable from Python
-  through the proxies.
-- **Terraillon**: Open. Only if a device is bought; check whether the scale uses
-  the standard Weight Scale or Body Composition GATT services.
-
-## 9. Imports and export
-
-- **Apple Health** (built, 0.2.0b3, `importers/apple_health.py`): the zip from
+- **Apple Health** (`importers/apple_health.py`): the zip from
   the Health app, read without unzipping, `export.xml` stream-parsed (1.8 GB
   uncompressed on a real export). Mapping:
   - heart rate, steps, active energy, distance and floors go to dense series,
@@ -383,18 +301,12 @@ other integration.
 - **Upload**: the panel posts the raw zip to `/api/local_health/import` (admin
   only), streamed to a temporary file. HA's `file_upload` is not used: it caps
   files at 100 MB and a Takeout export is several hundred.
-- **Google Health / Fitbit Takeout**: per-type CSV folders. Known traps found on a
-  real export: sleep sessions appear twice (`sleep_session_v1` and `v2`
-  algorithms, keep one); minute calories before the user owned a device are
-  basal-rate filler (about 1.05 kcal/min), not measurements.
 - Imports run as a background job with progress in the panel
   (`local_health/import/subscribe`) and are idempotent (deduplication by `id`).
   The last one is recorded in `settings` (`import_apple_health`: date, person,
   counts) and shown in the settings list. Readings that also come from an
   integration are handled by the duplicate rules (section 5).
-  **Not built yet**: backfilling HA long-term statistics from imported data, and
-  the Google Takeout importer.
-- **Export** (built, `transfer.py`, `GET /api/local_health/export`, admin only):
+- **Export** (`transfer.py`, `GET /api/local_health/export`, admin only):
   - `format=csv`: a zip of `persons.csv`, `measurements.csv` and `samples.csv`,
     for everyone or one person, canonical units, times in ISO 8601 UTC. CSV
     rather than JSON: it opens in any spreadsheet, and a 1 Hz series stays a
@@ -402,11 +314,8 @@ other integration.
     of CSV).
   - `format=sqlite`: a consistent copy through SQLite's backup API, taken while
     the store keeps running.
-  Not built: a `local_health.export` action, and a period filter.
 
-## 10. Panel
-
-Built in 0.2.0b4:
+## 9. Panel
 
 - **Tiles**: one component (`Tile.svelte`) for a metric of a person, used on
   both pages: icon and colour of the metric, latest value and age, a small SVG
@@ -451,50 +360,6 @@ Built in 0.2.0b4:
   - *Your data*: clean up duplicates (pairs of sources, per metric or all at
     once, and the rules in place), export (CSV or SQLite).
 
-The original plan follows.
-
-- Registered by the integration as a sidebar panel ("Santé" / "Health"),
-  admin-configurable visibility per HA user.
-- Pages: Overview per person; Metric detail (raw points, not hourly means);
-  Blood pressure protocol view; Sources (section 7: proposals, linked
-  integrations, preferred source per metric); Devices (section 8: devices found
-  in range, pairing wizard, person mapping, removal, pending records to
-  attribute, which the Braun integration handles today with persistent
-  notifications); Import and export.
-- The panel is the integration's only configuration surface. HA's own
-  integration page keeps the single config entry and its device subentries, and
-  its options link to the panel.
-- Talks to the backend through a websocket API owned by the integration. No
-  direct database access from the frontend.
-- Built with HA's frontend conventions so it follows the user's theme.
-
-### Standalone app (PWA)
-
-The panel has a direct URL (`https://<ha>/local-health`), and the companion app
-can open it by deep link. But "Add to home screen" on that page installs HA's own
-PWA, whose manifest starts on the default dashboard with the full sidebar. For an
-app that shows only Local Health, the integration serves a second entry point:
-
-- A page at its own path (for example `/local_health_app/`), registered with
-  `hass.http.async_register_static_paths`, with **its own web manifest** (name
-  "Local Health", our icon, `start_url` and `scope` on that path).
-- Login through HA's standard OAuth flow, as HA's own frontend does
-  (`home-assistant-js-websocket` `getAuth`, `client_id` = the app's URL, same
-  origin). No extra credentials; works locally and through Nabu Casa or any
-  reverse proxy that serves HA.
-- **The same frontend bundle** as the panel. In the sidebar it receives `hass`
-  from HA; standalone it opens its own websocket connection with the same
-  commands.
-- **Its own service worker, scoped to that path.** HA's service worker has scope
-  `/` and would otherwise control the page; the most specific scope wins. Its
-  rules are in flux (frontend PR #54790 reworks navigation handling, issue #53963
-  shows any URL containing `/static/` is cached forever), so no path of ours may
-  contain `/static/`.
-
-To verify in phase 2, on real devices: install from Safari on iOS and Chrome on
-Android, login, token refresh after a week, and behaviour across an HA frontend
-upgrade.
-
 ### What HA allows for a custom panel
 
 The panel can be a full application; HACS and Alarmo are integrations that ship
@@ -525,15 +390,9 @@ Constraints the build must respect:
 - **Bundle size**: loaded when the panel opens; split by page and tree-shake
   ECharts.
 
-## 11. Migration from ha-braun-ble
+## 10. Migration from ha-braun-ble
 
-Decided 2026-12-12: the project is named **Local Health**, and it is built in
-the existing repository, renamed from `cedhuf/ha-braun-ble` to
-`cedhuf/ha-local-health`. The repository is already in the HACS default list;
-HACS updates its records for renamed repositories by itself, so the default
-inclusion is kept without a new review. GitHub redirects the old URLs. Update by
-hand: the manifest's `documentation` and `issue_tracker`, README links, and any
-GitHub Pages URL (Pages does not redirect).
+Local Health replaces the standalone `ha_braun_ble` integration.
 
 `migrate.py` runs at every setup and takes over each `ha_braun_ble` entry:
 
@@ -549,97 +408,13 @@ GitHub Pages URL (Pages does not redirect).
   `custom_components/ha_braun_ble` folder while it exists.
 
 Event names change from `ha_braun_ble_*` to `local_health_*`; automations on
-the old events need updating. Still to verify with a pre-release: what HACS does
-with the old folder when the manifest domain changes.
+the old events need updating.
 
-## 12. Visibility in HACS
-
-HACS search matches name, description and repository name. Users looking for
-"Braun" must still find it:
-
-- Display name and description lead with the brands: "Local Health: Braun
-  ThermoScan and ExactFit, open bracelet, local Bluetooth health devices".
-- Icon: `assets/icon.svg` (house, heart, ECG trace), exported at 512 px as
-  `assets/icon@2x.png`.
-- GitHub topics: `braun`, `thermoscan`, `blood-pressure`, `bluetooth`, `health`,
-  `home-assistant`, plus each brand added later.
-- README: one section per brand with the exact supported models.
-
-## 13. Prior art (checked 2026-12-12)
-
-Nothing found that combines permanent raw storage, direct device drivers and
-automatic collection from other integrations. Closest projects:
-
-- **HA Health-O-Mat** (`Popoboxxo/ha-health-o-mat`): manual health diary (drinks,
-  blood pressure, lab values), own store file, optional sidebar panel, CSV
-  export. No devices, no imports; retention archives old entries.
-- **HA.Health.Addon** (`GrzegorzRussek/HA.Health.Addon`): manual entry of blood
-  pressure, weight, SpO2... through services. Storage not documented, no panel.
-- **Custom Records** (`maxwroc/custom_records`, formerly `custom_metrics`):
-  generic user-defined records in its own SQLite, CSV import/export, a card. No
-  devices, no imports.
-- **Life Dashboard** (`owen282000/life-dashboard-ha`): pushes Health Connect /
-  Apple Health data from paid phone apps into HA; keeps latest values and
-  hourly statistics, not every reading.
-- **Medisana BLE** (HA community): local BLE driver for blood pressure and
-  temperature devices, the same shape as `ha-braun-ble`. A candidate driver to
-  absorb or interoperate with.
-- **Open Health Sync** (several GitHub forks): self-hosted aggregator outside HA
-  (Go + Postgres) for Apple Health, Withings and others. No HA, no BLE.
-
-The manual-entry projects show demand for a panel and per-person history; none
-of them is a data source we would link to, but their manual entry use case is
-worth covering later.
-
-## 14. Non-goals
+## 11. Non-goals
 
 - No cloud, no vendor account, no telemetry.
-- Not a medical device, no diagnosis. The blood pressure view shows protocol
-  averages, never an interpretation.
+- Not a medical device, no diagnosis. 
 - No reimplementation of third-party integrations (Google Health, Garmin): they
   are linked, not replaced.
 - No writing to device firmware (scope policy).
 
-## 15. Phases
-
-1. Core: model, SQLite store (measurements, blocks, rollups, backup hooks),
-   statistics recompute, export. Braun moved in as the first driver; tests ported
-   from `ha-braun-ble/tests`. **Done.**
-2. Panel: overview, metric detail, blood pressure view, devices page with the
-   pairing wizard (Braun configurable from the panel only). **Done: overview,
-   person charts, metric pages, devices and pairing. Not built: blood pressure
-   view.**
-3. Sources page and collector for installed integrations (section 7). **Done**;
-   each source's kept and not-yet-kept data is listed in `docs/sources/`.
-4. Importers (Apple Health, Google Takeout). **Apple Health done; Google Takeout
-   not started.**
-5. Repository rename and migration of `ha_braun_ble` entries (section 11).
-   **Migration done; rename not yet.**
-6. ESPBand driver, in step with the band's firmware.
-
-## 16. Decisions
-
-- 2026-12-12: name **Local Health**, domain `local_health`, repository
-  `cedhuf/ha-braun-ble` renamed to `cedhuf/ha-local-health` (section 11).
-- 2026-12-12: phase 1 is developed on a `local-health` branch of the existing
-  repository, in its own worktree; `main` stays releasable for 0.1.x fixes until
-  the rename. The hourly mean fix (section 6) ships first as 0.1.21.
-- 2026-12-12: a person is either an HA `person` entity or a person without an HA
-  account (children, guests), as Braun person subentries allow today. A
-  `persons` table gives each one a stable internal id, a display name and an
-  optional HA `person` entity id. Measurements reference the internal id, so a
-  person can later be linked to an HA person without rewriting measurements.
-
-## 17. Open questions
-
-1. Decided 2026-12-12: the panel is Svelte 5 compiled to a web component, with
-   ECharts for charts (section 10).
-2. Retention controls: keep everything by default; offer deletion per person for
-   privacy (GDPR-style "forget this person").
-3. Polar and Terraillon feasibility (section 8).
-4. Flush interval for dense samples, which bounds what an HA restart can lose
-   (section 5).
-5. Whether backfilling older HA long-term statistics at link time is on or off
-   by default (section 7).
-6. Sleep stages from integrations: HA integrations expose only nightly totals
-   per stage, not a timeline. Whether to store those totals is not decided.
