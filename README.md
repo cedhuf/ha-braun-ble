@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/banner.png" alt="Local Health: every reading, kept, for the whole family. The Local Health panel in Home Assistant, with a reading to attribute and the family board."></p>
+<p align="center"><img src="assets/banner.png" alt="Local Health: every reading, kept, for the whole family. A person's page in the Local Health panel, with the night's score and the latest blood pressure, weight, temperature and SpO₂."></p>
 
 # Local Health for Home Assistant
 
@@ -90,7 +90,11 @@ Events for automations: `local_health_measurement`, `local_health_attribution`, 
 
 The home page shows what needs a look (a fever, a reading waiting for a person), the household's latest readings, and the first measurements of each person as tiles: latest value, a small chart of the last 30 days, and its average or change.
 
-Each person's page opens on the day in one sentence, last night's score and today's steps, energy and resting heart rate against the week. **The day** goes back one day at a time: that night in sleep stages (from an Apple Health import, or the split Withings and Google Health give), that day's activity, and its heart rate hour by hour. **Trends** groups the rest by theme (heart, body, activity, sleep, breathing and temperature) over 7 days, 30 days, a year or everything, the first tile of each theme drawn larger. **Edit** reorders or hides tiles, and the layout follows your Home Assistant user.
+Each person's page opens on the day in one sentence, last night's score, the latest blood pressure, weight, temperature and SpO₂, and today's steps, energy and resting heart rate against the week. **The day** goes back one day at a time: that night in sleep stages (from an Apple Health import, or the split Withings and Google Health give), that day's activity, and its heart rate hour by hour. **Trends** groups the rest by theme (heart, body, activity, sleep, breathing and temperature) over 7 days, 30 days, a year or everything, the first tile of each theme drawn larger. **Edit** reorders or hides tiles, and the layout follows your Home Assistant user.
+
+<p align="center"><img src="assets/person.png" alt="A person's page: the personal band with the sleep score and key readings, then the day with the night in sleep stages, activity with steps hour by hour, and heart rate hour by hour." width="800"></p>
+
+<p align="center"><img src="assets/trends.png" alt="Trends on a person's page, grouped by heart, body, activity and sleep over 30 days." width="49%"> <img src="assets/person-mobile.png" alt="The same person's page on a phone." width="20%"></p>
 
 Tap a chart to open that measurement: a larger chart with the lowest, average and highest value of the period, where its readings came from (each source with its count and time span), and every reading, newest first, grouped by day. Tap a reading for its details (source, device, when it was received); admins can delete it, with a few seconds to undo. Heart rate is listed hour by hour, and an hour can be deleted the same way. Every deletion is kept in the change log.
 

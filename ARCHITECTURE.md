@@ -288,7 +288,9 @@ Limits to state in the panel, not hide:
   summaries, so duplicate detection pairs the two. Day counters (steps, active
   energy, distance, floors) also keep every state as a sample of a dense series
   (person, metric, platform): the running total as the sensor showed it, so the
-  day can be read hour by hour (`Store.counted_hours`, by differences).
+  day can be read hour by hour (`Store.counted_hours`, by differences). These
+  counter series are detail only: the latest reading and the trend charts
+  (`Store.latest`, `Store.dense_means`) leave them out and read the daily rows.
 - Identical consecutive values do not produce a state change in HA, so they are
   not seen. Acceptable for daily totals; this is why first-party drivers emit
   events instead (section 8).
@@ -423,9 +425,13 @@ Built in 0.2.0b4:
   daily metrics over the seven days before. The band reads today from it: a
   sentence built from fixed rules (night length, steps against that mean,
   the latest blood pressure category, a fever), the sleep score or else the
-  night's length, and three metrics against the week. *The day* reads the
+  night's length inside its ring, up to four key readings (blood pressure,
+  weight, temperature, SpO₂, HRV) laid out one row, two by two or one per line
+  so none is left alone, and three metrics against the week. *The day* reads the
   selected date the same way, so a day's total is only ever shown as that
-  day's. *Trends* groups the tiles by theme (`GROUPS` in `readings.js`) over
+  day's. Its night and activity cards keep the same zones whatever the day
+  holds (a "–" or an empty chart where a value is missing), so they keep one
+  size from day to day. *Trends* groups the tiles by theme (`GROUPS` in `readings.js`) over
   the chosen period; daily metrics show there as one bar a day, a week past
   nine weeks. A theme's first tile is drawn larger. *Edit* reorders
   and hides tiles; the layout is saved in HA user data
