@@ -4,7 +4,10 @@
   import { LOOKS, age, cell, sparkOf, status, summary } from "./readings.js";
 
   // One metric of one person: icon and name, latest value, a small chart of the period, a one-line summary.
-  let { row, personId, latest, points, span, now, t, lang, onOpen = null, spark = null, foot = null, height = 44, children } = $props();
+  // fill: the chart takes whatever height the tile is given, at least height.
+  let { row, personId, latest, points, span, now, t, lang, onOpen = null, spark = null, foot = null, height = 44, fill = false, children } = $props();
+  let box = $state(0);
+  const count = $derived((points[row.metrics[0]] ?? []).length);
 
   const reading = $derived(cell(latest, personId, row, lang));
   const values = $derived(row.metrics.map((m) => latest.find((r) => r.person_id === personId && r.metric === m)?.value ?? null));
@@ -23,7 +26,13 @@
       <time datetime={reading.at.toISOString()} title={reading.at.toLocaleString(lang)}>{age(reading.at, now, t).text}</time>
     </header>
     <p class="value">{reading.value}{#if reading.unit}<span class="unit">{reading.unit}</span>{/if}</p>
-    {#if chart}<Spark kind={chart.kind} data={chart.data} {color} {height} />{:else}<div style:height="{height}px"></div>{/if}
+    {#if fill}
+      <div class="chart" style:min-height="{height}px" bind:clientHeight={box}>
+        <div class="inner">
+          {#if chart}<Spark kind={chart.kind} data={chart.data} {color} height={Math.max(box, height)} />{:else}<p class="empty">{t(count ? "oneReadingIn" : "noReadingIn", { span })}</p>{/if}
+        </div>
+      </div>
+    {:else if chart}<Spark kind={chart.kind} data={chart.data} {color} {height} />{:else}<div style:height="{height}px"></div>{/if}
     <p class="foot">
       {#if badge}<span class="badge {badge.tone}">{t(badge.key)}</span>{/if}
       <span class="note">{note}</span>
@@ -94,6 +103,25 @@
     font-weight: 400;
     letter-spacing: 0;
     color: var(--secondary-text-color);
+  }
+  .chart {
+    position: relative;
+    flex: 1;
+  }
+  .inner {
+    position: absolute;
+    inset: 0;
+  }
+  .empty {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    margin: 0;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--primary-text-color) 4%, transparent);
+    font-size: 0.8125rem;
+    color: var(--secondary-text-color);
+    text-align: center;
   }
   .foot {
     display: flex;

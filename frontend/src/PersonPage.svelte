@@ -201,9 +201,10 @@
 
 {#snippet tile(row, list, i)}
   {@const off = layout.hidden.includes(row.key)}
-  {@const size = editing ? "" : list.length === 1 ? "full" : list.length === 2 ? "half" : i === 0 ? "feature" : ""}
-  {@const feature = size === "feature" || size === "full"}
-  <div class="cell {size}" class:off>
+  {@const n = list.length}
+  {@const size = editing ? "" : n === 1 ? "full" : n === 2 ? "half" : i === 0 ? (n >= 5 ? "feature" : "lead") : ""}
+  {@const left = editing || n < 3 || i !== n - 1 ? 0 : (n >= 5 ? n + 3 : n + 1) % 4}
+  <div class="cell {size}" class:off class:odd={!editing && n > 2 && i === n - 1 && (n - 1) % 2 === 1} style:--last={left ? 5 - left : null}>
     <Tile
       {row}
       personId={person.storeId}
@@ -213,9 +214,10 @@
       {now}
       {t}
       {lang}
-      spark={sparkOf(row, points, true, feature ? 40 : 16)}
+      spark={sparkOf(row, points, true, ["feature", "lead", "full"].includes(size) ? 40 : 16)}
       foot={summary(row, points, span, t, lang, true)}
-      height={size === "feature" ? 132 : size === "full" ? 96 : size === "half" ? 72 : 56}
+      height={size === "feature" ? 132 : size === "lead" || size === "full" ? 96 : size === "half" ? 72 : 56}
+      fill
       onOpen={editing ? null : () => onOpen(row.key)}
     >
       {#if editing}
@@ -560,12 +562,21 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .feature,
-  .full {
+  .lead,
+  .full,
+  .odd {
     grid-column: 1 / -1;
   }
   @media (min-width: 760px) {
-    .half {
+    .half,
+    .lead {
       grid-column: span 2;
+    }
+    .odd {
+      grid-column: auto;
+    }
+    .cell[style*="--last"] {
+      grid-column: span var(--last);
     }
     .grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
