@@ -56,7 +56,7 @@
 {:else}
   <div class="day">
     {#if sleepMinutes != null}
-      <div class={steps != null || activity.length ? "s7" : "s12"}>
+      <div class="s7">
         <SleepCard night={day.night} {totals} minutes={sleepMinutes} title={t("night")} {hint} {t} {lang} onOpen={() => onOpen("sleep_session")}>
           {#if nightExtras.length}
             <div class="extras">
@@ -67,10 +67,15 @@
           {/if}
         </SleepCard>
       </div>
+    {:else if steps != null || activity.length}
+      <article class="card s7 none">
+        <header><Icon row={rowOf("sleep_session")} /><h3>{t("night")}</h3></header>
+        <p>{t("noNight")}</p>
+      </article>
     {/if}
 
     {#if steps != null || activity.length}
-      <article class="card {sleepMinutes != null ? 's5' : 's12'}">
+      <article class="card s5">
         <button class="open" aria-label={t("openMetric", { name: t("steps") })} onclick={() => onOpen(steps != null ? "steps" : activity[0][0])}></button>
         <header><Icon row={rowOf("steps")} /><h3>{t("activity")}</h3></header>
         <div class="activity">
@@ -98,12 +103,19 @@
             {/each}
           </div>
         </div>
-        {#if stepHours}
-          <div class="byhour">
+        <div class="byhour">
+          {#if stepHours}
             <Spark kind="bars" data={{ values: stepHours, mean: 0 }} height={56} color="var(--lh-green)" />
-            <p class="axis"><span>00:00</span><span>{t("stepsByHour")}</span><span>23:00</span></p>
-          </div>
-        {/if}
+          {:else}
+            <p class="nohours">{t("noStepHours")}</p>
+          {/if}
+          <p class="axis"><span>00:00</span><span>{t("stepsByHour")}</span><span>23:00</span></p>
+        </div>
+      </article>
+    {:else if sleepMinutes != null}
+      <article class="card s5 none">
+        <header><Icon row={rowOf("steps")} /><h3>{t("activity")}</h3></header>
+        <p>{t("noActivity")}</p>
       </article>
     {/if}
 
@@ -330,6 +342,22 @@
   }
   .byhour {
     margin-top: 16px;
+  }
+  .nohours {
+    display: grid;
+    place-items: center;
+    height: 56px;
+    margin: 0;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--primary-text-color) 4%, transparent);
+    font-size: 0.8125rem;
+    color: var(--secondary-text-color);
+  }
+  .none p {
+    margin: auto 0;
+    padding: 24px 0;
+    color: var(--secondary-text-color);
+    text-align: center;
   }
   .axis {
     display: flex;
