@@ -547,7 +547,8 @@ async def ws_day(
     def read() -> dict[str, Any]:
         night = date.isoformat()
         night = next((n for n in store.sleep(person_id, night) if n["night"] == night), None)
-        hours = store.hours(person_id, "heart_rate", to_ms(end), 24)
+        # 25: the day clocks go back is one hour longer.
+        hours = store.hours(person_id, "heart_rate", to_ms(end), 25)
         return {
             "readings": store.day(person_id, start, end),
             "night": night,

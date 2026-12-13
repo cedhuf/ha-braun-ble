@@ -39,6 +39,12 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- The home page no longer slides sideways on a phone: the Recently strip overflowed the page edges by a few pixels.
+- The Heart card keeps the same size every day, with a dash for a missing value and a note when there is no heart rate through the day.
+- On the day clocks go back, the Heart card shows all 25 hours.
+
 #### 0.2.1b2
 
 - The panel no longer slides sideways or past its edges on a phone: it stays in place like Home Assistant's own pages and only its content scrolls.

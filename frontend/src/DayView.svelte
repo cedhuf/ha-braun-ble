@@ -98,20 +98,21 @@
     {#if heart}
       <article class="card s12">
         <button class="open" aria-label={t("openMetric", { name: t("heart_rate") })} onclick={() => onOpen(hours.length ? "heart_rate" : "resting_heart_rate")}></button>
-        <header><Icon row={rowOf("heart_rate")} /><h3>{t("heartOfDay")}</h3>{#if hours.length}<span class="when">{t("hourByHour")}</span>{/if}</header>
-        <div class="heart" class:alone={!hours.length}>
+        <header><Icon row={rowOf("heart_rate")} /><h3>{t("heartOfDay")}</h3><span class="when">{t("hourByHour")}</span></header>
+        <!-- Always three slots and the chart's room, so the card keeps its size from day to day. -->
+        <div class="heart">
           <dl>
-            {#if resting != null}<div><dt>{t("resting_heart_rate")}</dt><dd>{n(resting)} bpm</dd></div>{/if}
-            {#if hrv != null}<div><dt>{t("hrv")}</dt><dd>{n(hrv)} ms</dd></div>{/if}
-            {#if hours.length}
-              <div><dt>{t("lowHigh")}</dt><dd>{n(Math.min(...hours.map((h) => h.min)))} · {n(Math.max(...hours.map((h) => h.max)))} bpm</dd></div>
-            {/if}
+            <div><dt>{t("resting_heart_rate")}</dt><dd>{resting != null ? `${n(resting)} bpm` : "–"}</dd></div>
+            <div><dt>{t("hrv")}</dt><dd>{hrv != null ? `${n(hrv)} ms` : "–"}</dd></div>
+            <div><dt>{t("lowHigh")}</dt><dd>{hours.length ? `${n(Math.min(...hours.map((h) => h.min)))} · ${n(Math.max(...hours.map((h) => h.max)))} bpm` : "–"}</dd></div>
           </dl>
           {#if hours.length}
             <div>
               <Spark kind="range" data={hours.map((h) => [h.min, h.max])} height={130} color="var(--lh-pink)" />
               <p class="axis"><span>{time(hours[0].hour)}</span><span>{time(hours.at(-1).hour)}</span></p>
             </div>
+          {:else}
+            <p class="nohours">{t("noHours")}</p>
           {/if}
         </div>
       </article>
@@ -289,7 +290,7 @@
     margin-top: 12px;
   }
   @media (min-width: 760px) {
-    .heart:not(.alone) {
+    .heart {
       grid-template-columns: 13rem minmax(0, 1fr);
       gap: 28px;
     }
@@ -302,7 +303,7 @@
     align-content: start;
   }
   @media (min-width: 760px) {
-    .heart:not(.alone) dl {
+    .heart dl {
       flex-direction: column;
     }
   }
@@ -318,6 +319,15 @@
   }
   .byhour {
     margin-top: 16px;
+  }
+  .nohours {
+    display: grid;
+    place-items: center;
+    /* The chart's 130 px plus its axis line. */
+    min-height: 152px;
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--secondary-text-color);
   }
   .axis {
     display: flex;

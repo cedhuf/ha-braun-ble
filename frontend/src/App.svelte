@@ -290,9 +290,10 @@
     margin-inline: auto;
   }
   main {
+    --lh-gutter: 16px;
     max-width: 72rem;
     margin: 0 auto;
-    padding: 20px 16px 48px;
+    padding: 20px var(--lh-gutter) 48px;
   }
   .error {
     margin: 24px 4px;
@@ -302,7 +303,8 @@
   }
   @media (max-width: 600px) {
     main {
-      padding: 12px 8px 32px;
+      --lh-gutter: 8px;
+      padding: 12px var(--lh-gutter) 32px;
     }
   }
 </style>

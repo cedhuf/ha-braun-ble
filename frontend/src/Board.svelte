@@ -232,11 +232,11 @@
   .strip {
     display: flex;
     gap: 10px;
-    margin: 0 -16px 24px;
-    padding: 0 16px 4px;
+    margin: 0 calc(-1 * var(--lh-gutter)) 24px;
+    padding: 0 var(--lh-gutter) 4px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    scroll-padding-inline: 16px;
+    scroll-padding-inline: var(--lh-gutter);
     scrollbar-width: none;
   }
   button {
