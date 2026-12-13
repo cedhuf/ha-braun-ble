@@ -10,6 +10,7 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections.abc import Callable, Iterable
 
+from .series import HOUR_MS
 from .sources import APP, DEVICE, PHONE
 
 KIND_RANK = {DEVICE: 0, PHONE: 1, APP: 2}
@@ -17,7 +18,6 @@ KIND_RANK = {DEVICE: 0, PHONE: 1, APP: 2}
 AMOUNT_PATHS = ("apple_health", "apple_health_legacy", "google_takeout")
 
 Rank = tuple[int, int, str]
-HOUR_MS = 3_600_000
 
 
 def ranker(order: dict[str, list[str]], metric: str, describe: Callable[[str], tuple[str, str]]):

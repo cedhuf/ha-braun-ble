@@ -129,13 +129,11 @@ class DataAdmin:
                 part["bytes"] += data
                 part["recent"] += recent
                 part["rows"] += rows
-            compressed = self._db.execute(
-                "SELECT value FROM settings WHERE key = 'compressed_before'"
-            ).fetchone()
+            compressed = self._compressed_before()
         return {
             "file": pages * size,
             "free": free * size,
-            "compressed_before": int(compressed[0]) if compressed else None,
+            "compressed_before": compressed or None,
             "parts": [
                 {"person_id": person, "metric": metric, "origin": origin, **part}
                 for (person, metric, origin), part in parts.items()
@@ -226,15 +224,17 @@ class DataAdmin:
                         ],
                     )
                 self._db.execute("DELETE FROM rollups_minute WHERE bucket < ?", (cutoff,))
-                kept = self._db.execute(
-                    "SELECT value FROM settings WHERE key = 'compressed_before'"
-                ).fetchone()
                 self._db.execute(
                     "INSERT OR REPLACE INTO settings VALUES ('compressed_before', ?)",
-                    (str(max(cutoff, int(kept[0]) if kept else 0)),),
+                    (str(max(cutoff, self._compressed_before())),),
                 )
                 self._log("compress", str(cutoff), None, {"hours": freed[1]})
         return {"bytes": freed[0] + 40 * (freed[1] + minutes), "hours": freed[1]}
+
+    def _compressed_before(self) -> int:
+        """Ms before which only hourly summaries are kept, 0 if never compressed; under the lock."""
+        row = self._db.execute("SELECT value FROM settings WHERE key = 'compressed_before'").fetchone()
+        return int(row[0]) if row else 0
 
     def vacuum(self) -> None:
         """Give the space freed by deletions back to the disk."""

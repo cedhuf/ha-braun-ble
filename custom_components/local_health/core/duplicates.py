@@ -8,28 +8,6 @@ from typing import Any
 from .model import METRICS
 
 WINDOW_MS = 5 * 60_000
-# One value per day: two origins on the same day are two counts that compete, not a copy.
-DAILY = {
-    "steps",
-    "active_energy",
-    "distance",
-    "floors",
-    "sleep_session",
-    "sleep_deep",
-    "sleep_rem",
-    "sleep_light",
-    "sleep_awake",
-    "sleep_score",
-    "apnea_hypopnea_index",
-    "sleep_in_bed",
-    "sleep_latency",
-    "sleep_after_wake",
-    "total_energy",
-    "elevation",
-    "activity_light",
-    "activity_moderate",
-    "activity_vigorous",
-}
 
 
 def origin(source: str, extra: str | dict[str, Any] | None) -> str:

@@ -8,7 +8,7 @@ import json
 from typing import Any
 
 from . import duplicates, priority, series, sources
-from .model import COUNTERS, METRICS
+from .model import COUNTERS, DAILY, METRICS
 from .series import to_ms
 
 
@@ -70,7 +70,7 @@ class Ranking:
                 "SELECT metric, source, extra, measured_at FROM measurements WHERE person_id = ?",
                 (person_id,),
             ):
-                if metric in duplicates.DAILY and metric not in COUNTERS:
+                if metric in DAILY and metric not in COUNTERS:
                     origin = duplicates.origin(source, extra)
                     times.setdefault(metric, {}).setdefault(origin, set()).add(self._day(at).isoformat())
             for night, origin in self._db.execute(
@@ -132,7 +132,7 @@ class Ranking:
         best: dict[tuple[str, str, date], tuple[Any, dict[str, Any]]] = {}
         kept = []
         for r in rows:
-            if r["metric"] not in duplicates.DAILY:
+            if r["metric"] not in DAILY:
                 kept.append(r)
                 continue
             key = (r["person_id"], r["metric"])
@@ -205,8 +205,7 @@ class Ranking:
         """Recount the day totals of a counter, for some local days or all that have samples. Days
         before a compression keep the totals counted from their full detail."""
         with self._lock:
-            kept = self._db.execute("SELECT value FROM settings WHERE key = 'compressed_before'").fetchone()
-            frozen = int(kept[0]) if kept else 0
+            frozen = self._compressed_before()
             if days is None:
                 hours = self._db.execute(
                     "SELECT DISTINCT b.hour FROM blocks b JOIN series s ON s.id = b.series_id"

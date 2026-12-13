@@ -14,6 +14,11 @@ class Metric:
     unit: str
     # Dense samples are stored as integers of value * scale; anything finer is refused.
     scale: int = 1
+    # One value per day: two origins on the same day are two counts that compete, not a copy.
+    daily: bool = False
+    # A day counter, an amount that adds up over a day: its samples keep the detail behind the
+    # daily total, at this resolution, finer than the daily value's.
+    counted: int = 0
 
 
 METRICS: dict[str, Metric] = {
@@ -41,17 +46,17 @@ METRICS: dict[str, Metric] = {
     "wrist_temperature": Metric("°C", 100),
     "breathing_disturbances": Metric("/h", 10),
     "walking_heart_rate": Metric("bpm"),
-    "steps": Metric("steps"),
-    "active_energy": Metric("kcal"),
-    "distance": Metric("km", 100),
-    "floors": Metric("floors"),
-    "sleep_session": Metric("min"),
-    "sleep_deep": Metric("min"),
-    "sleep_rem": Metric("min"),
-    "sleep_light": Metric("min"),
-    "sleep_awake": Metric("min"),
-    "sleep_score": Metric("points"),
-    "apnea_hypopnea_index": Metric("/h", 10),
+    "steps": Metric("steps", daily=True, counted=1),
+    "active_energy": Metric("kcal", daily=True, counted=1000),
+    "distance": Metric("km", 100, daily=True, counted=1000),
+    "floors": Metric("floors", daily=True, counted=1),
+    "sleep_session": Metric("min", daily=True),
+    "sleep_deep": Metric("min", daily=True),
+    "sleep_rem": Metric("min", daily=True),
+    "sleep_light": Metric("min", daily=True),
+    "sleep_awake": Metric("min", daily=True),
+    "sleep_score": Metric("points", daily=True),
+    "apnea_hypopnea_index": Metric("/h", 10, daily=True),
     "skin_temperature": Metric("°C", 100),
     "body_water": Metric("kg", 1000),
     "extracellular_water": Metric("kg", 1000),
@@ -63,9 +68,9 @@ METRICS: dict[str, Metric] = {
     "electrodermal_activity": Metric("%", 10),
     "electrodermal_activity_left": Metric("%", 10),
     "electrodermal_activity_right": Metric("%", 10),
-    "sleep_in_bed": Metric("min"),
-    "sleep_latency": Metric("min"),
-    "sleep_after_wake": Metric("min"),
+    "sleep_in_bed": Metric("min", daily=True),
+    "sleep_latency": Metric("min", daily=True),
+    "sleep_after_wake": Metric("min", daily=True),
     "sleep_efficiency": Metric("%", 10),
     "sleep_wake_count": Metric("count"),
     "sleep_out_of_bed_count": Metric("count"),
@@ -80,11 +85,11 @@ METRICS: dict[str, Metric] = {
     "breathing_intensity": Metric("index", 10),
     "snoring": Metric("min"),
     "snoring_episodes": Metric("count"),
-    "total_energy": Metric("kcal"),
-    "elevation": Metric("m", 10),
-    "activity_light": Metric("min"),
-    "activity_moderate": Metric("min"),
-    "activity_vigorous": Metric("min"),
+    "total_energy": Metric("kcal", daily=True),
+    "elevation": Metric("m", 10, daily=True),
+    "activity_light": Metric("min", daily=True),
+    "activity_moderate": Metric("min", daily=True),
+    "activity_vigorous": Metric("min", daily=True),
     "activity_active": Metric("min"),
     "sedentary": Metric("min"),
     # Fitbit's active zone minutes: a minute in the cardio or peak zone counts twice.
@@ -104,9 +109,8 @@ METRICS: dict[str, Metric] = {
 }
 
 
-# Day counters: amounts that add up over a day. Their samples keep the detail behind the daily
-# total, finer than the daily value's resolution.
-COUNTERS = {"steps": 1, "active_energy": 1000, "distance": 1000, "floors": 1}
+DAILY = {name for name, metric in METRICS.items() if metric.daily}
+COUNTERS = {name: metric.counted for name, metric in METRICS.items() if metric.counted}
 
 
 def sample_scale(metric: str) -> int:

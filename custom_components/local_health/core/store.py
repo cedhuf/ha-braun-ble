@@ -21,7 +21,7 @@ from .admin import DataAdmin
 from .ranking import Ranking
 from .migrations import MIGRATIONS
 from .series import from_ms, to_ms
-from .model import COUNTERS, METRICS, Measurement, sample_scale
+from .model import COUNTERS, DAILY, METRICS, Measurement, sample_scale
 
 # Day counter series hold the detail behind a daily row, not readings of their own.
 _NOT_COUNTER = "s.metric NOT IN (" + ",".join(f"'{m}'" for m in COUNTERS) + ")"
@@ -300,7 +300,7 @@ class Store(DataAdmin, Ranking):
                 for r in self._db.execute(
                     "SELECT person_id, metric, value, unit, measured_at, source, extra FROM measurements"
                     " WHERE person_id = ? AND metric = ? AND measured_at >= ?",
-                    (p, m, at - 36 * series.HOUR_MS if m in duplicates.DAILY else at),
+                    (p, m, at - 36 * series.HOUR_MS if m in DAILY else at),
                 )
             ]
             rows = self._counted_only(rows)
@@ -504,7 +504,7 @@ class Store(DataAdmin, Ranking):
     def _copy_of(self, m: Measurement) -> str | None:
         """The id of a stored reading this one copies: the same spot reading (within 5 minutes,
         same value) stored from another origin. Daily values compete rather than copy."""
-        if m.metric in duplicates.DAILY or m.person_id is None:
+        if m.metric in DAILY or m.person_id is None:
             return None
         at, mine = to_ms(m.measured_at), duplicates.origin(m.source, m.extra)
         window = duplicates.WINDOW_MS
@@ -522,7 +522,7 @@ class Store(DataAdmin, Ranking):
                 "SELECT DISTINCT person_id, metric FROM measurements WHERE person_id IS NOT NULL"
             ).fetchall()
             for person_id, metric in keys:
-                if metric in duplicates.DAILY:
+                if metric in DAILY:
                     continue
                 rows = self._rows(person_id, metric)
                 gone: set[str] = set()
@@ -756,9 +756,8 @@ class Store(DataAdmin, Ranking):
             twins_sql = f"SELECT series_id, data FROM blocks WHERE hour = ? AND series_id IN ({marks})"
             copies = 0
             by_hour: dict[int, list[series.Span]] = {}
-            kept = self._db.execute("SELECT value FROM settings WHERE key = 'compressed_before'").fetchone()
             # Before a compression's date only hourly totals are kept: a reimport adds nothing there.
-            compressed = int(kept[0]) if kept else 0
+            compressed = self._compressed_before()
             for moment, value, *duration in samples:
                 ms = to_ms(moment)
                 if ms < compressed:
