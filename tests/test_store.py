@@ -377,3 +377,18 @@ def test_sleep_and_recent(tmp_path):
         ]
     )
     assert [r["id"] for r in store.recent(2)] == ["r2", "r1"]
+
+
+def test_day_and_means(store):
+    person = store.add_person("A")
+    day = datetime(2026, 12, 12, tzinfo=UTC)
+
+    def steps(i, value):
+        at = day - timedelta(days=i)
+        return Measurement(
+            id=f"s{i}", metric="steps", value=value, measured_at=at, source="x", person_id=person
+        )
+
+    store.add_measurements([steps(0, 8000), steps(1, 6000), steps(2, 10000), steps(9, 99999)])
+    assert [r["value"] for r in store.day(person, day, day + timedelta(days=1))] == [8000]
+    assert store.means(person, ["steps", "weight"], day - timedelta(days=7), day) == {"steps": 8000}

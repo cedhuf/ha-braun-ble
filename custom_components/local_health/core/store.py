@@ -746,6 +746,35 @@ class Store:
             night["segments"].append([r["start"], r["end"], r["stage"]])
         return list(nights.values())
 
+    def day(self, person_id: str, start: datetime, end: datetime) -> list[dict[str, Any]]:
+        """One person's readings between start and end, every metric, oldest first."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT metric, value, measured_at, source, extra FROM measurements"
+                " WHERE person_id = ? AND measured_at >= ? AND measured_at < ? ORDER BY measured_at",
+                (person_id, to_ms(start), to_ms(end)),
+            ).fetchall()
+        return [
+            {
+                "metric": r["metric"],
+                "value": r["value"],
+                "measured_at": r["measured_at"],
+                "origin": duplicates.origin(r["source"], r["extra"]),
+            }
+            for r in rows
+        ]
+
+    def means(self, person_id: str, metrics: list[str], start: datetime, end: datetime) -> dict[str, float]:
+        """Mean of each metric's readings between start and end; metrics without any are left out."""
+        marks = ",".join("?" * len(metrics))
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT metric, avg(value) FROM measurements WHERE person_id = ? AND metric IN ({marks})"
+                " AND measured_at >= ? AND measured_at < ? GROUP BY metric",
+                (person_id, *metrics, to_ms(start), to_ms(end)),
+            ).fetchall()
+        return {r[0]: r[1] for r in rows}
+
     def recent(self, limit: int) -> list[dict[str, Any]]:
         """The household's latest readings, newest first."""
         with self._lock:

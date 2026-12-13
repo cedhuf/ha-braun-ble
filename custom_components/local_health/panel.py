@@ -13,11 +13,13 @@ from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_DISABLED, DOMAIN, SIGNAL_UPDATED
 from .core.model import METRICS
+from .core.store import to_ms
 from .core.series import HOUR_MS
 from .drivers import async_devices
 from .transfer import ExportView, ImportView, ws_import_subscribe
@@ -53,6 +55,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_delete_readings,
             ws_delete_hour,
             ws_sleep,
+            ws_day,
             ws_recent,
             ws_dismiss,
             ws_settle,
@@ -507,6 +510,50 @@ async def ws_sleep(
     since = (dt_util.now().date() - timedelta(days=msg["days"] - 1)).isoformat()
     nights = await hass.async_add_executor_job(data.store.sleep, msg["person_id"], since)
     connection.send_result(msg["id"], nights)
+
+
+_DAILY = [
+    "steps",
+    "active_energy",
+    "distance",
+    "floors",
+    "sleep_session",
+    "sleep_score",
+    "resting_heart_rate",
+]
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/day",
+        vol.Required("person_id"): str,
+        vol.Required("date"): cv.date,
+    }
+)
+@websocket_api.async_response
+async def ws_day(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """One local day of a person: its readings, its night's stages, heart rate by hour, and the
+    mean of the daily values over the seven days before, to compare with."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    store, person_id, date = data.store, msg["person_id"], msg["date"]
+    start = dt_util.start_of_local_day(date)
+    end = dt_util.start_of_local_day(date + timedelta(days=1))
+
+    def read() -> dict[str, Any]:
+        night = date.isoformat()
+        night = next((n for n in store.sleep(person_id, night) if n["night"] == night), None)
+        hours = store.hours(person_id, "heart_rate", to_ms(end), 24)
+        return {
+            "readings": store.day(person_id, start, end),
+            "night": night,
+            "hours": [h for h in reversed(hours) if h["hour"] >= to_ms(start)],
+            "means": store.means(person_id, _DAILY, start - timedelta(days=7), start),
+        }
+
+    connection.send_result(msg["id"], await hass.async_add_executor_job(read))
 
 
 @websocket_api.websocket_command(
