@@ -775,9 +775,11 @@ class Store:
             )
 
     def sleep(self, person_id: str, since: str) -> list[dict[str, Any]]:
-        """Nights from a local date on, newest first, each with its stages: of every app that
-        knows stages, the one that slept longest. In-bed time is stored, not shown."""
+        """Nights from a local date on, newest first, each with its stages: of the sources that
+        know stages, the best-ranked, then the one that slept longest. In-bed time is stored,
+        not shown."""
         with self._lock:
+            rank = self._ranker(person_id, "sleep_session")
             rows = self._db.execute(
                 "SELECT night, origin, start, end, stage FROM sleep_stages"
                 " WHERE person_id = ? AND night >= ? AND stage != 'inbed' ORDER BY night DESC, start",
@@ -786,13 +788,14 @@ class Store:
         apps: dict[tuple[str, str], list[list[Any]]] = {}
         for r in rows:
             apps.setdefault((r["night"], r["origin"]), []).append([r["start"], r["end"], r["stage"]])
-        nights: dict[str, tuple[float, dict[str, Any]]] = {}
+        nights: dict[str, tuple[Any, dict[str, Any]]] = {}
         for (night, origin), segments in apps.items():
             if not any(stage in ("core", "deep", "rem") for *_, stage in segments):
                 continue
             asleep = sum(end - start for start, end, stage in segments if stage != "awake")
-            if asleep > nights.get(night, (0, {}))[0]:
-                nights[night] = (asleep, {"night": night, "origin": origin, "segments": segments})
+            key = (*rank(origin)[:2], -asleep)
+            if night not in nights or key < nights[night][0]:
+                nights[night] = (key, {"night": night, "origin": origin, "segments": segments})
         return [nights[night][1] for night in sorted(nights, reverse=True)]
 
     def day(self, person_id: str, start: datetime, end: datetime) -> list[dict[str, Any]]:
@@ -909,6 +912,9 @@ class Store:
             raise ValueError(f"unknown kind {kind}")
         with self._lock, self._transaction():
             self._db.execute("INSERT OR REPLACE INTO sources VALUES (?, ?, ?, 1)", (origin, family, kind))
+        for person in self.persons():
+            for metric in COUNTERS:
+                self.refresh_totals(person["id"], metric)
 
     def source(self, origin: str) -> tuple[str, str]:
         """(family, kind) of an origin: as recorded, else the default."""
@@ -980,6 +986,70 @@ class Store:
         self.set_setting(f"order:{person_id}", json.dumps(order))
         for metric in COUNTERS:
             self.refresh_totals(person_id, metric)
+
+    def conflicts(self, person_id: str) -> list[dict[str, Any]]:
+        """Per metric, the families that measured it at the same time (the same hour for series,
+        the same day for daily values, the same night for sleep), best-ranked first."""
+        with self._lock:
+            times: dict[str, dict[str, set[int | str]]] = {}
+            for metric, origin, hour in self._db.execute(
+                "SELECT s.metric, s.source, b.hour FROM series s JOIN blocks b ON b.series_id = s.id"
+                " WHERE s.person_id = ?",
+                (person_id,),
+            ):
+                times.setdefault(metric, {}).setdefault(origin, set()).add(hour)
+            for metric, source, extra, at in self._db.execute(
+                "SELECT metric, source, extra, measured_at FROM measurements WHERE person_id = ?",
+                (person_id,),
+            ):
+                if metric in duplicates.DAILY and metric not in COUNTERS:
+                    origin = duplicates.origin(source, extra)
+                    times.setdefault(metric, {}).setdefault(origin, set()).add(self._day(at).isoformat())
+            for night, origin in self._db.execute(
+                "SELECT DISTINCT night, origin FROM sleep_stages WHERE person_id = ? AND stage != 'inbed'",
+                (person_id,),
+            ):
+                # A night's stages rank with its sleep: one place to order both.
+                times.setdefault("sleep_session", {}).setdefault(origin, set()).add(night)
+            found = []
+            for metric, origins in times.items():
+                rank = self._ranker(person_id, metric)
+                families: dict[str, dict[str, Any]] = {}
+                for origin, seen in origins.items():
+                    family, kind = self._source(origin)
+                    f = families.setdefault(
+                        family, {"family": family, "kind": kind, "origins": [], "times": set()}
+                    )
+                    f["origins"].append(origin)
+                    f["times"] |= seen
+                shared = {
+                    t
+                    for a in families.values()
+                    for b in families.values()
+                    if a is not b
+                    for t in a["times"] & b["times"]
+                }
+                if not shared:
+                    continue
+                ranked = sorted(families.values(), key=lambda f: rank(f["origins"][0]))
+                found.append(
+                    {
+                        "metric": metric,
+                        "shared": len(shared),
+                        "unit": "hour" if isinstance(next(iter(shared)), int) else "day",
+                        "families": [
+                            {
+                                "family": f["family"],
+                                "kind": f["kind"],
+                                "origins": sorted(f["origins"]),
+                                "count": len(f["times"]),
+                                "shared": len(f["times"] & shared),
+                            }
+                            for f in ranked
+                        ],
+                    }
+                )
+        return sorted(found, key=lambda c: -c["shared"])
 
     def _ranker(self, person_id: str, metric: str):
         value = self._db.execute(

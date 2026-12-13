@@ -452,6 +452,10 @@ def test_sleep_keeps_every_app_and_shows_the_longest(store):
     assert night["origin"] == "apple_health/Watch"
     with store._lock:
         assert store._db.execute("SELECT count(*) FROM sleep_stages").fetchone()[0] == 4
+    # The person's order wins over the longest night.
+    store.set_source("apple_health/Phone", "Phone", "phone")
+    store.set_order(person, {"sleep_session": ["Phone"]})
+    assert store.sleep(person, "2026-12-01")[0]["origin"] == "apple_health/Phone"
 
 
 def test_drop_series(store):

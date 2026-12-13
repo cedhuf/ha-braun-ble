@@ -57,6 +57,8 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_day,
             ws_recent,
             ws_dismiss,
+            ws_priority,
+            ws_set_order,
         ):
             websocket_api.async_register_command(hass, command)
         hass.http.register_view(ImportView())
@@ -504,4 +506,42 @@ async def ws_dismiss(
         store.set_setting("dismissed_entities", json.dumps(sorted({*known, *msg["entity_ids"]})))
 
     await hass.async_add_executor_job(dismiss)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "local_health/priority", vol.Required("person_id"): str}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_priority(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """A person's measurements that several sources measured at the same time, and their order."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    store = data.store
+    conflicts, order = await hass.async_add_executor_job(
+        lambda: (store.conflicts(msg["person_id"]), store.order(msg["person_id"]))
+    )
+    connection.send_result(msg["id"], {"conflicts": conflicts, "order": order})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/priority/set",
+        vol.Required("person_id"): str,
+        vol.Required("order"): {str: [str]},
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_order(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Change which sources count for a person; the day counters' history is counted again."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    await hass.async_add_executor_job(data.store.set_order, msg["person_id"], msg["order"])
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
     connection.send_result(msg["id"])

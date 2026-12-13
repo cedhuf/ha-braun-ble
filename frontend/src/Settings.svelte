@@ -5,6 +5,7 @@
     mdiDatabaseExportOutline,
     mdiFileImportOutline,
     mdiPlus,
+    mdiSortVariant,
     mdiTransitConnectionVariant,
   } from "@mdi/js";
   import FlowDialog from "./FlowDialog.svelte";
@@ -102,6 +103,16 @@
 
 <h2>{t("yourData")}</h2>
 <ul class="list">
+  <li>
+    <button class="row" onclick={() => onOpen("/settings/priority")}>
+      <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiSortVariant} /></svg></span>
+      <span class="body">
+        <span class="name">{t("priority")}</span>
+        <span class="meta">{t("priorityMeta")}</span>
+      </span>
+      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
+    </button>
+  </li>
   <li>
     <button class="row" onclick={() => onOpen("/settings/export")}>
       <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiDatabaseExportOutline} /></svg></span>

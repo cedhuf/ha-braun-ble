@@ -11,6 +11,7 @@
   import MetricPage from "./MetricPage.svelte";
   import PersonPage from "./PersonPage.svelte";
   import Settings from "./Settings.svelte";
+  import Priority from "./Priority.svelte";
   import Sources from "./Sources.svelte";
   import { panel } from "./state.svelte.js";
   import { household, ROWS, SOURCE_NAMES as NAMES } from "./readings.js";
@@ -35,7 +36,7 @@
     if (scroller) scroller.scrollTop = 0;
   });
   const onSettings = $derived(path === "/settings" || path.startsWith("/settings/"));
-  const detail = $derived(path.match(/^\/settings\/(source|device)\/(.+)$/) ?? path.match(/^\/settings\/(import|export)$/));
+  const detail = $derived(path.match(/^\/settings\/(source|device)\/(.+)$/) ?? path.match(/^\/settings\/(import|export|priority)$/));
   const openSource = $derived(
     detail?.[1] === "source" ? sources.find((s) => s.config_entry_id === decodeURIComponent(detail[2])) : null,
   );
@@ -51,7 +52,7 @@
         ? openDevice.title
         : detail?.[1] === "import"
           ? t("importApple")
-          : detail?.[1] === "export"
+          : detail?.[1] === "export" || detail?.[1] === "priority"
             ? t(detail[1])
           : onSettings
             ? t("settings")
@@ -149,6 +150,8 @@
                 load();
               }}
             /></div>
+          {:else if detail?.[1] === "priority"}
+            <div class="narrow"><Priority {hass} {people} {t} {lang} /></div>
           {:else if detail?.[1] === "export"}
             <div class="narrow"><Export {hass} {people} {t} /></div>
           {:else if detail?.[1] === "import"}

@@ -198,9 +198,13 @@ the whole history.
 - **Other daily values** (a night's sleep, sleep stages, energy totals): the
   best-ranked origin of each day.
 - **Dense series** (heart rate): the best-ranked source of each hour.
+- **Sleep stages**: of the sources that know stages, the best-ranked for the
+  night's sleep, then the one that slept longest.
 - **Spot readings** are not ranked: two weighings are two events.
 
-The export and a metric's page of readings keep every source.
+The export and a metric's page of readings keep every source. Settings, Order
+of sources, lists per metric the families that measured the same hour, day or
+night (`Store.conflicts`), and saves the order the person gives them.
 
 ### No data loss
 

@@ -106,3 +106,21 @@ def test_heart_rate_takes_the_best_source_each_hour(tmp_path):
     store.add_samples(app, [(DAY + timedelta(hours=1, minutes=1), 90), (DAY + timedelta(hours=2), 80)])
     hours = store.hours(p, "heart_rate", None, 10)
     assert [(h["mean"], h["sources"]) for h in hours] == [(80, ["apple_health/X"]), (60, ["band"])]
+
+
+def test_conflicts_list_what_several_sources_measured_together(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    store.set_source("apple_health/W/Watch", "Apple Watch", sources.DEVICE)
+    store.set_source("apple_health/P/iPhone", "Apple iPhone", sources.PHONE)
+    store.set_source("apple_health/Q/iPhone", "Apple iPhone", sources.PHONE)
+    store.add_samples(store.series_id(p, "steps", "apple_health/W/Watch"), [(DAY, 10, MIN)])
+    store.add_samples(store.series_id(p, "steps", "apple_health/P/iPhone"), [(DAY, 20, MIN)])
+    # The same family twice is no conflict.
+    store.add_samples(store.series_id(p, "floors", "apple_health/P/iPhone"), [(DAY, 1, MIN)])
+    store.add_samples(store.series_id(p, "floors", "apple_health/Q/iPhone"), [(DAY, 1, MIN)])
+    (steps,) = store.conflicts(p)
+    assert steps["metric"] == "steps" and steps["shared"] == 1 and steps["unit"] == "hour"
+    assert [f["family"] for f in steps["families"]] == ["Apple Watch", "Apple iPhone"]
+    store.set_order(p, {"steps": ["Apple iPhone"]})
+    assert [f["family"] for f in store.conflicts(p)[0]["families"]] == ["Apple iPhone", "Apple Watch"]
