@@ -39,7 +39,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### 0.2.1b3
 
 - Order of sources: each source's kind (device, phone, app) can be corrected when the default guess is wrong; an importer, not a list of brands, says which devices are phones.
 - Resting and walking heart rate show one value a day, from the first source in the order, instead of one per source.
