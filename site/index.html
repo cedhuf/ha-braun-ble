@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Local Health for Home Assistant</title>
-<meta name="description" content="Local Health keeps every health reading of your household in Home Assistant, with no time limit: Bluetooth devices, health integrations and years of Apple Health, a page per person. No cloud, no account.">
+<meta name="description" content="Health readings from your devices, apps and Apple Health, kept in Home Assistant for good. One page per person. No cloud.">
 <link rel="icon" href="assets/icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Local Health for Home Assistant">
-<meta property="og:description" content="Local Health keeps every health reading of your household in Home Assistant, with no time limit: Bluetooth devices, health integrations and years of Apple Health, a page per person. No cloud, no account.">
+<meta property="og:description" content="Health readings from your devices, apps and Apple Health, kept in Home Assistant for good. One page per person. No cloud.">
 <meta property="og:url" content="https://cedhuf.github.io/ha-braun-ble/">
 <meta property="og:image" content="https://cedhuf.github.io/ha-braun-ble/assets/og.png">
 <meta property="og:image:width" content="1280">
@@ -100,9 +100,6 @@
   }
   .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
   .btn.primary { background: linear-gradient(100deg, var(--accent), var(--accent-2)); color: #fff; border: 0; }
-  .stats { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 40px; }
-  .stats div { font-size: 14px; color: var(--muted); }
-  .stats b { display: block; font-size: 26px; color: var(--ink); letter-spacing: -.02em; }
 
   .showcase { position: relative; padding-bottom: 48px; }
   .shot { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; border: 1px solid var(--line); }
@@ -174,7 +171,6 @@
   }
   @media (max-width: 520px) {
     .wrap { padding: 0 16px; }
-    .stats { gap: 20px; }
   }
 
   .ha-btn {
@@ -229,18 +225,13 @@
     <div>
       <span class="pill"><i></i>Home Assistant integration, 100% local</span>
       <h1>Every reading, kept. <em>For the whole family.</em></h1>
-      <p class="lead">Thermometers, blood pressure monitors, scales, watches and years of Apple Health, stored in Home Assistant with no time limit and a page for each person. No cloud, no account.</p>
+      <p class="lead">Health readings from your devices, apps and Apple Health, kept in Home Assistant for good. One page per person. No cloud.</p>
       <div class="actions">
         <a class="ha-btn" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=cedhuf&amp;repository=ha-braun-ble&amp;category=integration">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6 1.8 12.1c-.4.4-.1 1 .4 1H4v7.4c0 .5.4.9.9.9h4.6v-5.6h5v5.6h4.6c.5 0 .9-.4.9-.9v-7.4h1.8c.5 0 .8-.6.4-1z"/></svg>
           <span><small>Open in Home Assistant</small>Get it from the Marketplace</span>
         </a>
         <a class="btn" href="https://github.com/cedhuf/ha-braun-ble">View on GitHub</a>
-      </div>
-      <div class="stats">
-        <div><b>0</b>cloud calls</div>
-        <div><b>1</b>SQLite file, in your backups</div>
-        <div><b>No</b>time limit</div>
       </div>
     </div>
     <div class="showcase">
@@ -253,23 +244,23 @@
 <section id="how" class="alt">
   <div class="wrap">
     <div class="kicker">How it works</div>
-    <h2>Everything you measure, in one place.</h2>
-    <p class="intro">Home Assistant's recorder keeps ten days of detail by default. Local Health keeps each reading, whoever measured it and wherever it came from, in a local database included in your Home Assistant backups.</p>
+    <h2>Where readings come from</h2>
+    <p class="intro">Home Assistant keeps 10 days of history by default. Local Health keeps every reading, in a database included in your backups.</p>
     <div class="cards">
       <div class="card">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>
-        <h3>Its own devices</h3>
-        <p>Braun ThermoScan and ExactFit, read over local Bluetooth or any ESPHome proxy. Each reading arrives within a second, with its real time.</p>
+        <h3>Braun devices</h3>
+        <p>Thermometers and blood pressure monitors, over Bluetooth. A reading shows up within a second.</p>
       </div>
       <div class="card">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-        <h3>Your other integrations</h3>
-        <p>Withings, Google Health, and weight or heart rate sensors from any integration. Link them once and every value is kept.</p>
+        <h3>Integrations</h3>
+        <p>Withings, Google Health, or any weight or heart rate sensor.</p>
       </div>
       <div class="card">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
-        <h3>Years of Apple Health</h3>
-        <p>Import the Health app's export: heart rate, sleep stages, steps hour by hour, weight, blood pressure and more. A newer export only adds what is new.</p>
+        <h3>Apple Health</h3>
+        <p>Import the Health app export: years of heart rate, sleep and steps.</p>
       </div>
     </div>
   </div>
@@ -278,18 +269,18 @@
 <section id="page">
   <div class="wrap split">
     <div>
-      <div class="kicker">A page per person</div>
-      <h2>The day in one sentence. The years behind it.</h2>
-      <p class="intro">Each person's page opens on how the night went, the latest key readings and today against the week.</p>
+      <div class="kicker">Pages</div>
+      <h2>A page per person</h2>
+      <p class="intro">Last night, the latest readings, and today compared with the week.</p>
       <ul class="plain">
-        <li><div><strong>The day</strong><span>that night in sleep stages, steps hour by hour, heart rate through the day. Go back one day at a time.</span></div></li>
-        <li><div><strong>Trends</strong><span>heart, body, activity, sleep, breathing and temperature, over 7 days, 30 days, a year or everything.</span></div></li>
-        <li><div><strong>Every reading</strong><span>tap a chart for its sources and every value, newest first. Admins can delete one, with the change kept in a log.</span></div></li>
+        <li><div><strong>The day</strong><span>Sleep stages, steps and heart rate, hour by hour.</span></div></li>
+        <li><div><strong>Trends</strong><span>From the last 7 days to your whole history.</span></div></li>
+        <li><div><strong>Readings</strong><span>Every value with its source. Admins can delete one.</span></div></li>
       </ul>
     </div>
     <figure>
       <div class="shot"><picture><source srcset="assets/trends-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/trends.png" alt="Trends on a person's page, grouped by heart, body, activity and sleep over 30 days" width="1400" height="1367" loading="lazy"></picture></div>
-      <figcaption>Trends, grouped by theme. Edit reorders and hides tiles, per Home Assistant user.</figcaption>
+      <figcaption>Trends by theme. Edit reorders or hides tiles.</figcaption>
     </figure>
   </div>
 </section>
@@ -299,11 +290,11 @@
     <div>
       <div class="kicker">People</div>
       <h2>Who was it for?</h2>
-      <p class="intro">A thermometer cannot tell who was measured, so its readings wait to be attributed. A blood pressure monitor knows its user buttons and routes readings by itself.</p>
+      <p class="intro">A thermometer doesn't know who it measured, so it asks. A blood pressure monitor knows from its A and B buttons.</p>
       <ul class="plain">
-        <li><div><strong>On your phone</strong><span>one notification per reading, with a button per person.</span></div></li>
-        <li><div><strong>In the panel</strong><span>readings waiting for a person are at the top of the home page, even the next day.</span></div></li>
-        <li><div><strong>Automatically</strong><span>buttons A and B of a monitor go straight to their person; a shared button asks every time.</span></div></li>
+        <li><div><strong>On your phone</strong><span>A notification with one button per person.</span></div></li>
+        <li><div><strong>In the panel</strong><span>Waiting readings sit at the top of the home page.</span></div></li>
+        <li><div><strong>Automatically</strong><span>Button A or B goes straight to its person.</span></div></li>
       </ul>
     </div>
     <div class="stack">
@@ -316,7 +307,7 @@
     </div>
     <figure>
       <div class="shot" style="max-width:420px;margin:0 auto"><picture><source srcset="assets/setup-dark.png" media="(prefers-color-scheme: dark)"><img src="assets/setup.png" alt="Panel dialog asking who uses a blood pressure monitor, with a person for button A, none for shared button B, and the other people of the household" width="1214" height="1640" loading="lazy"></picture></div>
-      <figcaption>Adding a monitor: button A for you, button B shared by the rest of the family.</figcaption>
+      <figcaption>Adding a monitor: button A is yours, button B is shared.</figcaption>
     </figure>
     </div>
   </div>
@@ -326,12 +317,11 @@
   <div class="wrap split">
     <div>
       <div class="kicker">Your data</div>
-      <h2>In, out, and only once.</h2>
-      <p class="intro">Integrations, devices, imports and exports live on one settings page in the panel.</p>
+      <h2>Import, clean up, export</h2>
       <ul class="plain">
-        <li><div><strong>Clean up duplicates</strong><span>Withings sends your weight to Apple Health too. Pick which side to keep, and a rule sets later copies aside.</span></div></li>
-        <li><div><strong>Export everything</strong><span>CSV files for everyone or for one person, or a copy of the whole SQLite database.</span></div></li>
-        <li><div><strong>Nothing lost silently</strong><span>what an import leaves out is listed with counts, and every deletion is kept in the change log.</span></div></li>
+        <li><div><strong>Duplicates</strong><span>The same weight from Withings and Apple Health? Keep one source.</span></div></li>
+        <li><div><strong>Export</strong><span>CSV, or the whole SQLite database.</span></div></li>
+        <li><div><strong>Change log</strong><span>Every deletion is logged.</span></div></li>
       </ul>
     </div>
     <figure>
@@ -344,13 +334,13 @@
   <div class="wrap">
     <div class="kicker">Devices</div>
     <h2>Supported devices</h2>
-    <p class="intro">Each model has its own support ledger, with captured bytes and evidence levels. Support is only claimed after a test on the real device.</p>
+    <p class="intro">Each model has a support page with captured data. A model is marked supported only after a test on the real device.</p>
     <div class="devices">
       <a class="device" href="https://github.com/cedhuf/ha-braun-ble/blob/main/docs/irt6575-support.md"><small>Ear thermometer</small><b>Braun ThermoScan 7+ Connect</b><span class="status ok">Supported</span></a>
       <a class="device" href="https://github.com/cedhuf/ha-braun-ble/blob/main/docs/bua6350-support.md"><small>Blood pressure monitor</small><b>Braun ExactFit 5 Connect</b><span class="status exp">Experimental</span></a>
       <div class="device"><small>Ear thermometer</small><b>Braun ThermoScan 4 Connect</b><span class="status">Untested</span></div>
     </div>
-    <p class="intro" style="margin:32px 0 0">Have another Bluetooth health device? The <a href="https://github.com/cedhuf/ha-braun-ble/blob/main/CONTRIBUTING.md">contributing guide</a> shows how a model is added without touching the core.</p>
+    <p class="intro" style="margin:32px 0 0">Another Bluetooth health device? See the <a href="https://github.com/cedhuf/ha-braun-ble/blob/main/CONTRIBUTING.md">contributing guide</a>.</p>
   </div>
 </section>
 
@@ -358,21 +348,21 @@
   <div class="wrap split">
     <div>
       <div class="kicker">Install</div>
-      <h2>Three steps.</h2>
+      <h2>Install</h2>
       <ol class="install">
-        <li><div>Open <strong>Settings</strong>, <strong>Marketplace</strong> (HACS before Home Assistant 2026.11), or use the button below.</div></li>
-        <li><div>Download <strong>Local Health</strong> and restart Home Assistant.</div></li>
-        <li><div>Add <strong>Local Health</strong> under <strong>Devices &amp; services</strong>, then open the panel in the sidebar.</div></li>
+        <li><div>Open <strong>Marketplace</strong> (HACS before 2026.11), or use the button below.</div></li>
+        <li><div>Download <strong>Local Health</strong> and restart.</div></li>
+        <li><div>Add <strong>Local Health</strong> in <strong>Devices &amp; services</strong>.</div></li>
       </ol>
-      <p class="intro" style="margin:24px 0 0;font-size:16px">Requires Home Assistant 2026.9 or later. Coming from Braun Health BLE? Your devices, people and history move over on the first start.</p>
+      <p class="intro" style="margin:24px 0 0;font-size:16px">Home Assistant 2026.9 or later. Braun Health BLE users keep their devices and history.</p>
     </div>
     <div>
       <div class="kicker">Principles</div>
-      <h2>Local and careful.</h2>
+      <h2>What it won't do</h2>
       <ul class="plain">
-        <li><div><strong>No cloud</strong><span>readings stay between your devices and Home Assistant; nothing is sent anywhere.</span></div></li>
-        <li><div><strong>No firmware writes</strong><span>update services are never touched, as set out in the <a href="https://github.com/cedhuf/ha-braun-ble/blob/main/docs/scope-policy.md">scope policy</a>.</span></div></li>
-        <li><div><strong>Open notes</strong><span>what is known about each device and each source is written down, including what is not kept yet.</span></div></li>
+        <li><div><strong>No cloud</strong><span>Nothing leaves your network.</span></div></li>
+        <li><div><strong>No firmware updates</strong><span>Device firmware is never touched (<a href="https://github.com/cedhuf/ha-braun-ble/blob/main/docs/scope-policy.md">scope policy</a>).</span></div></li>
+        <li><div><strong>No guessing</strong><span>What each device and source sends is documented.</span></div></li>
       </ul>
     </div>
   </div>
@@ -380,7 +370,7 @@
 
 <div class="cta">
   <div class="wrap">
-    <h2>Bring your health data home.</h2>
+    <h2>Get Local Health</h2>
     <div class="actions">
       <a class="ha-btn" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=cedhuf&amp;repository=ha-braun-ble&amp;category=integration">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6 1.8 12.1c-.4.4-.1 1 .4 1H4v7.4c0 .5.4.9.9.9h4.6v-5.6h5v5.6h4.6c.5 0 .9-.4.9-.9v-7.4h1.8c.5 0 .8-.6.4-1z"/></svg>
