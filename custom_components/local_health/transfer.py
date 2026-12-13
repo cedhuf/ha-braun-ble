@@ -26,7 +26,8 @@ from homeassistant.helpers.dispatcher import (
 
 from .const import DATABASE, DOMAIN, SIGNAL_UPDATED
 from .core.model import COUNTERS
-from .core.store import Store, check_backup
+from .core.admin import check_backup
+from .core.store import Store
 from .core import sources
 from .importers import apple_health
 

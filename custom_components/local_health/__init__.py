@@ -16,7 +16,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from .collector import Collector
 from .const import CONF_DISABLED, CONF_PANEL, DATABASE, DOMAIN, SIGNAL_UPDATED, SUBENTRY_DEVICE
 from .core.model import COUNTERS
-from .core.store import Store, put_restore
+from .core.admin import put_restore
+from .core.store import Store
 from .devices.device import Device
 from .migrate import async_import_legacy, async_merge_import_duplicates
 from .panel import async_register_panel, async_remove_panel

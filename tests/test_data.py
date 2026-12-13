@@ -96,7 +96,7 @@ def test_a_compressed_day_keeps_its_total_when_the_order_changes(tmp_path):
 def test_restore_a_backup(tmp_path):
     import pytest
 
-    from local_health.core.store import check_backup, put_restore
+    from local_health.core.admin import check_backup, put_restore
 
     store, a, _ = _store(tmp_path)
     store.copy_to(tmp_path / "backup.db")

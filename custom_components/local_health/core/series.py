@@ -10,6 +10,7 @@ such as steps), also int32; a block whose samples are all instants stays version
 from __future__ import annotations
 
 from array import array
+from datetime import UTC, datetime
 import struct
 import sys
 import zlib
@@ -96,3 +97,11 @@ def rollups(
         (start, len(raws), sum(raws) / len(raws) / scale, min(raws) / scale, max(raws) / scale)
         for start, raws in sorted(buckets.items())
     ]
+
+
+def to_ms(moment: datetime) -> int:
+    return round(moment.timestamp() * 1000)
+
+
+def from_ms(ms: int) -> datetime:
+    return datetime.fromtimestamp(ms / 1000, UTC)
