@@ -6,13 +6,20 @@ class LocalHealthPanel extends HTMLElement {
   connectedCallback() {
     if (this.shadowRoot) return;
     // Svelte appends component styles to the shadow root that holds them.
-    mount(App, { target: this.attachShadow({ mode: "open" }) });
+    const root = this.attachShadow({ mode: "open" });
+    // Same frame as HA's own pages: the panel stays put and its content scrolls inside it.
+    const style = document.createElement("style");
+    style.textContent =
+      ":host{display:block;height:100%;overflow:hidden;position:relative}:host([narrow]){position:fixed;width:100%}";
+    root.append(style);
+    mount(App, { target: root });
   }
   set hass(value) {
     panel.hass = value;
   }
   set narrow(value) {
     panel.narrow = value;
+    this.toggleAttribute("narrow", !!value);
   }
   set route(value) {
     panel.route = value;

@@ -23,6 +23,7 @@
   let failed = $state(false);
   let now = $state(Date.now());
   let root;
+  let scroller;
 
   const hass = $derived(panel.hass);
   const lang = $derived(language(hass));
@@ -30,6 +31,10 @@
   const people = $derived(hass && overview ? household(hass, overview.persons) : []);
   const isAdmin = $derived(Boolean(hass?.user?.is_admin));
   const path = $derived(panel.route?.path ?? "");
+  $effect(() => {
+    path;
+    if (scroller) scroller.scrollTop = 0;
+  });
   const onSettings = $derived(path === "/settings" || path.startsWith("/settings/"));
   const detail = $derived(path.match(/^\/settings\/(source|device)\/(.+)$/) ?? path.match(/^\/settings\/(import|export|cleanup)$/));
   const openSource = $derived(
@@ -121,6 +126,7 @@
     {/if}
   </header>
 
+  <div class="scroller" bind:this={scroller}>
   <main>
     {#if failed}
       <p class="error" role="alert">{t("error")}</p>
@@ -176,6 +182,7 @@
       {/key}
     {/if}
   </main>
+  </div>
 </div>
 
 <style>
@@ -221,11 +228,18 @@
     white-space: nowrap;
   }
   .app {
-    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .scroller {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
   }
   .toolbar {
-    position: sticky;
-    top: 0;
+    flex: none;
     z-index: 2;
     display: flex;
     align-items: center;
