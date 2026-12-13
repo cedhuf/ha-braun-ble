@@ -106,7 +106,28 @@ def test_a_value_finer_than_the_resolution_is_refused(store):
 
 
 def test_same_time_different_values_are_both_kept():
-    assert series.merge([(0, 60)], [(0, 61), (0, 60)]) == [(0, 60), (0, 61)]
+    assert series.merge([(0, 60)], [(0, 61), (0, 60)]) == [(0, 60, 0), (0, 61, 0)]
+
+
+def test_durations_are_kept_and_instants_stay_version_1():
+    instants = series.encode([(0, 60), (1000, 61)])
+    assert instants[0] == 1
+    assert series.decode_spans(instants) == [(0, 60, 0), (1000, 61, 0)]
+    spans = series.encode([(0, 600, 489_000), (600_000, 100, 0)])
+    assert spans[0] == 2
+    assert series.decode_spans(spans) == [(0, 600, 489_000), (600_000, 100, 0)]
+    assert series.decode(spans) == [(0, 600), (600_000, 100)]
+    # A sample stored without its duration, then imported again with it, keeps the duration once.
+    assert series.merge([(0, 600, 0)], [(0, 600, 489_000)]) == [(0, 600, 489_000)]
+
+
+def test_add_samples_keeps_durations(store):
+    person = store.add_person("A")
+    steps = store.series_id(person, "steps", "apple_health/Watch/Watch")
+    store.add_samples(steps, [(T0, 600, 489_000), (T0 + timedelta(minutes=20), 100)])
+    data = store._db.execute("SELECT data FROM blocks WHERE series_id = ?", (steps,)).fetchone()[0]
+    assert [d for *_, d in series.decode_spans(data)] == [489_000, 0]
+    assert store.samples(steps, T0, T0 + timedelta(hours=1)) == [(T0, 600), (T0 + timedelta(minutes=20), 100)]
 
 
 def test_naive_time_is_refused():

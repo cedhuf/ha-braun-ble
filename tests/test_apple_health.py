@@ -47,10 +47,13 @@ def test_parse_apple_health(tmp_path):
     samples = {}
     for b in batches:
         for key, values in b.samples.items():
-            samples.setdefault(key, []).extend(v for _, v in values)
+            samples.setdefault(key, []).extend(v for _, v, _ in values)
     assert [v for (metric, _), values in samples.items() if metric == "heart_rate" for v in values] == [56]
     assert samples["steps", "iPhone"] == [600]
     assert samples["steps", "Watch"] == [650, 100]
+    # Counters keep the interval they were counted over; heart rate is an instant.
+    durations = {key: [d for _, _, d in values] for b in batches for key, values in b.samples.items()}
+    assert durations["steps", "Watch"] == [489_000, 600_000]
     from local_health.importers.apple_health import daily
 
     rows = {(m.metric, m.measured_at.date().isoformat()): m.value for m in daily("person1234", result)}

@@ -90,8 +90,8 @@ def convert(kind: str, unit: str | None, value: float) -> float:
 @dataclass
 class Result:
     measurements: list[Measurement] = field(default_factory=list)
-    # (metric, app): [(time, value)], heart rate and day counter samples
-    samples: dict[tuple[str, str], list[tuple[datetime, float]]] = field(default_factory=dict)
+    # (metric, app): [(time, value, duration in ms)], heart rate and day counter samples
+    samples: dict[tuple[str, str], list[tuple[datetime, float, int]]] = field(default_factory=dict)
     pending: int = 0
     # (metric, app) with samples anywhere in the export
     seen: set[tuple[str, str]] = field(default_factory=set)
@@ -165,7 +165,9 @@ def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
             result.days.setdefault(day, start.replace(hour=0, minute=0, second=0))
             totals = result.totals.setdefault(DAILY[kind], {})
             totals[day, source] = totals.get((day, source), 0) + value
-            _sample(result, DAILY[kind], source, start, value)
+            # The interval it was counted over: where two devices overlap, it says how much.
+            span = round((apple_time(attrs["endDate"]) - start).total_seconds() * 1000)
+            _sample(result, DAILY[kind], source, start, value, min(max(span, 0), 2**31 - 1))
         elif kind in DISCRETE:
             metric = DISCRETE[kind][0]
             result.measurements.append(
@@ -195,8 +197,8 @@ def _record(person_id: str, attrs: dict[str, str], result: Result) -> None:
         _skip(result, kind)
 
 
-def _sample(result: Result, metric: str, source: str, at: datetime, value: float) -> None:
-    result.samples.setdefault((metric, source), []).append((at, on_scale(metric, value)))
+def _sample(result: Result, metric: str, source: str, at: datetime, value: float, duration: int = 0) -> None:
+    result.samples.setdefault((metric, source), []).append((at, on_scale(metric, value), duration))
     result.seen.add((metric, source))
     result.pending += 1
 

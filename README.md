@@ -120,7 +120,7 @@ Apps share their readings with each other: Withings sends your weight to Apple H
 
 In the panel, **Settings** > **Your data** > **Export**:
 
-- **Open format (CSV)**: a zip of CSV files for everyone or for one person, readable in any spreadsheet: `persons.csv`, `measurements.csv` and `samples.csv` (dense series such as heart rate). Values are in standard units, times in ISO 8601 UTC.
+- **Open format (CSV)**: a zip of CSV files for everyone or for one person, readable in any spreadsheet: `persons.csv`, `measurements.csv` and `samples.csv` (dense series such as heart rate, with the duration a sample was counted over when it has one). Values are in standard units, times in ISO 8601 UTC.
 - **Full backup (SQLite)**: a consistent copy of the whole database, history of corrections included. Home Assistant backups already include it.
 
 ### Sending readings to Apple Health

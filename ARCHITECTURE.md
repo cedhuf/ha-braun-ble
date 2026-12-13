@@ -122,7 +122,11 @@ measurements: an Apple Health import alone is millions of rows.
   its storage scale (below).
 - `blocks`: `(series_id, hour, data)`, primary key `(series_id, hour)`,
   `WITHOUT ROWID`. `data` holds every sample of that hour, as timestamps and
-  values delta-encoded then zlib-compressed. Every sample keeps its own timestamp.
+  values delta-encoded then zlib-compressed. Every sample keeps its own timestamp;
+  a sample counted over an interval (Apple's steps, energy, distance, floors)
+  also keeps its duration, so two devices counting the same minutes can be told
+  apart. Blocks of instants (heart rate) carry no durations. Measured on a
+  ten-year export: durations add 20 % to the blocks (16.4 to 19.8 MB).
 - `rollups_minute`, `rollups_hour`: `(series_id, bucket, count, mean, min, max)`,
   written with each block. The panel reads these; it decompresses a block only
   when the user zooms into raw samples.

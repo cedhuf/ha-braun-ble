@@ -624,11 +624,24 @@ class Store:
                             "SELECT data FROM blocks WHERE series_id = ? ORDER BY hour", (s["id"],)
                         ).fetchall()
                     for block in blocks:
-                        for ms, raw in series.decode(block[0]):
+                        for ms, raw, duration in series.decode_spans(block[0]):
                             value = raw if s["scale"] == 1 else raw / s["scale"]
-                            yield (s["person_id"], s["metric"], value, s["unit"], iso(ms), s["source"])
+                            seconds = duration / 1000 if duration else ""
+                            yield (
+                                s["person_id"],
+                                s["metric"],
+                                value,
+                                s["unit"],
+                                iso(ms),
+                                seconds,
+                                s["source"],
+                            )
 
-            table("samples.csv", ["person_id", "metric", "value", "unit", "time", "source"], samples())
+            table(
+                "samples.csv",
+                ["person_id", "metric", "value", "unit", "time", "duration_s", "source"],
+                samples(),
+            )
 
     def _load_rules(self) -> None:
         rows = self._db.execute("SELECT * FROM rules").fetchall()
@@ -968,20 +981,26 @@ class Store:
                 best = hours
         return [[hour, amount] for hour, amount in sorted(best.items())]
 
-    def add_samples(self, series_id: int, samples: Iterable[tuple[datetime, float]]) -> list[datetime]:
-        """Merge samples into their hourly blocks and rollups; return the hours touched."""
+    def add_samples(
+        self, series_id: int, samples: Iterable[tuple[datetime, float] | tuple[datetime, float, int]]
+    ) -> list[datetime]:
+        """Merge samples, (time, value) or (time, value, duration in ms), into their hourly blocks
+        and rollups; return the hours touched."""
         with self._lock:
             scale = self._db.execute("SELECT scale FROM series WHERE id = ?", (series_id,)).fetchone()[0]
-            by_hour: dict[int, list[series.Sample]] = {}
-            for moment, value in samples:
+            by_hour: dict[int, list[series.Span]] = {}
+            for moment, value, *duration in samples:
                 ms = to_ms(moment)
-                by_hour.setdefault(ms - ms % series.HOUR_MS, []).append((ms, series.to_raw(value, scale)))
+                raw = series.to_raw(value, scale)
+                by_hour.setdefault(ms - ms % series.HOUR_MS, []).append(
+                    (ms, raw, duration[0] if duration else 0)
+                )
             with self._transaction():
                 for hour, new in by_hour.items():
                     row = self._db.execute(
                         "SELECT data FROM blocks WHERE series_id = ? AND hour = ?", (series_id, hour)
                     ).fetchone()
-                    merged = series.merge(series.decode(row[0]) if row else [], new)
+                    merged = series.merge(series.decode_spans(row[0]) if row else [], new)
                     self._db.execute(
                         "INSERT OR REPLACE INTO blocks VALUES (?, ?, ?)",
                         (series_id, hour, series.encode(merged)),
