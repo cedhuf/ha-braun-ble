@@ -181,16 +181,18 @@
       {#if rows.length}<p class="line">{sentence}</p>{/if}
     </div>
     {#if score}
-      <figure class="score">
+      <div class="score">
         <div class="ring">
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r={R} class="track" />
             <circle cx="50" cy="50" r={R} class="fill" stroke-dasharray="{C * Math.min(score.share, 1)} {C}" />
           </svg>
-          <b class:long={String(score.value).length > 3}>{score.value}</b>
+          <div class="inside">
+            <b class:long={String(score.value).length > 3}>{score.value}</b>
+            <span>{score.label}</span>
+          </div>
         </div>
-        <figcaption>{score.label}</figcaption>
-      </figure>
+      </div>
     {/if}
     {#if keys.length}
       <div class="keys">
@@ -375,17 +377,13 @@
     color: #374151;
   }
   .score {
-    grid-row: 1 / span 2;
     grid-column: 2;
-    display: grid;
-    justify-items: center;
-    gap: 8px;
-    margin: 0;
   }
   .ring {
     position: relative;
-    width: 132px;
-    height: 132px;
+    width: 140px;
+    height: 140px;
+    container-type: inline-size;
   }
   .ring svg {
     width: 100%;
@@ -403,32 +401,42 @@
     stroke: var(--lh-violet);
     stroke-linecap: round;
   }
-  .ring b {
+  /* Sized on the ring's width, so the text stays inside at any ring size. */
+  .inside {
     position: absolute;
     inset: 0;
     display: grid;
-    place-items: center;
-    font-size: 2.5rem;
+    place-content: center;
+    justify-items: center;
+    gap: 2cqi;
+    text-align: center;
+  }
+  .inside b {
+    font-size: 28cqi;
     font-weight: 700;
+    line-height: 1;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
   }
-  .ring b.long {
-    font-size: 1.375rem;
+  .inside b.long {
+    font-size: 15cqi;
   }
-  figcaption {
-    font-size: 0.8125rem;
-    font-weight: 500;
+  .inside span {
+    max-width: 54cqi;
+    font-size: max(9px, 8cqi);
+    line-height: 1.15;
     color: #4b5563;
+    text-wrap: balance;
   }
   .keys {
-    grid-column: 1;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 18px;
   }
   .key {
+    flex: 1 1 10rem;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -470,26 +478,8 @@
       font-size: 1.125rem;
     }
     .ring {
-      width: 88px;
-      height: 88px;
-    }
-    .ring b {
-      font-size: 1.625rem;
-    }
-    .ring b.long {
-      font-size: 0.9375rem;
-    }
-    figcaption {
-      max-width: 88px;
-      font-size: 0.6875rem;
-      text-align: center;
-    }
-    .score {
-      grid-row: 1;
-    }
-    .keys {
-      grid-column: 1 / -1;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100px;
+      height: 100px;
     }
   }
   .today {
