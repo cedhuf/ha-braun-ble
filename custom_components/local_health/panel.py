@@ -77,6 +77,8 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         sidebar_icon="mdi:heart-pulse",
         require_admin=False,
         config={},
+        # The toolbar pads for the status bar itself, as HA's own pages do.
+        handle_safe_area=True,
     )
 
 
