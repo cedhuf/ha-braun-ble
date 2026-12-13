@@ -42,6 +42,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 #### Unreleased
 
 - **Panel can be turned off**: in the integration's options (**Configure**). Without it, Local Health works like Braun Health BLE did: device sensors and notifications, devices added from the integration page. Readings are still kept in the local database.
+- **One page per source** in [docs/sources](https://github.com/cedhuf/ha-braun-ble/blob/local-health/docs/sources/README.md): what Local Health keeps from Apple Health, Withings and Google Health, and what it does not keep yet.
 
 #### 0.2.0b8
 
@@ -85,4 +86,4 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 - **Charts on each person's page**: one chart per measurement, over 7 days, 30 days, a year or everything. Steps and sleep show one bar per day. *Edit* reorders or hides charts; the layout follows your Home Assistant user.
 - **Settings reworked**: short lists of integrations and devices, with a page for each one.
-- **Recognised integrations** are listed in [docs/integrations.md](https://github.com/cedhuf/ha-braun-ble/blob/local-health/docs/integrations.md). To get another one recognised, open an issue first: the page explains why.
+- **Recognised integrations** are listed in [docs/sources](https://github.com/cedhuf/ha-braun-ble/blob/local-health/docs/sources/README.md). To get another one recognised, open an issue first: the page explains why.

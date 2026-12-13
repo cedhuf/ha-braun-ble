@@ -20,7 +20,7 @@ Sick of vendor apps that are bad or no longer maintained? Of handing your vitals
 - **A sidebar panel**: the whole family on one board, a page per person with a chart for each measurement, readings to attribute. It can be turned off in the integration's options.
 - **Your data, in and out**: import years of history from Apple Health, clean up readings that arrived twice through two apps, export everything as CSV or as the whole database.
 
-Integrations Local Health recognises today are Withings and Google Health, plus weight and heart rate sensors from any integration: see [docs/integrations.md](docs/integrations.md). To add another one, open an issue first, the document explains why.
+Integrations Local Health recognises today are Withings and Google Health, plus weight and heart rate sensors from any integration: see [docs/sources](docs/sources/README.md), one page per source with what is kept and what is not yet. To add another one, open an issue first, the page explains why.
 
 Classic integrations keep only what the recorder keeps. Braun Health BLE itself stored hourly averages and the last reading: every individual measurement was lost. Local Health stores each one, in a local SQLite database included in your Home Assistant backups.
 
@@ -100,7 +100,7 @@ Tap a chart to open that measurement: a larger chart with the lowest, average an
 
 On the iPhone, open **Health**, tap your picture, then **Export All Health Data**, and keep the zip. In the panel, open **Settings** > **Imported files** > **Apple Health**, choose the person and the file, then **Import**. It runs in the background and shows its progress; the settings page then shows the date of the last import.
 
-Imported: heart rate, resting heart rate, walking heart rate, HRV, SpO₂, respiratory rate, weight, body fat, lean body mass, BMI, height, VO₂ max, blood pressure, body temperature, wrist temperature and breathing disturbances during sleep, steps, active energy, walking and running distance and floors climbed (every sample, so a day reads hour by hour), and sleep per night with the stages of every app, in-bed time included. Everything else in the export (walking speed and steadiness, sound exposure, workouts, activity rings...) is left out, and the import page lists it with counts; open an issue if one of them matters to you. Importing the same file again adds nothing twice, so a newer export with your whole history only brings what is new; steps and sleep are recomputed from it. A reading edited in the Health app after an import comes back as a new one, next to the old value. Imported data is not added to Home Assistant's long-term statistics yet.
+Imported: heart rate, resting heart rate, walking heart rate, HRV, SpO₂, respiratory rate, weight, body fat, lean body mass, BMI, height, VO₂ max, blood pressure, body temperature, wrist temperature and breathing disturbances during sleep, steps, active energy, walking and running distance and floors climbed (every sample, so a day reads hour by hour), and sleep per night with the stages of every app, in-bed time included. Everything else in the export (walking speed and steadiness, sound exposure, workouts, activity rings...) is left out, and the import page lists it with counts; open an issue if one of them matters to you ([full list](docs/sources/apple-health.md)). Importing the same file again adds nothing twice, so a newer export with your whole history only brings what is new; steps and sleep are recomputed from it. A reading edited in the Health app after an import comes back as a new one, next to the old value. Imported data is not added to Home Assistant's long-term statistics yet.
 
 If some of these apps also reach Home Assistant through their own integration (Withings, Google Health), see the next section.
 
@@ -131,7 +131,7 @@ What is known about each device, with captured bytes and evidence levels:
 
 - [ThermoScan 7+ Connect (IRT6575)](docs/irt6575-support.md): supported.
 - [ExactFit 5 Connect (BUA6350)](docs/bua6350-support.md): experimental.
-- [Recognised integrations](docs/integrations.md): which sensors of other integrations Local Health keeps.
+- [Sources](docs/sources/README.md): for Apple Health, Withings, Google Health and any other integration, what Local Health keeps and what it does not keep yet.
 - [Scope policy](docs/scope-policy.md): what the integration will not do, such as firmware updates.
 - [Architecture](ARCHITECTURE.md): storage, model and what is built so far.
 - [Changelog](CHANGELOG.md).

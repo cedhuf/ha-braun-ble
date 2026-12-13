@@ -604,7 +604,7 @@ worth covering later.
    person charts, metric pages, devices and pairing. Not built: blood pressure
    view.**
 3. Sources page and collector for installed integrations (section 7). **Done**;
-   recognised integrations are listed in `docs/integrations.md`.
+   each source's kept and not-yet-kept data is listed in `docs/sources/`.
 4. Importers (Apple Health, Google Takeout). **Apple Health done; Google Takeout
    not started.**
 5. Repository rename and migration of `ha_braun_ble` entries (section 11).
