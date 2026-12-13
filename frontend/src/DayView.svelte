@@ -31,7 +31,8 @@
 
   const ACTIVITY = ["active_energy", "distance", "floors"];
   const steps = $derived(valueOf("steps"));
-  const activity = $derived(ACTIVITY.map((metric) => [metric, valueOf(metric)]).filter(([, v]) => v != null));
+  const activity = $derived(ACTIVITY.map((metric) => [metric, valueOf(metric)]));
+  const active = $derived(steps != null || activity.some(([, v]) => v != null));
   const stepsShare = $derived(steps != null && day?.means.steps ? steps / day.means.steps : null);
   const stepHours = $derived.by(() => {
     if (!day?.steps.length) return null;
@@ -51,7 +52,7 @@
   const C = 2 * Math.PI * R;
 </script>
 
-{#if sleepMinutes == null && steps == null && !activity.length && !heart}
+{#if sleepMinutes == null && !active && !heart}
   <p class="nothing">{t("dayEmpty")}</p>
 {:else}
   <div class="day">
@@ -67,57 +68,44 @@
           {/if}
         </SleepCard>
       </div>
-    {:else if steps != null || activity.length}
+    {:else}
       <article class="card s7 none">
         <header><Icon row={rowOf("sleep_session")} /><h3>{t("night")}</h3></header>
         <p>{t("noNight")}</p>
       </article>
     {/if}
 
-    {#if steps != null || activity.length}
-      <article class="card s5">
-        <button class="open" aria-label={t("openMetric", { name: t("steps") })} onclick={() => onOpen(steps != null ? "steps" : activity[0][0])}></button>
+    <article class="card s5">
+        <button class="open" aria-label={t("openMetric", { name: t("steps") })} onclick={() => onOpen("steps")}></button>
         <header><Icon row={rowOf("steps")} /><h3>{t("activity")}</h3></header>
         <div class="activity">
-          {#if steps != null}
-            <div class="ring">
+          <div class="ring">
               <svg viewBox="0 0 100 100" aria-hidden="true">
                 <circle cx="50" cy="50" r={R} class="track" />
-                <circle cx="50" cy="50" r={R} class="fill" stroke-dasharray="{C * Math.min(stepsShare ?? 0, 1)} {C}" />
+                {#if stepsShare}<circle cx="50" cy="50" r={R} class="fill" stroke-dasharray="{C * Math.min(stepsShare, 1)} {C}" />{/if}
               </svg>
               <div class="inside">
-                <b>{n(steps)}</b>
+                <b>{steps != null ? n(steps) : "–"}</b>
                 <span>{t("steps")}</span>
                 {#if stepsShare != null}<span>{t("ofMean", { n: Math.round(stepsShare * 100) })}</span>{/if}
               </div>
             </div>
-          {/if}
           <div class="acts">
             {#each activity as [metric, v] (metric)}
               {@const d = delta(metric, v)}
               <div class="act">
                 <Icon row={rowOf(metric)} />
-                <div><b>{fmt(metric, v)} {unit(metric)}</b><span>{t(metric)}</span></div>
+                <div><b>{v != null ? `${fmt(metric, v)} ${unit(metric)}` : "–"}</b><span>{t(metric)}</span></div>
                 {#if d}<span class="delta">{d}</span>{/if}
               </div>
             {/each}
           </div>
         </div>
         <div class="byhour">
-          {#if stepHours}
-            <Spark kind="bars" data={{ values: stepHours, mean: 0 }} height={56} color="var(--lh-green)" />
-          {:else}
-            <p class="nohours">{t("noStepHours")}</p>
-          {/if}
+          <Spark kind="bars" data={{ values: stepHours ?? Array(24).fill(0), mean: 0 }} height={56} color="var(--lh-green)" />
           <p class="axis"><span>00:00</span><span>{t("stepsByHour")}</span><span>23:00</span></p>
         </div>
       </article>
-    {:else if sleepMinutes != null}
-      <article class="card s5 none">
-        <header><Icon row={rowOf("steps")} /><h3>{t("activity")}</h3></header>
-        <p>{t("noActivity")}</p>
-      </article>
-    {/if}
 
     {#if heart}
       <article class="card s12">
@@ -342,16 +330,6 @@
   }
   .byhour {
     margin-top: 16px;
-  }
-  .nohours {
-    display: grid;
-    place-items: center;
-    height: 56px;
-    margin: 0;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--primary-text-color) 4%, transparent);
-    font-size: 0.8125rem;
-    color: var(--secondary-text-color);
   }
   .none p {
     margin: auto 0;

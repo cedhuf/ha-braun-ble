@@ -42,7 +42,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 #### Unreleased
 
 - **Panel can be turned off**: in the integration's options (**Configure**). Without it, Local Health works like Braun Health BLE did: device sensors and notifications, devices added from the integration page. Readings are still kept in the local database.
-- **The day's night and activity cards keep their size** from one day to the next; a missing night, activity or hourly detail says so in place.
+- **The day's night and activity cards keep their size** from one day to the next; a missing night says so, missing activity shows as dashes and an empty chart.
 - **One page per source** in [docs/sources](https://github.com/cedhuf/ha-braun-ble/blob/local-health/docs/sources/README.md): what Local Health keeps from Apple Health, Withings and Google Health, and what it does not keep yet.
 
 #### 0.2.0b8
