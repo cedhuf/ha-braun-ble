@@ -137,6 +137,15 @@
     return null;
   });
 
+  // The latest of the readings people check most, beside the sentence.
+  const KEYS = ["blood_pressure", "weight", "temperature", "spo2", "hrv_rmssd", "hrv_sdnn"];
+  const keys = $derived(
+    KEYS.map((key) => ROWS.find((r) => r.key === key))
+      .map((row) => ({ row, ...cell(latest, person.storeId, row, lang) }))
+      .filter((k) => k.at)
+      .slice(0, 4),
+  );
+
   const PILLS = ["steps", "active_energy", "resting_heart_rate"];
   const pills = $derived(
     PILLS.map((metric) => {
@@ -170,16 +179,33 @@
         </div>
       </div>
       {#if rows.length}<p class="line">{sentence}</p>{/if}
-      {#if last}<p class="chip">{t("lastReading", { age: age(new Date(last), now, t).text })}</p>{/if}
     </div>
     {#if score}
-      <div class="score">
-        <svg viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r={R} class="track" />
-          <circle cx="50" cy="50" r={R} class="fill" stroke-dasharray="{C * Math.min(score.share, 1)} {C}" />
-        </svg>
-        <div class="inside"><b>{score.value}</b><span>{score.label}</span></div>
+      <figure class="score">
+        <div class="ring">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r={R} class="track" />
+            <circle cx="50" cy="50" r={R} class="fill" stroke-dasharray="{C * Math.min(score.share, 1)} {C}" />
+          </svg>
+          <b class:long={String(score.value).length > 3}>{score.value}</b>
+        </div>
+        <figcaption>{score.label}</figcaption>
+      </figure>
+    {/if}
+    {#if keys.length}
+      <div class="keys">
+        {#each keys as key (key.row.key)}
+          <div class="key">
+            <Icon row={key.row} size={24} />
+            <div>
+              <b>{key.value}{#if key.unit}<span class="unit">{key.unit}</span>{/if}</b>
+              <span>{t(key.row.key)} · {age(key.at, now, t).text}</span>
+            </div>
+          </div>
+        {/each}
       </div>
+    {:else if last}
+      <p class="chip">{t("lastReading", { age: age(new Date(last), now, t).text })}</p>
     {/if}
   </div>
   {#if pills.length}
@@ -289,9 +315,10 @@
   }
   .me {
     position: relative;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 20px;
+    gap: 0 20px;
     padding: 24px;
     border-radius: 28px;
     background: linear-gradient(135deg, #dbe7ff 0%, #e9e2ff 55%, #f6e8ff 100%);
@@ -347,46 +374,92 @@
     font-size: 0.8125rem;
     color: #374151;
   }
-  .score,
+  .score {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    margin: 0;
+  }
   .ring {
     position: relative;
-    flex: none;
-    width: 140px;
-    height: 140px;
+    width: 132px;
+    height: 132px;
   }
-  .score svg {
+  .ring svg {
     width: 100%;
     height: 100%;
     transform: rotate(-90deg);
   }
-  .score circle {
+  .ring circle {
     fill: none;
     stroke-width: 10;
   }
-  .score .track {
+  .ring .track {
     stroke: rgba(255, 255, 255, 0.6);
   }
-  .score .fill {
+  .ring .fill {
     stroke: var(--lh-violet);
     stroke-linecap: round;
   }
-  .inside {
+  .ring b {
     position: absolute;
     inset: 0;
     display: grid;
-    place-content: center;
-    text-align: center;
-  }
-  .inside b {
-    font-size: 2.25rem;
+    place-items: center;
+    font-size: 2.5rem;
     font-weight: 700;
-    line-height: 1;
     letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
   }
-  .inside span {
-    margin-top: 4px;
+  .ring b.long {
+    font-size: 1.375rem;
+  }
+  figcaption {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #4b5563;
+  }
+  .keys {
+    grid-column: 1;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .key {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.65);
+  }
+  .key div {
+    min-width: 0;
+  }
+  .key b {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .key .unit {
+    margin-left: 3px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: #4b5563;
+  }
+  .key span:not(.unit) {
+    display: block;
+    overflow: hidden;
     font-size: 0.75rem;
     color: #4b5563;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   @media (max-width: 599px) {
     .me {
@@ -396,17 +469,27 @@
     .line {
       font-size: 1.125rem;
     }
+    .ring {
+      width: 88px;
+      height: 88px;
+    }
+    .ring b {
+      font-size: 1.625rem;
+    }
+    .ring b.long {
+      font-size: 0.9375rem;
+    }
+    figcaption {
+      max-width: 88px;
+      font-size: 0.6875rem;
+      text-align: center;
+    }
     .score {
-      width: 96px;
-      height: 96px;
+      grid-row: 1;
     }
-    .inside b {
-      font-size: 1.5rem;
-    }
-    .inside span {
-      max-width: 60px;
-      font-size: 0.625rem;
-      line-height: 1.2;
+    .keys {
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   .today {
