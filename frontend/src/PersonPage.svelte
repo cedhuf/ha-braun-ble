@@ -55,10 +55,12 @@
     const key = todayKey;
     const selected = shownDate;
     if (!id) return;
-    ws({ type: "local_health/day", person_id: id, date: key }).then((d) => {
-      today = d;
-      if (selected === key) day = d;
-    });
+    ws({ type: "local_health/day", person_id: id, date: key })
+      .then((d) => {
+        today = d;
+        if (selected === key) day = d;
+      })
+      .catch(() => (today ??= { readings: [], means: {} }));
     if (selected !== key) ws({ type: "local_health/day", person_id: id, date: selected }).then((d) => (day = d));
   });
 
@@ -168,6 +170,7 @@
   const C = 2 * Math.PI * R;
 </script>
 
+{#snippet hero()}
 <div class="hero" class:single={!pills.length}>
   <div class="me">
     <div class="text">
@@ -226,6 +229,7 @@
     </div>
   {/if}
 </div>
+{/snippet}
 
 {#snippet tile(row, list, i)}
   {@const off = layout.hidden.includes(row.key)}
@@ -265,6 +269,9 @@
   </div>
 {/snippet}
 
+<!-- Shown once today is loaded: its column decides the band's layout, which would otherwise jump. -->
+{#if !person.storeId || today}
+{@render hero()}
 {#if rows.length}
   {#if !editing}
     <section>
@@ -301,6 +308,7 @@
   <div class="sheet">
     <Empty title={t("personEmptyTitle", { name: person.name })} body={t("personEmptyBody")} />
   </div>
+{/if}
 {/if}
 
 <style>

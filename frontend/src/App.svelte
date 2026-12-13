@@ -165,6 +165,7 @@
           {:else if person && metricRow}
             <div class="narrow"><MetricPage {hass} {person} row={metricRow} latest={overview.latest} {isAdmin} {t} {lang} /></div>
           {:else if person}
+            {#key person.key}
             <PersonPage
               {hass}
               {person}
@@ -175,6 +176,7 @@
               {lang}
               onOpen={(key) => navigate(`/person/${encodeURIComponent(person.key)}/${key}`)}
             />
+            {/key}
           {:else}
             <Board {hass} {people} {overview} {devices} {sources} {isAdmin} {now} {t} {lang} {navigate} onChanged={() => load()} />
           {/if}

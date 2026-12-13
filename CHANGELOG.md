@@ -41,6 +41,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 #### Unreleased
 
+- A person's page no longer opens with its top card across the whole width before shrinking beside Today: the page waits for the day to load, and switching person no longer shows the previous one's day for a moment.
 - Withings and Google Health: most of what the integrations expose is now kept. Night details (time in bed, time to fall asleep, heart rate, HRV and breathing at night, snoring, times woken), total energy, elevation, time by activity level, active zone minutes, water and food, body water and vascular age. They show up on the home page as new measurements to keep.
 - Withings blood pressure, SpO₂, body and skin temperature, height and VO₂ max were never read; they are now.
 - The home page no longer slides sideways on a phone: the Recently strip overflowed the page edges by a few pixels.
