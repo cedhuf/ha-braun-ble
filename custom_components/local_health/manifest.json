@@ -38,5 +38,5 @@
     "bleak-retry-connector>=3.0.0"
   ],
   "single_config_entry": true,
-  "version": "0.2.0b8"
+  "version": "0.2.0b9"
 }

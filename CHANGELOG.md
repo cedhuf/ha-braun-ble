@@ -39,7 +39,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### 0.2.0b9
 
 - **Panel can be turned off**: in the integration's options (**Configure**). Without it, Local Health works like Braun Health BLE did: device sensors and notifications, devices added from the integration page. Readings are still kept in the local database.
 - **The day's night and activity cards keep their size** from one day to the next; a missing night says so, missing activity shows as dashes and an empty chart.
