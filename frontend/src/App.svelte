@@ -6,7 +6,7 @@
   import Board from "./Board.svelte";
   import DeviceDetail from "./DeviceDetail.svelte";
   import Onboarding from "./Onboarding.svelte";
-  import Export from "./Export.svelte";
+  import Data from "./Data.svelte";
   import Import from "./Import.svelte";
   import MetricPage from "./MetricPage.svelte";
   import PersonPage from "./PersonPage.svelte";
@@ -52,7 +52,9 @@
         ? openDevice.title
         : detail?.[1] === "import"
           ? t("importApple")
-          : detail?.[1] === "export" || detail?.[1] === "priority"
+          : detail?.[1] === "export"
+            ? t("data")
+            : detail?.[1] === "priority"
             ? t(detail[1])
           : onSettings
             ? t("settings")
@@ -153,7 +155,7 @@
           {:else if detail?.[1] === "priority"}
             <div class="narrow"><Priority {hass} {people} {t} {lang} /></div>
           {:else if detail?.[1] === "export"}
-            <div class="narrow"><Export {hass} {people} {t} /></div>
+            <div class="narrow"><Data {hass} {people} {t} {lang} /></div>
           {:else if detail?.[1] === "import"}
             <div class="narrow"><Import {hass} {people} {lang} {t} onChanged={() => load()} /></div>
           {:else if onSettings}

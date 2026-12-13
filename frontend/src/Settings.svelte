@@ -117,8 +117,8 @@
     <button class="row" onclick={() => onOpen("/settings/export")}>
       <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiDatabaseExportOutline} /></svg></span>
       <span class="body">
-        <span class="name">{t("export")}</span>
-        <span class="meta">{t("exportMeta")}</span>
+        <span class="name">{t("data")}</span>
+        <span class="meta">{t("dataMeta")}</span>
       </span>
       <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
     </button>

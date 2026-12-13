@@ -17,12 +17,12 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_DISABLED, DOMAIN, SIGNAL_UPDATED
+from .const import CONF_DISABLED, CONF_PEOPLE, DOMAIN, SIGNAL_UPDATED, SUBENTRY_DEVICE
 from .core.model import METRICS
 from .core.store import to_ms
 from .core.series import HOUR_MS
 from .drivers import async_devices
-from .transfer import ExportView, ImportView, ws_import_subscribe
+from .transfer import ExportView, ImportView, RestoreView, ws_import_subscribe
 
 URL_BASE = "/local_health_panel"
 PANEL_PATH = "local-health"
@@ -59,10 +59,14 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_dismiss,
             ws_priority,
             ws_set_order,
+            ws_data,
+            ws_compress,
+            ws_delete_data,
         ):
             websocket_api.async_register_command(hass, command)
         hass.http.register_view(ImportView())
         hass.http.register_view(ExportView())
+        hass.http.register_view(RestoreView())
         hass.data[f"{DOMAIN}_http"] = True
     if PANEL_PATH in hass.data.get(frontend.DATA_PANELS, {}):
         return
@@ -544,4 +548,70 @@ async def ws_set_order(
         return
     await hass.async_add_executor_job(data.store.set_order, msg["person_id"], msg["order"])
     async_dispatcher_send(hass, SIGNAL_UPDATED)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): "local_health/data"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_data(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """How big the store is, and what holds the space."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    connection.send_result(msg["id"], await hass.async_add_executor_job(data.store.usage))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/data/compress",
+        vol.Required("months"): vol.All(int, vol.Range(min=1)),
+        vol.Optional("apply", default=False): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_compress(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Keep only hourly summaries before the last months: what it frees, or do it."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    before = dt_util.now() - timedelta(days=round(msg["months"] * 30.44))
+    freed = await hass.async_add_executor_job(data.store.compress, before, msg["apply"])
+    if msg["apply"]:
+        await hass.async_add_executor_job(data.store.vacuum)
+        async_dispatcher_send(hass, SIGNAL_UPDATED)
+    connection.send_result(msg["id"], freed)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "local_health/data/delete", vol.Optional("person_id"): str}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_delete_data(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Delete one person and all their data, or, without a person, everything."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    store = data.store
+    person_id = msg.get("person_id")
+    entry = next(e for e in hass.config_entries.async_entries(DOMAIN) if e.runtime_data is data)
+    if users := [
+        s.title
+        for s in entry.get_subentries_of_type(SUBENTRY_DEVICE)
+        if any(person_id in (None, p["person_id"]) for p in s.data.get(CONF_PEOPLE, []))
+    ]:
+        connection.send_error(msg["id"], "in_use", ", ".join(users))
+        return
+    if person_id:
+        await hass.async_add_executor_job(store.delete_person, person_id)
+    else:
+        await hass.async_add_executor_job(store.delete_all)
+    await hass.async_add_executor_job(store.vacuum)
+    # The collector and the sensors hold the links and persons: start them again from the store.
+    hass.config_entries.async_schedule_reload(entry.entry_id)
     connection.send_result(msg["id"])

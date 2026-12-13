@@ -112,13 +112,13 @@ If some of these apps also reach Home Assistant through their own integration (W
 
 ## 🧹 Readings that arrive twice
 
-Apps share their readings with each other: Withings sends your weight to Apple Health, Google Health sends SpO₂ there too. Import Apple Health while Withings is linked, and the same weighing arrives twice. Local Health keeps one: a reading equal to another one from a different app, less than 5 minutes apart, is a copy and is not stored. For heart rate and other series, the same device reached through two apps keeps its most detailed hours. Two different devices measuring the same thing (your watch and your phone counting steps) are not copies: both are kept.
+Apps share their readings with each other: Withings sends your weight to Apple Health, Google Health sends SpO₂ there too. Import Apple Health while Withings is linked, and the same weighing arrives twice. Local Health keeps one: a reading equal to another one from a different app, less than 5 minutes apart, is a copy and is not stored. For heart rate and other series, the same device reached through two apps keeps its most detailed hours. Two different devices measuring the same thing (your watch and your phone counting steps) are not copies: both are kept, and **Settings** > **Your data** > **Order of sources** decides which one counts, the way the Apple Health app does.
 
 ---
 
-## 💾 Exporting your data
+## 💾 Your data
 
-In the panel, **Settings** > **Your data** > **Export**:
+In the panel, **Settings** > **Your data** > **Data**: download, restore, see what takes the space, compress the past, delete a person or everything. Local Health keeps everything by default; each of these actions is explained in [docs/data.md](docs/data.md). Download the database before any of them: they cannot be undone.
 
 - **Open format (CSV)**: a zip of CSV files for everyone or for one person, readable in any spreadsheet: `persons.csv`, `measurements.csv` and `samples.csv` (dense series such as heart rate, with the duration a sample was counted over when it has one). Values are in standard units, times in ISO 8601 UTC.
 - **Full backup (SQLite)**: a consistent copy of the whole database, history of corrections included. Home Assistant backups already include it.

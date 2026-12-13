@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
@@ -14,11 +16,12 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from .collector import Collector
 from .const import CONF_DISABLED, CONF_PANEL, DATABASE, DOMAIN, SIGNAL_UPDATED, SUBENTRY_DEVICE
 from .core.model import COUNTERS
-from .core.store import Store
+from .core.store import Store, put_restore
 from .devices.device import Device
 from .migrate import async_import_legacy, async_merge_import_duplicates
 from .panel import async_register_panel, async_remove_panel
 
+_LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -46,6 +49,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) -> bool:
     """Open the store, take over legacy devices, start devices and collection, show the panel."""
     tz = dt_util.get_default_time_zone()
+    if await hass.async_add_executor_job(put_restore, hass.config.path(DATABASE)):
+        _LOGGER.warning("Restored the database from a backup; the previous one is kept as health.db.bak")
     store = await hass.async_add_executor_job(Store, hass.config.path(DATABASE), tz)
     panel = entry.options.get(CONF_PANEL, True)
     entry.runtime_data = LocalHealthData(store, Collector(hass, store, announce=panel))

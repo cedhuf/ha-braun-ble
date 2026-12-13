@@ -208,13 +208,15 @@ night (`Store.conflicts`), and saves the order the person gives them.
 
 ### No data loss
 
-- **Every raw sample is kept** with its exact timestamp. Compression is lossless.
-  Rollups are added next to the raw data, never in its place.
+- **Every raw sample is kept** with its exact timestamp. Block encoding is
+  lossless. Rollups are added next to the raw data, never in its place, until
+  the user compresses the past (section 8).
 - **Each metric keeps its real precision.** Values are stored as integers in the
   metric's resolution, declared per series (bpm, %, ms as is; temperature in
   hundredths of a degree). Nothing is rounded silently to fit a narrower type.
 - **No automatic purge.** Deletion exists only as an explicit action (a wrong
-  reading, or "forget this person"), recorded in `changes`. Reattribution to
+  reading, recorded in `changes`; a whole person or everything, which also
+  removes what `changes` holds about them). Reattribution to
   another person is recorded the same way.
 - **Durability**: WAL mode, each block and each batch of measurements written in
   one transaction. The integration implements HA's backup hooks
@@ -342,9 +344,10 @@ other integration.
     temperature, sleeping wrist temperature and breathing disturbances become
     measurements, with `sourceName` and the model in `extra` (`app`, `device`);
   - steps, active energy, walking and running distance, floors and sleep are
-    also summed per day, app and model, and the daily row keeps the largest total
-    (iPhone and Watch count the same steps); the other apps stay in their
-    series; a night belongs to the day one wakes up;
+    also summed per day, app and model; the daily row keeps the largest total,
+    and is used only for days whose samples are gone, since day totals are
+    counted from the series by the priority (section 5); a night belongs to the
+    day one wakes up;
   - records repeated inside a correlation or a workout are skipped;
   - every other record type, workouts and activity summaries are counted, not
     stored: the counts go with the import result (`skipped`) and the panel
@@ -353,8 +356,8 @@ other integration.
     a full import, in 23 s.
   Sleep stages (core, deep, REM, awake, and in-bed time as `inbed`) of every
   app go to `sleep_stages` (person, night, origin, start, end, stage), replaced
-  per night and app on each import. Reading picks, per night, the app with
-  stages that slept longest; in-bed time is stored, not shown. Other record
+  per night and app on each import. Reading picks, per night, the best-ranked
+  source with stages (section 5); in-bed time is stored, not shown. Other record
   metadata (motion context and the like) is not kept.
   Imports before 0.2.1 did not read models: the migration renames their series
   and stages to `apple_health_legacy/<sourceName>`, and the next import
@@ -366,7 +369,7 @@ other integration.
   (`local_health/import/subscribe`) and are idempotent (deduplication by `id`).
   The last one is recorded in `settings` (`import_apple_health`: date, person,
   counts) and shown in the settings list. Readings that also come from an
-  integration are handled by the duplicate rules (section 5).
+  integration are dropped as copies or ranked by the priority (section 5).
 - **Export** (`transfer.py`, `GET /api/local_health/export`, admin only):
   - `format=csv`: a zip of `persons.csv`, `measurements.csv` and `samples.csv`,
     for everyone or one person, canonical units, times in ISO 8601 UTC. CSV
@@ -375,6 +378,28 @@ other integration.
     of CSV).
   - `format=sqlite`: a consistent copy through SQLite's backup API, taken while
     the store keeps running.
+- **Restore** (`POST /api/local_health/restore`, admin only): the body is
+  written next to the store as `health.db.restore.part`, checked
+  (`check_backup`: `quick_check`, a known `user_version`, the core tables) and
+  renamed `health.db.restore`; the entry then reloads, and setup swaps the
+  files before opening the store (`put_restore`), the current one, WAL
+  included, becoming `health.db.bak`. Migrations bring an older file up to
+  date as it opens.
+- **Data page** (`local_health/data`, `data/compress`, `data/delete`): size
+  per person, metric and origin (block bytes, and measurement rows at about
+  80 bytes besides their id and extra), the last year's growth, and two
+  reducing actions, each followed by `VACUUM`:
+  - compress (`Store.compress`): before a date, a day counter keeps one sample
+    per block, an amount summed from the first start to the last end, a
+    running total at its last state, so the hours it covered stay covered;
+    other series lose their blocks and keep `rollups_hour`; minute rollups go.
+    `compressed_before` is stored: `add_samples` ignores anything older, and
+    `refresh_totals` leaves the day totals before it as counted from the full
+    detail. Measured on ten years of one person: 2.5 s, 90 MB to 36 MB, no day
+    total changed;
+  - delete a person or everything; refused while a device subentry maps
+    readings to that person; the entry reloads after, since the collector and
+    sensors hold persons and links.
 
 ## 9. Panel
 

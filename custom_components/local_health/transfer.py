@@ -24,9 +24,9 @@ from homeassistant.helpers.dispatcher import (
     dispatcher_send,
 )
 
-from .const import DOMAIN, SIGNAL_UPDATED
+from .const import DATABASE, DOMAIN, SIGNAL_UPDATED
 from .core.model import COUNTERS
-from .core.store import Store
+from .core.store import Store, check_backup
 from .core import sources
 from .importers import apple_health
 
@@ -221,6 +221,41 @@ class ExportView(HomeAssistantView):
             return response
         finally:
             await hass.async_add_executor_job(os.unlink, path)
+
+
+class RestoreView(HomeAssistantView):
+    """POST /api/local_health/restore: a database downloaded from Local Health as the request body;
+    checked, then put in place when Local Health reloads, the current one kept as health.db.bak."""
+
+    url = "/api/local_health/restore"
+    name = "api:local_health:restore"
+
+    @require_admin
+    async def post(self, request: web.Request) -> web.Response:
+        hass = request.app[KEY_HASS]
+        entry = next(
+            (e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED), None
+        )
+        if entry is None:
+            return self.json_message("Local Health is not loaded", 503)
+        if hass.data.get(_JOB, {}).get("state") == "running":
+            return self.json_message("An import is running", 409)
+        target = hass.config.path(DATABASE) + ".restore"
+        part = target + ".part"
+        handle = await hass.async_add_executor_job(open, part, "wb")
+        try:
+            async for chunk in request.content.iter_chunked(_CHUNK):
+                await hass.async_add_executor_job(handle.write, chunk)
+        finally:
+            await hass.async_add_executor_job(handle.close)
+        try:
+            found = await hass.async_add_executor_job(check_backup, part)
+        except ValueError as err:
+            await hass.async_add_executor_job(os.unlink, part)
+            return self.json_message(str(err), 400)
+        await hass.async_add_executor_job(os.replace, part, target)
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.json(found)
 
 
 def _temp_path(name: str) -> str:

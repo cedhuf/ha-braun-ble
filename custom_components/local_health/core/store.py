@@ -1134,8 +1134,11 @@ class Store:
         return [[hour, amount] for hour, amount in sorted(buckets.items())]
 
     def refresh_totals(self, person_id: str, metric: str, days: Iterable[date] | None = None) -> None:
-        """Recount the day totals of a counter, for some local days or all that have samples."""
+        """Recount the day totals of a counter, for some local days or all that have samples. Days
+        before a compression keep the totals counted from their full detail."""
         with self._lock:
+            kept = self._db.execute("SELECT value FROM settings WHERE key = 'compressed_before'").fetchone()
+            frozen = int(kept[0]) if kept else 0
             if days is None:
                 hours = self._db.execute(
                     "SELECT DISTINCT b.hour FROM blocks b JOIN series s ON s.id = b.series_id"
@@ -1146,6 +1149,8 @@ class Store:
             for day in sorted(set(days)):
                 start = datetime.combine(day, datetime.min.time(), self._tz)
                 end = datetime.combine(day + timedelta(days=1), datetime.min.time(), self._tz)
+                if to_ms(start) < frozen:
+                    continue
                 _, given = self._counted(person_id, metric, to_ms(start), to_ms(end), series.HOUR_MS)
                 with self._transaction():
                     if given:
@@ -1189,8 +1194,13 @@ class Store:
             twins_sql = f"SELECT series_id, data FROM blocks WHERE hour = ? AND series_id IN ({marks})"
             copies = 0
             by_hour: dict[int, list[series.Span]] = {}
+            kept = self._db.execute("SELECT value FROM settings WHERE key = 'compressed_before'").fetchone()
+            # Before a compression's date only hourly totals are kept: a reimport adds nothing there.
+            compressed = int(kept[0]) if kept else 0
             for moment, value, *duration in samples:
                 ms = to_ms(moment)
+                if ms < compressed:
+                    continue
                 raw = series.to_raw(value, scale)
                 by_hour.setdefault(ms - ms % series.HOUR_MS, []).append(
                     (ms, raw, duration[0] if duration else 0)
@@ -1262,6 +1272,192 @@ class Store:
                 (series_id, to_ms(start), to_ms(end)),
             ).fetchall()
         return [{**dict(row), "bucket": from_ms(row["bucket"])} for row in rows]
+
+    # The store itself
+
+    def usage(self) -> dict[str, Any]:
+        """Size of the file and of what each person, measurement and source holds in it, and how
+        much the last year added."""
+        year_ago = to_ms(datetime.now(UTC) - timedelta(days=365))
+        row_size = "80 + length(id) + length(coalesce(extra, ''))"
+        with self._lock:
+            pages, size, free = (
+                self._db.execute(f"PRAGMA {p}").fetchone()[0]
+                for p in ("page_count", "page_size", "freelist_count")
+            )
+            parts: dict[tuple[str | None, str, str], dict[str, int]] = {}
+            for person, metric, source, data, recent in self._db.execute(
+                "SELECT s.person_id, s.metric, s.source, sum(length(b.data)) + 40 * count(*),"
+                " sum(CASE WHEN b.hour >= ? THEN length(b.data) + 40 ELSE 0 END)"
+                " FROM series s JOIN blocks b ON b.series_id = s.id GROUP BY s.id",
+                (year_ago,),
+            ):
+                part = parts.setdefault((person, metric, source), {"bytes": 0, "recent": 0, "rows": 0})
+                part["bytes"] += data
+                part["recent"] += recent
+            for person, metric, source, extra, rows, data, recent in self._db.execute(
+                # About 80 bytes a row besides its id and extra, measured on a real store.
+                f"SELECT person_id, metric, source, extra, count(*), sum({row_size}),"
+                f" sum(CASE WHEN measured_at >= ? THEN {row_size} ELSE 0 END)"
+                " FROM measurements GROUP BY person_id, metric, source, extra",
+                (year_ago,),
+            ):
+                part = parts.setdefault(
+                    (person, metric, duplicates.origin(source, extra)), {"bytes": 0, "recent": 0, "rows": 0}
+                )
+                part["bytes"] += data
+                part["recent"] += recent
+                part["rows"] += rows
+            compressed = self._db.execute(
+                "SELECT value FROM settings WHERE key = 'compressed_before'"
+            ).fetchone()
+        return {
+            "file": pages * size,
+            "free": free * size,
+            "compressed_before": int(compressed[0]) if compressed else None,
+            "parts": [
+                {"person_id": person, "metric": metric, "origin": origin, **part}
+                for (person, metric, origin), part in parts.items()
+            ],
+        }
+
+    def delete_person(self, person_id: str) -> None:
+        """Delete a person and everything recorded about them, change log included."""
+        with self._lock, self._transaction():
+            self._delete_person(person_id)
+
+    def delete_all(self) -> None:
+        """Delete every person and every reading; links to entities go too, settings stay."""
+        with self._lock, self._transaction():
+            for (person_id,) in self._db.execute("SELECT id FROM persons").fetchall():
+                self._delete_person(person_id)
+            self._delete_person(None)
+            self._db.execute("DELETE FROM changes")
+
+    def _delete_person(self, person_id: str | None) -> None:
+        ids = [r[0] for r in self._db.execute("SELECT id FROM series WHERE person_id IS ?", (person_id,))]
+        for table, column in (
+            ("rollups_minute", "series_id"),
+            ("rollups_hour", "series_id"),
+            ("blocks", "series_id"),
+        ):
+            self._db.executemany(f"DELETE FROM {table} WHERE {column} = ?", [(i,) for i in ids])
+        for table in ("series", "measurements", "sleep_stages", "day_totals", "links"):
+            self._db.execute(f"DELETE FROM {table} WHERE person_id IS ?", (person_id,))
+        if person_id is not None:
+            self._db.execute("DELETE FROM settings WHERE key = ?", (f"order:{person_id}",))
+            # Ids are random hex: a match in the log is about this person.
+            pattern = f"%{person_id}%"
+            self._db.execute(
+                "DELETE FROM changes WHERE target LIKE ? OR before LIKE ? OR after LIKE ?", (pattern,) * 3
+            )
+            self._db.execute("DELETE FROM persons WHERE id = ?", (person_id,))
+
+    def compress(self, before: datetime, apply: bool = False) -> dict[str, int]:
+        """Before a date, keep the hourly summaries of dense series and drop the samples: a day
+        counter keeps one sample per hour and source, other series only their hourly rollups; day
+        totals stay as counted, and a later order applies only after the date.
+        Returns the bytes of samples it frees; changes nothing unless apply."""
+        cutoff = to_ms(before)
+        cutoff -= cutoff % series.HOUR_MS
+        with self._lock:
+            freed = self._db.execute(
+                "SELECT coalesce(sum(length(data)), 0), count(*) FROM blocks WHERE hour < ?", (cutoff,)
+            ).fetchone()
+            minutes = self._db.execute(
+                "SELECT count(*) FROM rollups_minute WHERE bucket < ?", (cutoff,)
+            ).fetchone()[0]
+            if not apply:
+                return {"bytes": freed[0] + 40 * (freed[1] + minutes), "hours": freed[1]}
+            with self._transaction():
+                for series_id, metric, person_id, origin in self._db.execute(
+                    "SELECT id, metric, person_id, source FROM series"
+                ).fetchall():
+                    rows = self._db.execute(
+                        "SELECT hour, data FROM blocks WHERE series_id = ? AND hour < ?", (series_id, cutoff)
+                    ).fetchall()
+                    if not rows:
+                        continue
+                    self._db.execute(
+                        "DELETE FROM blocks WHERE series_id = ? AND hour < ?", (series_id, cutoff)
+                    )
+                    if metric not in COUNTERS:
+                        continue
+                    # Days count samples by where they start: one sample per block keeps them.
+                    # A running total keeps its last state of the hour, an amount its sum.
+                    amounts = priority.is_amounts(origin)
+                    hourly = []
+                    for hour, data in rows:
+                        spans = series.decode_spans(data)
+                        if amounts:
+                            # From the first start to the last end: the hours it covers stay covered.
+                            first, last = spans[0][0], max(ms + d for ms, _, d in spans)
+                            hourly.append(
+                                (first, sum(raw for _, raw, _ in spans), min(last - first, 2**31 - 1))
+                            )
+                        else:
+                            hourly.append((spans[-1][0], spans[-1][1], 0))
+                    self._db.executemany(
+                        "INSERT INTO blocks VALUES (?, ?, ?)",
+                        [
+                            (series_id, h, series.encode([(ms, raw, d)]))
+                            for (h, _), (ms, raw, d) in zip(rows, hourly)
+                        ],
+                    )
+                self._db.execute("DELETE FROM rollups_minute WHERE bucket < ?", (cutoff,))
+                kept = self._db.execute(
+                    "SELECT value FROM settings WHERE key = 'compressed_before'"
+                ).fetchone()
+                self._db.execute(
+                    "INSERT OR REPLACE INTO settings VALUES ('compressed_before', ?)",
+                    (str(max(cutoff, int(kept[0]) if kept else 0)),),
+                )
+                self._log("compress", str(cutoff), None, {"hours": freed[1]})
+        return {"bytes": freed[0] + 40 * (freed[1] + minutes), "hours": freed[1]}
+
+    def vacuum(self) -> None:
+        """Give the space freed by deletions back to the disk."""
+        with self._lock:
+            self._db.execute("VACUUM")
+
+
+def check_backup(path: Path | str) -> dict[str, Any]:
+    """What a downloaded database holds, or ValueError if it is not one Local Health can open."""
+    try:
+        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    except sqlite3.Error as err:
+        raise ValueError(f"not a database: {err}") from err
+    try:
+        if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            raise ValueError("the database is damaged")
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if not 1 <= version <= len(_MIGRATIONS):
+            raise ValueError(f"not a Local Health database of a known version ({version})")
+        persons = [r[0] for r in db.execute("SELECT name FROM persons ORDER BY name")]
+        readings = db.execute("SELECT count(*) FROM measurements").fetchone()[0]
+        hours = db.execute("SELECT count(*) FROM blocks").fetchone()[0]
+    except sqlite3.DatabaseError as err:
+        raise ValueError(f"not a Local Health database: {err}") from err
+    finally:
+        db.close()
+    return {"version": version, "persons": persons, "readings": readings, "hours": hours}
+
+
+def put_restore(path: Path | str) -> bool:
+    """Put a checked backup waiting at path + ".restore" in place of the database, keeping the
+    current one as ".bak"; the store must be closed. Returns whether there was one."""
+    path = Path(path)
+    waiting = path.with_name(path.name + ".restore")
+    if not waiting.exists():
+        return False
+    for suffix in ("", "-wal", "-shm"):
+        current = path.with_name(path.name + suffix)
+        if current.exists():
+            current.replace(path.with_name(path.name + ".bak" + suffix))
+        elif suffix:
+            path.with_name(path.name + ".bak" + suffix).unlink(missing_ok=True)
+    waiting.replace(path)
+    return True
 
 
 def _measurement(row: sqlite3.Row) -> Measurement:

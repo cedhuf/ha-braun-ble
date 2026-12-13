@@ -26,7 +26,9 @@ XML = f"""<?xml version="1.0" encoding="UTF-8"?>
 
 def test_apple_device_and_families():
     assert sources.apple_device(WATCH.replace("&lt;", "<").replace("&gt;", ">")) == ("Apple Inc.", "Watch")
-    assert sources.apple_device("<<HKDevice: 0x4, name:AirPods, manufacturer:Apple Inc., model:0x2002>>") is None
+    assert (
+        sources.apple_device("<<HKDevice: 0x4, name:AirPods, manufacturer:Apple Inc., model:0x2002>>") is None
+    )
     assert sources.family_of("Apple Inc.", "Watch") == "Apple Watch"
     assert sources.family_of("Withings", "Withings Scale") == "Withings Scale"
     assert sources.kind_of_device("iPhone") == sources.PHONE
@@ -73,7 +75,9 @@ def test_legacy_apple_series_are_replaced_within_the_new_import(tmp_path):
     store = Store(db)
     person = store.add_person("A")
     old = store.series_id(person, "heart_rate", "apple_health/Watch")
-    store.add_samples(old, [(datetime(2020, 1, 1, 10, tzinfo=UTC), 60), (datetime(2025, 1, 1, 10, tzinfo=UTC), 61)])
+    store.add_samples(
+        old, [(datetime(2020, 1, 1, 10, tzinfo=UTC), 60), (datetime(2025, 1, 1, 10, tzinfo=UTC), 61)]
+    )
     store.put_sleep(person, "2025-01-02", "apple_health/Watch", [(1, 2, "core")])
     store.close()
     # Reopen as the previous schema had left it, then migrate.
@@ -94,7 +98,11 @@ def test_legacy_apple_series_are_replaced_within_the_new_import(tmp_path):
     new = store.series_id(person, "heart_rate", "apple_health/Watch")
     store.add_samples(new, [(datetime(2025, 1, 1, 10, 5, tzinfo=UTC), 62)])
     assert len(store.samples(old, datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 1, 2, tzinfo=UTC))) == 1
-    store.drop_legacy(person, "apple_health", ["Watch"], datetime(2024, 6, 1, tzinfo=UTC), datetime(2025, 6, 1, tzinfo=UTC))
+    store.drop_legacy(
+        person, "apple_health", ["Watch"], datetime(2024, 6, 1, tzinfo=UTC), datetime(2025, 6, 1, tzinfo=UTC)
+    )
     # The 2020 sample was outside the new export: it stays.
-    assert [v for _, v in store.samples(old, datetime(2019, 1, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC))] == [60]
+    assert [
+        v for _, v in store.samples(old, datetime(2019, 1, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC))
+    ] == [60]
     assert store.sleep(person, "2000-01-01") == []
