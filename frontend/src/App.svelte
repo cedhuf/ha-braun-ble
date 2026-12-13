@@ -74,6 +74,7 @@
     const ask = (type) => conn.sendMessagePromise({ type });
     return Promise.all([ask("local_health/overview"), ask("local_health/sources"), ask("local_health/devices")])
       .then(([o, s, d]) => {
+        Object.assign(NAMES, o.names);
         overview = o;
         sources = s;
         devices = d;

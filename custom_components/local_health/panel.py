@@ -14,11 +14,13 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.loader import Integration, async_get_integrations
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_DISABLED, CONF_PEOPLE, DOMAIN, SIGNAL_UPDATED, SUBENTRY_DEVICE
 from .core.model import METRICS
+from .devices import PROFILES
 from .core.sources import KINDS
 from .core.store import to_ms
 from .core.series import HOUR_MS
@@ -127,8 +129,17 @@ async def ws_overview(
             "onboarded": onboarded,
             "imports": {"apple_health": json.loads(imported) if imported else None},
             "dismissed": json.loads(dismissed) if dismissed else [],
+            "names": await _source_names(hass),
         },
     )
+
+
+async def _source_names(hass: HomeAssistant) -> dict[str, str]:
+    """Readable names of the origins without a path: HA integrations, and Local Health's drivers."""
+    domains = {e.domain for e in hass.config_entries.async_entries()}
+    integrations = await async_get_integrations(hass, domains)
+    names = {d: i.name for d, i in integrations.items() if isinstance(i, Integration)}
+    return names | {p.manufacturer.lower(): p.manufacturer for p in PROFILES.values()}
 
 
 @websocket_api.websocket_command(

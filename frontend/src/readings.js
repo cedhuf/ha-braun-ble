@@ -159,7 +159,8 @@ export function household(hass, persons) {
   return people.sort((a, b) => b.isMe - a.isMe || a.name.localeCompare(b.name));
 }
 
-export const SOURCE_NAMES = { braun: "Braun", withings: "Withings", google_health: "Google Health", fitbit: "Fitbit", garmin_connect: "Garmin" };
+/** Names of integrations and drivers by origin, filled from HA when the panel loads. */
+export const SOURCE_NAMES = {};
 
 /** Icon name and colour of each row, shared by every page. */
 export const LOOKS = {
