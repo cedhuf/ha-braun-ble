@@ -19,7 +19,8 @@
   const todayKey = $derived(localDay(now));
   let date = $state(null);
   const shownDate = $derived(date ?? todayKey);
-  let today = $state(null);
+  const isToday = $derived(shownDate === todayKey);
+  // The chosen day drives the whole page: band, sentence, score and the day's detail.
   let day = $state(null);
 
 
@@ -50,16 +51,11 @@
   $effect(() => {
     latest;
     const id = person.storeId;
-    const key = todayKey;
     const selected = shownDate;
     if (!id) return;
-    ws({ type: "local_health/day", person_id: id, date: key })
-      .then((d) => {
-        today = d;
-        if (selected === key) day = d;
-      })
-      .catch(() => (today ??= { readings: [], means: {} }));
-    if (selected !== key) ws({ type: "local_health/day", person_id: id, date: selected }).then((d) => (day = d));
+    ws({ type: "local_health/day", person_id: id, date: selected })
+      .then((d) => selected === shownDate && (day = d))
+      .catch(() => (day ??= { readings: [], means: {} }));
   });
 
   function shift(step) {
@@ -67,12 +63,12 @@
     const next = localDay(new Date(y, m - 1, d + step));
     date = next >= todayKey ? null : next;
   }
-  const dateLabel = $derived.by(() => {
-    if (shownDate === todayKey) return t("today");
+  const longDate = $derived.by(() => {
     const [y, m, d] = shownDate.split("-").map(Number);
     const text = new Date(y, m - 1, d).toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" });
     return text.charAt(0).toUpperCase() + text.slice(1);
   });
+  const dateLabel = $derived(isToday ? t("today") : longDate);
 
   function save(next) {
     layout = next;
@@ -97,9 +93,17 @@
   const stagesSource = $derived(sources.find((s) => s.entities.some((e) => STAGE_METRICS.includes(e.metric) && !e.person_id)));
   const stagesHint = $derived(stagesSource && t("stagesAvailable", { source: SOURCE_NAMES[stagesSource.domain] ?? stagesSource.title }));
 
-  // The personal band: today in one sentence, last night's score, today against the week.
-  const todayValue = (metric) => today?.readings.findLast((r) => r.metric === metric)?.value ?? null;
-  const latestOf = (metric) => latest.find((r) => r.person_id === person.storeId && r.metric === metric);
+  // The personal band: the day in one sentence, its night's score, the day against the week before.
+  const todayValue = (metric) => day?.readings.findLast((r) => r.metric === metric)?.value ?? null;
+  // Today, the latest reading of the last days; another day, that day's own.
+  const latestOf = (metric) => {
+    if (!isToday) {
+      const r = day?.readings.findLast((r) => r.metric === metric);
+      return r && { value: r.value, measured_at: new Date(r.measured_at).toISOString() };
+    }
+    return latest.find((r) => r.person_id === person.storeId && r.metric === metric);
+  };
+  const ref = $derived(isToday ? now : Date.parse(latestOf("blood_pressure_systolic")?.measured_at ?? 0) || now);
 
   const sentence = $derived.by(() => {
     const parts = [];
@@ -109,19 +113,19 @@
       parts.push(t(sleep >= 420 ? "sumNightGood" : sleep < 360 ? "sumNightShort" : "sumNight", { d }));
     }
     const steps = todayValue("steps");
-    const usual = today?.means.steps;
+    const usual = day?.means.steps;
     if (steps != null && usual) {
       if (steps >= usual * 1.1) parts.push(t("sumMoreActive"));
-      else if (steps <= usual * 0.9 && new Date(now).getHours() >= 20) parts.push(t("sumLessActive"));
+      else if (steps <= usual * 0.9 && (!isToday || new Date(now).getHours() >= 20)) parts.push(t("sumLessActive"));
     }
     const sys = latestOf("blood_pressure_systolic");
     const dia = latestOf("blood_pressure_diastolic");
-    if (sys && dia && now - Date.parse(sys.measured_at) < 7 * 86400000) {
-      const bp = status(rowOf("blood_pressure_systolic"), [sys.value, dia.value], Date.parse(sys.measured_at), now);
+    if (sys && dia && ref - Date.parse(sys.measured_at) < 7 * 86400000) {
+      const bp = status(rowOf("blood_pressure_systolic"), [sys.value, dia.value], Date.parse(sys.measured_at), ref);
       if (bp) parts.push(t("sumPressure", { status: t(bp.key).toLowerCase() }));
     }
     const temp = latestOf("body_temperature");
-    if (temp && temp.value >= 38 && now - Date.parse(temp.measured_at) < 86400000) {
+    if (temp && temp.value >= 38 && (!isToday || now - Date.parse(temp.measured_at) < 86400000)) {
       parts.push(t("sumFever", { value: formatValues(rowOf("body_temperature"), [temp.value], lang) }));
     }
     if (!parts.length) return t("sumNothing");
@@ -151,7 +155,7 @@
     PILLS.map((metric) => {
       const value = todayValue(metric);
       if (value == null) return null;
-      const mean = today?.means[metric];
+      const mean = day?.means[metric];
       let change = null;
       if (mean) {
         const c = (value - mean) / mean;
@@ -160,10 +164,6 @@
       return { metric, row: rowOf(metric), value, change };
     }).filter(Boolean),
   );
-  const longToday = $derived.by(() => {
-    const text = new Date(now).toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" });
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  });
   const R = 42;
   const C = 2 * Math.PI * R;
 </script>
@@ -176,7 +176,7 @@
         <Avatar {person} size={48} />
         <div>
           <h1>{person.name}{#if person.isMe}<span class="you">{t("you")}</span>{/if}</h1>
-          <p class="date">{longToday}</p>
+          <p class="date">{longDate}</p>
         </div>
       </div>
       {#if rows.length}<p class="line">{sentence}</p>{/if}
@@ -213,7 +213,7 @@
   </div>
   {#if pills.length}
     <div class="today">
-      <h2>{t("today")}</h2>
+      <h2>{dateLabel}</h2>
       {#each pills as pill (pill.metric)}
         <div class="pill">
           <Icon row={pill.row} />
@@ -267,21 +267,21 @@
   </div>
 {/snippet}
 
-<!-- Shown once today is loaded: its column decides the band's layout, which would otherwise jump. -->
-{#if !person.storeId || today}
+<!-- Shown once the day is loaded: its column decides the band's layout, which would otherwise jump. -->
+{#if !person.storeId || day}
+{#if rows.length}
+  <div class="daynav">
+    <button aria-label={t("previousDay")} title={t("previousDay")} onclick={() => shift(-1)}><svg viewBox="0 0 24 24"><path d={mdiChevronLeft} /></svg></button>
+    <span>{dateLabel}</span>
+    <button aria-label={t("nextDay")} title={t("nextDay")} disabled={isToday} onclick={() => shift(1)}><svg viewBox="0 0 24 24"><path d={mdiChevronRight} /></svg></button>
+  </div>
+{/if}
 {@render hero()}
 {#if rows.length}
   {#if !editing}
     <section>
-      <header class="section">
-        <h2>{t("sectionDay")}</h2>
-        <div class="daynav">
-          <button aria-label={t("previousDay")} title={t("previousDay")} onclick={() => shift(-1)}><svg viewBox="0 0 24 24"><path d={mdiChevronLeft} /></svg></button>
-          <span>{dateLabel}</span>
-          <button aria-label={t("nextDay")} title={t("nextDay")} disabled={shownDate === todayKey} onclick={() => shift(1)}><svg viewBox="0 0 24 24"><path d={mdiChevronRight} /></svg></button>
-        </div>
-      </header>
-      {#if day}<DayView {day} hint={stagesHint} {t} {lang} {onOpen} />{/if}
+      <header class="section"><h2>{t("sectionDay")}</h2></header>
+      <DayView {day} hint={stagesHint} {t} {lang} {onOpen} />
     </section>
   {/if}
 
@@ -580,8 +580,12 @@
   .section :global(.ranges) {
     margin: 0;
   }
+  /* A fixed width: the arrows stay put whatever the date's length. */
   .daynav {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto 13.5rem auto;
+    width: fit-content;
+    margin: 4px 0 12px auto;
     align-items: center;
     gap: 4px;
     padding: 3px;
@@ -590,8 +594,10 @@
     box-shadow: var(--lh-shadow);
   }
   .daynav span {
-    min-width: 8.5rem;
+    overflow: hidden;
     padding: 0 4px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-size: 0.9375rem;
     font-weight: 500;
     text-align: center;
