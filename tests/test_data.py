@@ -69,6 +69,7 @@ def test_compress_keeps_the_day_and_the_hour(tmp_path):
     preview = store.compress(DAY + timedelta(days=1))
     assert preview["bytes"] > 0 and store.usage()["compressed_before"] is None
     store.compress(DAY + timedelta(days=1), apply=True)
+    assert store.compress(DAY + timedelta(days=1)) == {"bytes": 0, "hours": 0}
     assert store.points(a, ["steps"], None)["steps"] == before == [[int(DAY.timestamp() * 1000), 650.0]]
     assert store.hours(a, "heart_rate", None, 10) == hours
     # A reimport of what was compressed adds nothing back.

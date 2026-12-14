@@ -180,11 +180,14 @@ class DataAdmin:
         cutoff = to_ms(before)
         cutoff -= cutoff % series.HOUR_MS
         with self._lock:
+            # Hours before an earlier compression hold only what it kept.
+            done = self._compressed_before()
             freed = self._db.execute(
-                "SELECT coalesce(sum(length(data)), 0), count(*) FROM blocks WHERE hour < ?", (cutoff,)
+                "SELECT coalesce(sum(length(data)), 0), count(*) FROM blocks WHERE hour >= ? AND hour < ?",
+                (done, cutoff),
             ).fetchone()
             minutes = self._db.execute(
-                "SELECT count(*) FROM rollups_minute WHERE bucket < ?", (cutoff,)
+                "SELECT count(*) FROM rollups_minute WHERE bucket >= ? AND bucket < ?", (done, cutoff)
             ).fetchone()[0]
             if not apply:
                 return {"bytes": freed[0] + 40 * (freed[1] + minutes), "hours": freed[1]}
@@ -193,12 +196,14 @@ class DataAdmin:
                     "SELECT id, metric, running_total FROM series"
                 ).fetchall():
                     rows = self._db.execute(
-                        "SELECT hour, data FROM blocks WHERE series_id = ? AND hour < ?", (series_id, cutoff)
+                        "SELECT hour, data FROM blocks WHERE series_id = ? AND hour >= ? AND hour < ?",
+                        (series_id, done, cutoff),
                     ).fetchall()
                     if not rows:
                         continue
                     self._db.execute(
-                        "DELETE FROM blocks WHERE series_id = ? AND hour < ?", (series_id, cutoff)
+                        "DELETE FROM blocks WHERE series_id = ? AND hour >= ? AND hour < ?",
+                        (series_id, done, cutoff),
                     )
                     if metric not in COUNTERS:
                         continue
@@ -225,7 +230,7 @@ class DataAdmin:
                 self._db.execute("DELETE FROM rollups_minute WHERE bucket < ?", (cutoff,))
                 self._db.execute(
                     "INSERT OR REPLACE INTO settings VALUES ('compressed_before', ?)",
-                    (str(max(cutoff, self._compressed_before())),),
+                    (str(max(cutoff, done)),),
                 )
                 self._log("compress", str(cutoff), None, {"hours": freed[1]})
         return {"bytes": freed[0] + 40 * (freed[1] + minutes), "hours": freed[1]}
