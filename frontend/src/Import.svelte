@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { metricLabel } from "./readings.js";
 
-  let { hass, people, lang, t, onChanged } = $props();
+  let { hass, people, format, lang, t, onChanged } = $props();
 
   let personKey = $state(people.find((p) => p.isMe)?.key ?? people[0]?.key);
   let file = $state(null);
@@ -16,7 +16,7 @@
   onMount(() => {
     const unsubscribe = hass.connection.subscribeMessage(
       (job) => {
-        if (!job || (!started && job.state !== "running")) return;
+        if (!job || job.format !== format || (!started && job.state !== "running")) return;
         status =
           job.state === "running"
             ? { phase: "reading", progress: job.progress }
@@ -38,7 +38,7 @@
     status = { phase: "sending", progress: 0 };
     // XMLHttpRequest, not fetch: only it reports upload progress.
     const request = new XMLHttpRequest();
-    request.open("POST", `/api/local_health/import?${query}`);
+    request.open("POST", `/api/local_health/import?format=${format}&${query}`);
     request.setRequestHeader("Authorization", `Bearer ${hass.auth.data.access_token}`);
     request.upload.onprogress = (e) => (status = { phase: "sending", progress: e.loaded / e.total });
     request.onload = () => {
@@ -56,9 +56,9 @@
 </script>
 
 <section class="lh-card">
-  <p>{t("importIntro")}</p>
-  <p>{t("importHow")}</p>
-  <p class="muted">{t("importWhat")}</p>
+  <p>{t(`importIntro_${format}`)}</p>
+  <p>{t(`importHow_${format}`)}</p>
+  <p class="muted">{t(`importWhat_${format}`)}</p>
 
   <div class="fields">
     <label>
@@ -70,7 +70,7 @@
       </select>
     </label>
     <label>
-      <span>{t("importFile")}</span>
+      <span>{t(`importFile_${format}`)}</span>
       <input type="file" accept=".zip,application/zip" disabled={busy} onchange={(e) => (file = e.currentTarget.files[0] ?? null)} />
     </label>
   </div>

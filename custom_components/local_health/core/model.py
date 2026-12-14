@@ -56,6 +56,9 @@ METRICS: dict[str, Metric] = {
     "sleep_light": Metric("min", daily=True),
     "sleep_awake": Metric("min", daily=True),
     "sleep_score": Metric("points", daily=True),
+    "readiness": Metric("points", daily=True),
+    # Google's cardio load: the day's effort on the heart, summed over its minutes.
+    "cardio_load": Metric("load", 10, daily=True),
     "apnea_hypopnea_index": Metric("/h", 10, daily=True),
     "skin_temperature": Metric("°C", 100),
     "body_water": Metric("kg", 1000),

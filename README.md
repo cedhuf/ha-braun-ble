@@ -18,7 +18,7 @@ Sick of vendor apps that are bad or no longer maintained? Of handing your vitals
 - **Its own devices**, read over local Bluetooth: Braun ThermoScan and ExactFit, with more to come.
 - **Your other health integrations** (Withings, Google Health and others): link their sensors and every value is kept, instead of what the recorder still holds.
 - **A sidebar panel**: the whole family on one board, a page per person with a chart for each measurement, readings to attribute. It can be turned off in the integration's options.
-- **Your data, in and out**: import years of history from Apple Health, with readings that arrive twice through two apps kept once, export everything as CSV or as the whole database.
+- **Your data, in and out**: import years of history from Apple Health or Google Health (Fitbit), with readings that arrive twice through two apps kept once, export everything as CSV or as the whole database.
 
 Integrations Local Health recognises today are Withings and Google Health, plus weight and heart rate sensors from any integration: see [docs/sources](docs/sources/README.md), one page per source with what is kept and what is not yet. To add another one, open an issue first, the page explains why.
 
@@ -105,6 +105,12 @@ Tap a chart to open that measurement: a larger chart with the lowest, average an
 On the iPhone, open **Health**, tap your picture, then **Export All Health Data**, and keep the zip. In the panel, open **Settings** > **Imported files** > **Apple Health**, choose the person and the file, then **Import**. It runs in the background and shows its progress; the settings page then shows the date of the last import.
 
 Imported: heart rate, resting heart rate, walking heart rate, HRV, SpO₂, respiratory rate, weight, body fat, lean body mass, BMI, height, VO₂ max, blood pressure, body temperature, wrist temperature and breathing disturbances during sleep, steps, active energy, walking and running distance and floors climbed (every sample, so a day reads hour by hour), and sleep per night with the stages of every app, in-bed time included. Everything else in the export (walking speed and steadiness, sound exposure, workouts, activity rings...) is left out, and the import page lists it with counts; open an issue if one of them matters to you ([full list](docs/sources/apple-health.md)). Importing the same file again adds nothing twice, so a newer export with your whole history only brings what is new; steps and sleep are recomputed from it. A reading edited in the Health app after an import comes back as a new one, next to the old value. Imported data is not added to Home Assistant's long-term statistics yet.
+
+## 📥 Importing Google Health (Fitbit)
+
+On takeout.google.com, select only your Google Health (Fitbit) data and export it as a zip. In the panel, open **Settings** > **Imported files** > **Google Health**, choose the person and the file, then **Import**.
+
+Imported: heart rate, SpO₂, skin temperature and HRV (every sample), steps, distance, floors and active energy per minute, resting heart rate, readiness, cardio load, respiratory rate, weight, height, temperature, wrist temperature at night, active minutes and active zone minutes, total energy on the days a tracker measured, and sleep per night with its stages and score ([full list](docs/sources/google-takeout.md)). What Apple Health passed on to Google Health comes along, as sources of their own. Measured on a real export (six months of Fitbit Air, 6.6 million heart rate samples): 28 s.
 
 If some of these apps also reach Home Assistant through their own integration (Withings, Google Health), see the next section.
 

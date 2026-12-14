@@ -27,10 +27,10 @@ from homeassistant.helpers.dispatcher import (
 from .const import DATABASE, DOMAIN, SIGNAL_UPDATED
 from .core.admin import check_backup
 from .core.store import Store
-from .importers import apple_health
+from .importers import apple_health, google_takeout
 
 # Format name: its importer, with load(store, path, person_id, progress, counts) -> skipped.
-IMPORTERS = {apple_health.SOURCE: apple_health}
+IMPORTERS = {apple_health.SOURCE: apple_health, google_takeout.SOURCE: google_takeout}
 
 _LOGGER = logging.getLogger(__name__)
 SIGNAL_IMPORT = f"{DOMAIN}_import"

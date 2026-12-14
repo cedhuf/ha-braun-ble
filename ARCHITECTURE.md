@@ -35,7 +35,7 @@ custom_components/local_health/
     sources.py     what measured a reading: family and kind of each origin
     duplicates.py  what makes two readings the same
   collector.py     links and collects entities of other integrations
-  importers/       apple_health.py
+  importers/       apple_health.py, google_takeout.py
   transfer.py      imports run in the background, export (CSV, SQLite)
   panel.py         serves the panel and its websocket API
   devices/         first-party drivers (section 7)
@@ -371,12 +371,27 @@ other integration.
   Imports before 0.2.1 did not read models: the migration renames their series
   and stages to `apple_health_legacy/<sourceName>`, and the next import
   removes them within the span it covers again.
-- **Upload**: the panel posts the raw zip to `/api/local_health/import` (admin
-  only), streamed to a temporary file. HA's `file_upload` is not used: it caps
+- **Google Health** (`importers/google_takeout.py`): a Google Takeout zip,
+  one folder of monthly CSV files per data type, read without unzipping. Every
+  row names its data source, which becomes the origin `google_takeout/<data
+  source>`; the importer records its family and kind before the first sample,
+  so series of one family share hours from the start: a tracker is a device
+  (`Google <name>`), the Google Health app counts as the tracker when only one
+  is paired (`PairedDevices.csv`), `<name> Health Kit` is a relay from Apple
+  Health (an app, or the phone for `Phone`). Heart rate, SpO₂, skin
+  temperature, HRV and the counters go to series (a counter row is a minute);
+  relayed spot readings go to measurements, where copies are caught; daily
+  files, per-minute amounts summed per local day and sleep (newest algorithm
+  per night) go to daily rows and `sleep_stages`. Calories days whose minutes
+  are all alike are basal-rate filler and are dropped. Every other CSV is
+  counted by lines. Measured on a real export: 28 s, the same with a reimport.
+- **Upload**: the panel posts the raw zip to `/api/local_health/import?format=`
+  (`apple_health` or `google_takeout`, admin only), streamed to a temporary
+  file. HA's `file_upload` is not used: it caps
   files at 100 MB and a Takeout export is several hundred.
 - Imports run as a background job with progress in the panel
   (`local_health/import/subscribe`) and are idempotent (deduplication by `id`).
-  The last one is recorded in `settings` (`import_apple_health`: date, person,
+  The last one is recorded in `settings` (`import_<format>`: date, person,
   counts) and shown in the settings list. Readings that also come from an
   integration are dropped as copies or ranked by the priority (section 5).
 - **Export** (`transfer.py`, `GET /api/local_health/export`, admin only):
@@ -451,7 +466,7 @@ other integration.
 - **Settings** (admins), short lists that each open their own page:
   - *Integrations*: the sensors to link, per integration.
   - *Devices*: details, people and phones, pairing a new one.
-  - *Imported files*: Apple Health, with the date of the last import.
+  - *Imported files*: Apple Health and Google Health, each with the date of its last import.
   - *Your data*: export (CSV or SQLite).
 
 ### What HA allows for a custom panel

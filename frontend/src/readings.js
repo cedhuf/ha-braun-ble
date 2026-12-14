@@ -29,6 +29,8 @@ export const ROWS = [
   { key: "floors", metrics: ["floors"], digits: 0, unit: "", daily: true },
   { key: "sleep_session", metrics: ["sleep_session"], duration: true, daily: true },
   { key: "sleep_score", metrics: ["sleep_score"], digits: 0, unit: "", daily: true },
+  { key: "readiness", metrics: ["readiness"], digits: 0, unit: "", daily: true },
+  { key: "cardio_load", metrics: ["cardio_load"], digits: 0, unit: "", daily: true },
   { key: "skin_temperature", metrics: ["skin_temperature"], digits: 1, unit: "°C" },
   { key: "body_water", metrics: ["body_water"], digits: 1, unit: "kg" },
   { key: "extracellular_water", metrics: ["extracellular_water"], digits: 1, unit: "kg" },
@@ -79,6 +81,9 @@ export const ROWS = [
   { key: "sodium", metrics: ["sodium"], digits: 1, unit: "g", daily: true },
 ];
 
+// File formats that can be imported, and the name of each.
+export const IMPORTS = { apple_health: "appleHealth", google_takeout: "googleHealth" };
+
 /** The board row a metric belongs to. */
 export const rowOf = (metric) => ROWS.find((row) => row.metrics.includes(metric));
 
@@ -90,7 +95,7 @@ export const metricLabel = (metric, t) =>
 export function originLabel(origin, t) {
   const cut = origin.indexOf("/");
   const source = cut < 0 ? origin : origin.slice(0, cut);
-  const name = source.startsWith("apple_health") ? t("appleHealth") : (SOURCE_NAMES[source] ?? source);
+  const name = source.startsWith("apple_health") ? t("appleHealth") : source === "google_takeout" ? t(IMPORTS.google_takeout) : (SOURCE_NAMES[source] ?? source);
   return cut < 0 ? name : `${name} (${origin.slice(cut + 1).replace("/", ", ")})`;
 }
 
@@ -169,6 +174,8 @@ export const LOOKS = {
   pulse: ["heart", "pink"],
   heart_rate: ["heart", "pink"],
   resting_heart_rate: ["heart", "pink"],
+  readiness: ["pulse", "green"],
+  cardio_load: ["heart", "orange"],
   spo2: ["water", "blue"],
   respiratory_rate: ["lungs", "cyan"],
   hrv_rmssd: ["pulse", "pink"],
@@ -341,9 +348,9 @@ export const USER_DATA = "local_health";
 
 /** Themes of the trends, each row in one; a group's first row in the chosen order gets the large card. */
 export const GROUPS = [
-  { key: "heart", rows: ["blood_pressure", "resting_heart_rate", "hrv_rmssd", "hrv_sdnn", "pulse", "heart_rate", "walking_heart_rate", "pulse_wave_velocity"] },
+  { key: "heart", rows: ["blood_pressure", "resting_heart_rate", "readiness", "hrv_rmssd", "hrv_sdnn", "pulse", "heart_rate", "walking_heart_rate", "pulse_wave_velocity"] },
   { key: "body", rows: ["weight", "body_fat", "lean_body_mass", "fat_mass", "muscle_mass", "bone_mass", "bmi", "height", "vo2_max", "body_water", "extracellular_water", "intracellular_water", "visceral_fat", "vascular_age", "metabolic_age", "basal_metabolic_rate", "electrodermal_activity", "electrodermal_activity_left", "electrodermal_activity_right"] },
-  { key: "activity", rows: ["steps", "active_energy", "distance", "floors", "total_energy", "elevation", "activity_active", "activity_light", "activity_moderate", "activity_vigorous", "sedentary", "zone_minutes", "zone_fat_burn", "zone_cardio", "zone_peak"] },
+  { key: "activity", rows: ["steps", "active_energy", "distance", "floors", "total_energy", "elevation", "activity_active", "activity_light", "activity_moderate", "activity_vigorous", "sedentary", "zone_minutes", "zone_fat_burn", "zone_cardio", "zone_peak", "cardio_load"] },
   { key: "sleep", rows: ["sleep_session", "sleep_score", "sleep_in_bed", "sleep_latency", "sleep_after_wake", "sleep_efficiency", "sleep_wake_count", "sleep_out_of_bed_count", "sleep_rem_count", "sleep_heart_rate", "sleep_heart_rate_min", "sleep_heart_rate_max", "sleep_hrv_start", "sleep_hrv_end", "apnea_hypopnea_index", "breathing_disturbances", "breathing_intensity", "respiratory_rate_min", "respiratory_rate_max", "snoring", "snoring_episodes"] },
   { key: "breath", rows: ["spo2", "respiratory_rate", "temperature", "wrist_temperature", "skin_temperature"] },
   { key: "nutrition", rows: ["water_intake", "energy_intake", "fat_energy", "fat", "carbohydrates", "protein", "fiber", "sugar", "sodium"] },

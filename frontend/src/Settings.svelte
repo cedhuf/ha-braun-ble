@@ -9,17 +9,17 @@
     mdiTransitConnectionVariant,
   } from "@mdi/js";
   import FlowDialog from "./FlowDialog.svelte";
-  import { age, SOURCE_NAMES as NAMES } from "./readings.js";
+  import { age, IMPORTS, SOURCE_NAMES as NAMES } from "./readings.js";
 
   let { hass, sources, devices, imports, now, lang, t, onOpen, onChanged } = $props();
 
-  const appleStatus = $derived.by(() => {
-    const last = imports?.apple_health;
+  function importStatus(format) {
+    const last = imports?.[format];
     if (!last) return t("neverImported");
     const n = Object.values(last.counts).reduce((a, b) => a + b, 0);
     const date = new Date(last.at).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" });
     return t("importedOn", { date, n: new Intl.NumberFormat(lang).format(n) });
-  });
+  }
 
   // { address? } while the add dialog is open
   let flow = $state(null);
@@ -89,16 +89,18 @@
 
 <h2>{t("importedFiles")}</h2>
 <ul class="list">
-  <li>
-    <button class="row" onclick={() => onOpen("/settings/import")}>
-      <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiFileImportOutline} /></svg></span>
-      <span class="body">
-        <span class="name">{t("importApple")}</span>
-        <span class="meta">{appleStatus}</span>
-      </span>
-      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
-    </button>
-  </li>
+  {#each Object.entries(IMPORTS) as [format, name] (format)}
+    <li>
+      <button class="row" onclick={() => onOpen(`/settings/import/${format}`)}>
+        <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiFileImportOutline} /></svg></span>
+        <span class="body">
+          <span class="name">{t(name)}</span>
+          <span class="meta">{importStatus(format)}</span>
+        </span>
+        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
+      </button>
+    </li>
+  {/each}
 </ul>
 
 <h2>{t("yourData")}</h2>

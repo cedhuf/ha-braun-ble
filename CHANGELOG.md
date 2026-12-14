@@ -41,6 +41,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 #### Unreleased
 
+- Import Google Health (Fitbit) from a Google Takeout export: heart rate, SpO₂, skin temperature and HRV every sample, steps, distance, floors and energy per minute, daily values, readiness and cardio load (new), and sleep with its stages and score.
 - The Order of sources and Data pages no longer reload, and blank out, on every state change in Home Assistant.
 - Pages show placeholder lines while they load, instead of "Loading...".
 - After a compression, the Data page no longer offers to compress the same months again.

@@ -15,7 +15,7 @@
   import Sources from "./Sources.svelte";
   import Loading from "./Loading.svelte";
   import { panel } from "./state.svelte.js";
-  import { household, ROWS, SOURCE_NAMES as NAMES } from "./readings.js";
+  import { household, IMPORTS, ROWS, SOURCE_NAMES as NAMES } from "./readings.js";
   import { language, t as translate } from "./i18n.js";
 
   let overview = $state(null);
@@ -37,7 +37,9 @@
     if (scroller) scroller.scrollTop = 0;
   });
   const onSettings = $derived(path === "/settings" || path.startsWith("/settings/"));
-  const detail = $derived(path.match(/^\/settings\/(source|device)\/(.+)$/) ?? path.match(/^\/settings\/(import|export|priority)$/));
+  const detail = $derived(
+    path.match(/^\/settings\/(source|device|import)\/(.+)$/) ?? path.match(/^\/settings\/(export|priority)$/),
+  );
   const openSource = $derived(
     detail?.[1] === "source" ? sources.find((s) => s.config_entry_id === decodeURIComponent(detail[2])) : null,
   );
@@ -52,7 +54,7 @@
       : openDevice
         ? openDevice.title
         : detail?.[1] === "import"
-          ? t("importApple")
+          ? t(IMPORTS[detail[2]] ?? detail[2])
           : detail?.[1] === "export"
             ? t("data")
             : detail?.[1] === "priority"
@@ -159,7 +161,7 @@
           {:else if detail?.[1] === "export"}
             <div class="narrow"><Data {hass} {people} {t} {lang} onChanged={() => load()} /></div>
           {:else if detail?.[1] === "import"}
-            <div class="narrow"><Import {hass} {people} {lang} {t} onChanged={() => load()} /></div>
+            <div class="narrow">{#key detail[2]}<Import {hass} {people} format={detail[2]} {lang} {t} onChanged={() => load()} />{/key}</div>
           {:else if onSettings}
             <div class="narrow">
               <Settings {hass} {sources} {devices} imports={overview.imports} {now} {lang} {t} onOpen={navigate} onChanged={() => load()} />

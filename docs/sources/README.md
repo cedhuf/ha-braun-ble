@@ -5,6 +5,7 @@ One page per source Local Health reads, each listing what it keeps today and wha
 | Source | How | Page |
 |---|---|---|
 | Apple Health | File import (the export zip from the Health app) | [apple-health.md](apple-health.md) |
+| Google Health (Fitbit) | File import (a Google Takeout export) | [google-takeout.md](google-takeout.md) |
 | Withings | Home Assistant integration | [withings.md](withings.md) |
 | Google Health (Fitbit) | Home Assistant integration | [google-health.md](google-health.md) |
 | Any other integration | Home Assistant integration, two generic rules | [below](#any-other-integration) |
