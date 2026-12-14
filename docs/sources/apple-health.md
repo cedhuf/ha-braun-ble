@@ -68,7 +68,7 @@ The import page lists what an export holds that Local Health left out, with coun
 
 Also not read:
 
-- **Record metadata**: the device, and keys such as the heart rate's motion context. Only the app name is kept.
+- **Record metadata**: keys such as the heart rate's motion context. The app and the device model are kept.
 - **Files beside `export.xml`**: electrocardiograms (`electrocardiograms/*.csv`, one file per ECG), workout routes (`workout-routes/*.gpx`), clinical records (`clinical-records/`) and `export_cda.xml`.
 
 Other exports can hold types missing from this list; the import page shows them.

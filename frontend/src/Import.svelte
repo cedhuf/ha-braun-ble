@@ -59,6 +59,7 @@
   <p>{t(`importIntro_${format}`)}</p>
   <p>{t(`importHow_${format}`)}</p>
   <p class="muted">{t(`importWhat_${format}`)}</p>
+  <p class="muted">{t("importNote")}</p>
 
   <div class="fields">
     <label>

@@ -39,6 +39,12 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- Active zone minutes, active time and sedentary time count once a day, from the first source in the order, like the other daily values.
+- Sleep stages that last no time (some apps write them) are not stored.
+- The import page says what happens to data left out: ask for it, then import the same file again once a version keeps it.
+
 #### 0.2.1b4
 
 - Import Google Health (Fitbit) from a Google Takeout export: heart rate, SpO₂, skin temperature and HRV every sample, steps, distance, floors and energy per minute, daily values, readiness and cardio load (new), and sleep with its stages and score.

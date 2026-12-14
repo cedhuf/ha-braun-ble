@@ -167,6 +167,7 @@ export default {
   importIntro_apple_health: "Votre iPhone garde peut-être des années de mesures. Importez-les une fois, Local Health les garde avec le reste.",
   importHow_apple_health: "Sur l'iPhone, ouvrez Santé, touchez votre photo, puis Exporter toutes les données de santé : l'app prépare un fichier zip. Enregistrez-le, puis choisissez-le ci-dessous.",
   importWhat_apple_health: "Importés : fréquence cardiaque, FC au repos et en marchant, VFC, SpO₂, fréquence respiratoire, poids, masse grasse, masse maigre, IMC, taille, VO₂ max, tension, température, température du poignet et troubles respiratoires la nuit, pas, énergie active, distance et étages par jour, et sommeil par nuit avec ses phases. Le reste est listé à la fin. Réimporter le même fichier n'ajoute rien en double.",
+  importNote: "Local Health est encore en développement : ce qu'il garde s'étend à chaque version. Si une donnée listée comme non importée compte pour vous, ouvrez une issue. Quand une version la garde, réimportez le même fichier : seul ce qui est nouveau est ajouté. Gardez le fichier : c'est aussi une sauvegarde de votre historique.",
   importFor: "Pour",
   importIntro_google_takeout: "L'historique de votre Fitbit ou Pixel Watch est dans Google Health. Importez-le une fois, Local Health le garde avec le reste.",
   importHow_google_takeout: "Sur takeout.google.com, désélectionnez tout, puis sélectionnez seulement vos données Google Health (Fitbit) et créez l'export en .zip. Téléchargez-le, puis choisissez-le ci-dessous.",

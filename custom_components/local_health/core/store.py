@@ -557,7 +557,8 @@ class Store(DataAdmin, Ranking):
             )
             self._db.executemany(
                 "INSERT INTO sleep_stages VALUES (?, ?, ?, ?, ?, ?)",
-                [(person_id, night, origin, *segment) for segment in segments],
+                # Some apps write stages that last no time.
+                [(person_id, night, origin, *segment) for segment in segments if segment[1] > segment[0]],
             )
 
     def sleep(self, person_id: str, since: str) -> list[dict[str, Any]]:

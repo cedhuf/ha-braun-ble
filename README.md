@@ -112,6 +112,8 @@ On takeout.google.com, select only your Google Health (Fitbit) data and export i
 
 Imported: heart rate, SpO₂, skin temperature and HRV (every sample), steps, distance, floors and active energy per minute, resting heart rate, readiness, cardio load, respiratory rate, weight, height, temperature, wrist temperature at night, active minutes and active zone minutes, total energy on the days a tracker measured, and sleep per night with its stages and score ([full list](docs/sources/google-takeout.md)). What Apple Health passed on to Google Health comes along, as sources of their own. Measured on a real export (six months of Fitbit Air, 6.6 million heart rate samples): 28 s.
 
+Local Health is still in development, and what it keeps grows with each version. If something an import leaves out matters to you, open an issue; once a version keeps it, importing the same file again adds only what is new. Keep your export files: they are also a backup of your history.
+
 If some of these apps also reach Home Assistant through their own integration (Withings, Google Health), see the next section.
 
 ---
