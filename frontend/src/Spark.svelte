@@ -30,14 +30,19 @@
       };
     }
     if (kind === "range") {
-      // data: [[low, high], ...], values in the unit, the last one highlighted
-      const all = data.flat();
+      // data: [[low, high] or null, ...], one slot each, values in the unit, the last one highlighted
+      const all = data.filter(Boolean).flat();
+      const lastAt = data.findLastIndex(Boolean);
       const lo = Math.min(...all) - 5;
       const hi = Math.max(...all) + 5;
       const y = (v) => h - ((v - lo) / (hi - lo)) * h;
       const gap = data.length > 20 ? 4 : 8;
       const bw = (W - gap * (data.length - 1)) / data.length;
-      return { ranges: data.map(([a, b], i) => ({ x: i * (bw + gap), w: bw, top: y(b), bottom: y(a), last: i === data.length - 1 })) };
+      return {
+        ranges: data
+          .map((r, i) => r && { x: i * (bw + gap), w: bw, top: y(r[1]), bottom: y(r[0]), last: i === lastAt })
+          .filter(Boolean),
+      };
     }
     if (kind === "pressure") {
       // data: [[systolic, diastolic], ...]; the band is the 80 to 120 reference

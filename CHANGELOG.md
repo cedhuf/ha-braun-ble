@@ -39,6 +39,10 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- A day's heart rate is drawn on the 24 hours of the day: an hour alone no longer fills the chart.
+
 #### 0.2.1b7
 
 - A past day shows the HRV, SpO₂ and other values an import stored hour by hour, as that day's mean.

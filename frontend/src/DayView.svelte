@@ -40,12 +40,20 @@
   });
 
   const hours = $derived(day?.hours ?? []);
+  // One slot per hour of the day, empty where nothing was measured.
+  const slots = $derived.by(() => {
+    const out = Array(24).fill(null);
+    for (const h of hours) {
+      const i = new Date(h.hour).getHours();
+      out[i] = out[i] ? [Math.min(out[i][0], h.min), Math.max(out[i][1], h.max)] : [h.min, h.max];
+    }
+    return out;
+  });
   const resting = $derived(valueOf("resting_heart_rate"));
   const hrv = $derived(valueOf("hrv_rmssd") ?? valueOf("hrv_sdnn"));
   const heart = $derived(hours.length || resting != null || hrv != null);
 
   const n = (v) => new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }).format(v);
-  const time = (ms) => new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
   const R = 42;
   const C = 2 * Math.PI * R;
 </script>
@@ -109,8 +117,8 @@
           </dl>
           {#if hours.length}
             <div>
-              <Spark kind="range" data={hours.map((h) => [h.min, h.max])} height={130} color="var(--lh-pink)" />
-              <p class="axis"><span>{time(hours[0].hour)}</span><span>{time(hours.at(-1).hour)}</span></p>
+              <Spark kind="range" data={slots} height={130} color="var(--lh-pink)" />
+              <p class="axis"><span>00:00</span><span>23:00</span></p>
             </div>
           {:else}
             <p class="nohours">{t("noHours")}</p>
