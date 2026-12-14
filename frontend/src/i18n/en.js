@@ -238,6 +238,8 @@ export default {
   noStages: "No sleep stages for this night.",
   sectionDay: "The day",
   sectionTrends: "Trends",
+  trendUp: "Rising: the last 3 measurements are all above the 7 before",
+  trendDown: "Falling: the last 3 measurements are all below the 7 before",
   allData: "All data",
   sectionPinned: "Pinned",
   pin: "Pin {name} to the person pages",

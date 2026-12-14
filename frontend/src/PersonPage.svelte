@@ -1,6 +1,6 @@
 <script>
   import { ws } from "./state.svelte.js";
-  import { mdiChevronLeft, mdiChevronRight, mdiPin, mdiPinOutline } from "@mdi/js";
+  import { mdiArrowBottomRight, mdiArrowTopRight, mdiChevronLeft, mdiChevronRight, mdiPin, mdiPinOutline } from "@mdi/js";
   import Avatar from "./Avatar.svelte";
   import DayView from "./DayView.svelte";
   import Empty from "./Empty.svelte";
@@ -16,6 +16,8 @@
   let points = $state({});
   // Shared by every person: the charts shown on the person pages.
   let pins = $state(DEFAULT_PINS);
+  // {metric: 1 or -1}: metrics whose last measurements all left the range of the ones before.
+  let moves = $state({});
   const todayKey = $derived(localDay(now));
   let date = $state(null);
   const shownDate = $derived(date ?? todayKey);
@@ -25,10 +27,13 @@
 
 
   const rows = $derived(person.storeId ? ROWS.filter((row) => cell(latest, person.storeId, row, lang)) : []);
+  const moveOf = (row) => row.metrics.map((m) => moves[m]).find(Boolean) ?? 0;
   const shown = $derived(all ? rows : rows.filter((r) => pins.includes(r.key)));
-  const groups = $derived(
-    GROUPS.map((g) => ({ ...g, rows: shown.filter((r) => g.rows.includes(r.key)) })).filter((g) => g.rows.length),
-  );
+  const trending = $derived(all ? [] : rows.filter((r) => moveOf(r)));
+  const byGroup = (list) =>
+    GROUPS.map((g) => ({ ...g, rows: list.filter((r) => g.rows.includes(r.key)) })).filter((g) => g.rows.length);
+  const groups = $derived(byGroup(shown));
+  const trendGroups = $derived(byGroup(trending));
   const span = $derived(t(days ? `span${days}` : "spanAll"));
   const last = $derived(
     latest.filter((r) => r.person_id === person.storeId).reduce((max, r) => Math.max(max, Date.parse(r.measured_at)), 0),
@@ -41,10 +46,19 @@
   });
 
   $effect(() => {
-    const metrics = shown.flatMap((r) => r.metrics);
+    const metrics = [...new Set([...shown, ...trending].flatMap((r) => r.metrics))];
     if (!person.storeId || !metrics.length) return;
     latest; // a new reading reloads the charts
     ws({ type: "local_health/series", person_id: person.storeId, metrics, ...(days ? { days } : {}) }).then((p) => (points = p));
+  });
+
+  $effect(() => {
+    latest;
+    const id = person.storeId;
+    if (!id) return;
+    ws({ type: "local_health/trends", person_id: id })
+      .then((found) => (moves = Object.fromEntries(found.map((f) => [f.metric, f.direction]))))
+      .catch(() => {});
   });
 
   $effect(() => {
@@ -237,6 +251,11 @@
       onOpen={() => onOpen(row.key)}
     >
       {#snippet action()}
+        {#if moveOf(row)}
+          <span class="move" title={t(moveOf(row) > 0 ? "trendUp" : "trendDown")}>
+            <svg viewBox="0 0 24 24" role="img" aria-label={t(moveOf(row) > 0 ? "trendUp" : "trendDown")}><path d={moveOf(row) > 0 ? mdiArrowTopRight : mdiArrowBottomRight} /></svg>
+          </span>
+        {/if}
         {#if all}
           <button class="pin" class:on={pinned} aria-pressed={pinned} aria-label={t(pinned ? "unpin" : "pin", { name: t(row.key) })} title={t(pinned ? "unpin" : "pin", { name: t(row.key) })} onclick={() => pin(row.key)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={pinned ? mdiPin : mdiPinOutline} /></svg>
@@ -247,7 +266,7 @@
   </div>
 {/snippet}
 
-{#snippet charts()}
+{#snippet charts(groups)}
   {#each groups as group (group.key)}
     <div class="group">
       <h3 class="theme">{t(`group_${group.key}`)}</h3>
@@ -265,7 +284,7 @@
       <Ranges bind:days {t} />
     </header>
     <p class="hint">{t("pinHint")}</p>
-    {@render charts()}
+    {@render charts(groups)}
   </section>
 <!-- Shown once the day is loaded: its column decides the band's layout, which would otherwise jump. -->
 {:else if !person.storeId || day}
@@ -283,13 +302,20 @@
     <DayView {day} hint={stagesHint} {t} {lang} {onOpen} />
   </section>
 
+  {#if trending.length}
+    <section>
+      <header class="section"><h2>{t("sectionTrends")}</h2></header>
+      {@render charts(trendGroups)}
+    </section>
+  {/if}
+
   <section>
     <header class="section">
       <h2>{t("sectionPinned")}</h2>
       {#if shown.length}<Ranges bind:days {t} />{/if}
       <button class="more" onclick={() => onOpen("all")}>{t("allData")}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg></button>
     </header>
-    {#if shown.length}{@render charts()}{:else}<p class="hint">{t("noPins")}</p>{/if}
+    {#if shown.length}{@render charts(groups)}{:else}<p class="hint">{t("noPins")}</p>{/if}
   </section>
 {:else}
   <div class="sheet">
@@ -668,6 +694,20 @@
   }
   .pin:hover {
     background: color-mix(in srgb, var(--primary-text-color) 7%, transparent);
+  }
+  .move {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+    color: var(--primary-color);
+  }
+  .move svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
   }
   .pin.on {
     color: var(--primary-color);

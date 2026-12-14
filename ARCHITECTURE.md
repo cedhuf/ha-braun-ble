@@ -438,8 +438,11 @@ other integration.
   People without readings share one line. Integrations with unlinked
   entities are offered once each; *No thanks* stores the entities in the
   `dismissed_entities` setting (`local_health/offers/dismiss`).
-- **Person page**: a day picker at the top, a personal band, then *The day*
-  and *Pinned*. `local_health/day` returns one local date of a person: its
+- **Person page**: a day picker at the top, a personal band, then *The day*,
+  *Trends* and *Pinned*. *Trends* (`local_health/trends`, `Store.trends`,
+  rule in `core/trends.py` and docs/trends.md) lists the metrics whose last 3
+  measurements all left the range of the 7 before; their tiles carry an arrow
+  everywhere. `local_health/day` returns one local date of a person: its
   readings, the night that ended that morning, heart rate by hour, and the
   mean of the daily metrics over the seven days before. The picker's date
   drives the whole page; the band reads that day from it: a

@@ -44,6 +44,8 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 - An import keeps going when Local Health reloads (a device added, an option changed); deleting data waits for the import to finish.
 - A step, distance or energy total that a source corrects down a little no longer counts the day twice.
 - The README says the panel is open to every Home Assistant user.
+- The day picker sits at the top of a person's page, keeps one width, and the whole page follows the chosen day.
+- A person's page shows **Trends** (the metrics whose last 3 measurements are all above or below the 7 before, see docs/trends.md) and the charts you **pinned**; **All data** shows every chart, each with a pin. Editing the tiles' order is gone; existing layouts are not carried over.
 
 #### 0.2.1b5
 

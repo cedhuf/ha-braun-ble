@@ -16,7 +16,7 @@ import time
 from typing import Any
 import uuid
 
-from . import duplicates, series
+from . import duplicates, series, trends
 from .admin import DataAdmin
 from .ranking import Ranking
 from .migrations import MIGRATIONS
@@ -365,6 +365,86 @@ class Store(DataAdmin, Ranking):
                 if r["hour"] not in best or key < best[r["hour"]][0]:
                     best[r["hour"]] = (key, dict(r))
         return [row for _, (_, row) in sorted(best.items())]
+
+    def trends(self, person_id: str, now: datetime) -> list[dict[str, Any]]:
+        """The metrics whose last measurements all left the range of the ones before
+        (trends.change), with the direction: a reading each for spot metrics, a day each for
+        daily and dense ones, as the priority counts them."""
+        fresh = to_ms(now) - trends.FRESH_DAYS * 86_400_000
+        need = trends.RECENT + trends.BASE
+        found = []
+        for metric, points in self._trend_points(person_id, need, fresh, to_ms(now)).items():
+            points.sort()
+            if not points or points[-1][0] < fresh:
+                continue
+            if direction := trends.change([v for _, v in points]):
+                found.append({"metric": metric, "direction": direction})
+        return found
+
+    def _trend_points(
+        self, person_id: str, need: int, fresh: int, until: int
+    ) -> dict[str, list[tuple[int, float]]]:
+        """[(ms, value)] of each metric of a person, enough of the latest before until for a trend;
+        a day each for daily and dense metrics, whole days only: the current one is not over."""
+        today = to_ms(datetime.combine(self._day(until), datetime.min.time(), self._tz))
+        with self._lock:
+            spot = {
+                r[0]
+                for r in self._db.execute(
+                    "SELECT DISTINCT metric FROM measurements WHERE person_id = ?", (person_id,)
+                )
+            }
+            dense = {
+                r[0] for r in self._db.execute("SELECT metric FROM series WHERE person_id = ?", (person_id,))
+            }
+            found: dict[str, list[tuple[int, float]]] = {}
+            for metric in (spot | dense) & METRICS.keys():
+                if metric in DAILY:
+                    # Enough rows for the days needed, several origins a day included.
+                    rows = [
+                        dict(r)
+                        for r in self._db.execute(
+                            "SELECT person_id, metric, value, measured_at, source, extra FROM measurements"
+                            " WHERE person_id = ? AND metric = ? AND measured_at <= ?"
+                            " ORDER BY measured_at DESC LIMIT ?",
+                            (person_id, metric, until, need * 8),
+                        )
+                    ]
+                    starts = [r["measured_at"] for r in rows] + [
+                        t[0]
+                        for t in self._db.execute(
+                            "SELECT start FROM day_totals WHERE person_id = ? AND metric = ? AND start <= ?"
+                            " ORDER BY start DESC LIMIT ?",
+                            (person_id, metric, until, need),
+                        )
+                    ]
+                    days = self._with_totals(
+                        self._counted_only(rows), person_id, [metric], min(starts, default=fresh), until + 1
+                    )
+                    found[metric] = [(r["measured_at"], r["value"]) for r in days if r["measured_at"] < today]
+                elif metric not in dense:
+                    found[metric] = [
+                        (r[0], r[1])
+                        for r in self._db.execute(
+                            "SELECT measured_at, value FROM measurements WHERE person_id = ? AND metric = ?"
+                            " AND measured_at <= ? ORDER BY measured_at DESC LIMIT ?",
+                            (person_id, metric, until, need),
+                        )
+                    ]
+        # Dense series, spot readings of the same metric aside: a mean per local day, each hour
+        # from its best-ranked source.
+        for metric in (dense - DAILY) & METRICS.keys():
+            days: dict[Any, list[float]] = {}
+            for hour in self._ranked_hours(person_id, metric, fresh - 60 * 86_400_000, until + 1):
+                day = days.setdefault(self._day(hour["hour"]), [0.0, 0])
+                day[0] += hour["mean"] * hour["count"]
+                day[1] += hour["count"]
+            found[metric] = [
+                (to_ms(datetime.combine(day, datetime.min.time(), self._tz)), total / count)
+                for day, (total, count) in days.items()
+                if day < self._day(today)
+            ]
+        return found
 
     def hour_summary(self, person_id: str, metric: str, hour: datetime) -> dict[str, float] | None:
         """Count, mean, min and max of the measurements in the hour starting at `hour`."""

@@ -59,6 +59,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_sleep,
             ws_day,
             ws_recent,
+            ws_trends,
             ws_dismiss,
             ws_priority,
             ws_set_order,
@@ -487,6 +488,20 @@ async def ws_day(
         }
 
     connection.send_result(msg["id"], await hass.async_add_executor_job(read))
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "local_health/trends", vol.Required("person_id"): str}
+)
+@websocket_api.async_response
+async def ws_trends(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """The metrics of a person whose last measurements left their usual level, with the score."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    found = await hass.async_add_executor_job(data.store.trends, msg["person_id"], dt_util.utcnow())
+    connection.send_result(msg["id"], found)
 
 
 @websocket_api.websocket_command(

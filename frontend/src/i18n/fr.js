@@ -239,6 +239,8 @@ export default {
   noStages: "Pas de phases de sommeil pour cette nuit.",
   sectionDay: "La journée",
   sectionTrends: "Tendances",
+  trendUp: "En hausse : les 3 dernières mesures sont toutes au-dessus des 7 précédentes",
+  trendDown: "En baisse : les 3 dernières mesures sont toutes en dessous des 7 précédentes",
   allData: "Toutes les données",
   sectionPinned: "Épinglés",
   pin: "Épingler {name} sur les pages des personnes",

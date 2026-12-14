@@ -461,3 +461,62 @@ def test_drop_series(store):
     store.add_samples(sid, [(datetime(2026, 12, 12, tzinfo=UTC), 60)])
     store.drop_series(person, "heart_rate", "apple_health")
     assert store.hours(person, "heart_rate", None, 10) == []
+
+
+def test_trends_flag_a_metric_that_left_its_usual_level(tmp_path):
+    from local_health.core import trends
+
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    now = datetime(2026, 3, 1, 12, tzinfo=UTC)
+
+    def weights(values, gap):
+        return [
+            Measurement(
+                id=f"w{i}",
+                metric="weight",
+                value=v,
+                measured_at=now - gap * (len(values) - i),
+                source="withings",
+                person_id=p,
+            )
+            for i, v in enumerate(values)
+        ]
+
+    # Weigh-ins every few days: what counts is the number of readings, not their dates.
+    store.add_measurements(
+        weights([80.0, 80.4, 79.8, 80.2, 80.1, 79.9, 80.3, 77.9, 77.6, 77.4], timedelta(days=3))
+    )
+    # Resting heart rate a day each, steady: no trend.
+    store.add_measurements(
+        [
+            Measurement(
+                id=f"r{d}",
+                metric="resting_heart_rate",
+                value=60 + d % 2,
+                measured_at=now - timedelta(days=d),
+                source="google_health",
+                person_id=p,
+                extra={"daily": True},
+            )
+            for d in range(12)
+        ]
+    )
+    # Heart rate samples a day each, the last three days higher.
+    hr = store.series_id(p, "heart_rate", "apple_health/Watch")
+    store.add_samples(
+        hr,
+        [
+            (now - timedelta(days=d, hours=h), 70 + (d % 3) + (15 if d < 4 else 0))
+            for d in range(11)
+            for h in (1, 5)
+        ],
+    )
+    # Today is not over: heart rate counts the three days before it.
+    assert {t["metric"]: t["direction"] for t in store.trends(p, now)} == {"weight": -1, "heart_rate": 1}
+
+    # Too few readings, or none lately: nothing.
+    assert store.trends(p, now + timedelta(days=trends.FRESH_DAYS + 1)) == []
+    assert trends.change([1.0] * 9) == 0
+    # One odd value among the last three is not a trend.
+    assert trends.change([5, 6, 5, 6, 5, 6, 5, 9, 5, 9]) == 0
