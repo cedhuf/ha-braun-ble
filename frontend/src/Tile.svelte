@@ -5,7 +5,7 @@
 
   // One metric of one person: icon and name, latest value, a small chart of the period, a one-line summary.
   // fill: the chart takes whatever height the tile is given, at least height.
-  let { row, personId, latest, points, span, now, t, lang, onOpen = null, spark = null, foot = null, height = 44, fill = false, children } = $props();
+  let { row, personId, latest, points, span, now, t, lang, onOpen = null, spark = null, foot = null, height = 44, fill = false, action = null } = $props();
   let box = $state(0);
   const count = $derived((points[row.metrics[0]] ?? []).length);
 
@@ -24,6 +24,7 @@
       <Icon {row} />
       <h3>{t(row.key)}</h3>
       <time datetime={reading.at.toISOString()} title={reading.at.toLocaleString(lang)}>{age(reading.at, now, t).text}</time>
+      {@render action?.()}
     </header>
     <p class="value">{reading.value}{#if reading.unit}<span class="unit">{reading.unit}</span>{/if}</p>
     {#if fill}
@@ -37,7 +38,6 @@
       {#if badge}<span class="badge {badge.tone}">{t(badge.key)}</span>{/if}
       <span class="note">{note}</span>
     </p>
-    {@render children?.()}
   </article>
 {/if}
 

@@ -438,10 +438,11 @@ other integration.
   People without readings share one line. Integrations with unlinked
   entities are offered once each; *No thanks* stores the entities in the
   `dismissed_entities` setting (`local_health/offers/dismiss`).
-- **Person page**: a personal band, then *The day* and *Trends*.
-  `local_health/day` returns one local date of a person: its readings, the
-  night that ended that morning, heart rate by hour, and the mean of the
-  daily metrics over the seven days before. The band reads today from it: a
+- **Person page**: a day picker at the top, a personal band, then *The day*
+  and *Pinned*. `local_health/day` returns one local date of a person: its
+  readings, the night that ended that morning, heart rate by hour, and the
+  mean of the daily metrics over the seven days before. The picker's date
+  drives the whole page; the band reads that day from it: a
   sentence built from fixed rules (night length, steps against that mean,
   the latest blood pressure category, a fever), the sleep score or else the
   night's length inside its ring, up to four key readings (blood pressure,
@@ -450,11 +451,13 @@ other integration.
   selected date the same way, so a day's total is only ever shown as that
   day's. Its night and activity cards keep the same zones whatever the day
   holds (a "–" or an empty chart where a value is missing), so they keep one
-  size from day to day. *Trends* groups the tiles by theme (`GROUPS` in `readings.js`) over
-  the chosen period; daily metrics show there as one bar a day, a week past
-  nine weeks. A theme's first tile is drawn larger. *Edit* reorders
-  and hides tiles; the layout is saved in HA user data
-  (`frontend/set_user_data`, key `local_health`) and also orders the home page.
+  size from day to day. *Pinned* shows the pinned tiles grouped by theme
+  (`GROUPS` in `readings.js`) over the chosen period; daily metrics show there
+  as one bar a day, a week past nine weeks. A theme's first tile is drawn
+  larger. *All data* (`/person/<id>/all`) shows every tile the same way, each
+  with a pin; only the shown tiles' series are requested. Pins are saved in HA
+  user data (`frontend/set_user_data`, key `local_health`), shared by every
+  person, `DEFAULT_PINS` until the user pins their own.
 - **Metric page** (`/person/<id>/<row>`, from a chart): larger chart with the
   period's lowest, average and highest value; origins with count and span
   (`local_health/metric`); readings newest first by day, 100 at a time

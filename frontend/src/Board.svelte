@@ -6,30 +6,23 @@
   import Empty from "./Empty.svelte";
   import Icon from "./Icon.svelte";
   import Tile from "./Tile.svelte";
-  import { FEVER, ROWS, SOURCE_NAMES, USER_DATA, age, cell, formatValues, metricLabel, rowOf, lastNight, sortRows } from "./readings.js";
+  import { FEVER, ROWS, SOURCE_NAMES, age, cell, formatValues, metricLabel, rowOf, lastNight } from "./readings.js";
 
   let { people, overview, devices, sources, isAdmin, now, t, lang, navigate, onChanged } = $props();
 
   const SHOWN = 4;
   const latest = $derived(overview.latest);
 
-  let layout = $state({ order: [], hidden: [] });
   let points = $state({});
   let stages = $state({});
   let recent = $state([]);
   let busy = $state(null);
 
 
-  // Per person, the rows with a reading, in the order chosen on the person pages.
-  const rowsOf = (p) => (p.storeId ? sortRows(ROWS.filter((row) => cell(latest, p.storeId, row, lang)), layout) : []);
+  // Per person, the rows with a reading.
+  const rowsOf = (p) => (p.storeId ? ROWS.filter((row) => cell(latest, p.storeId, row, lang)) : []);
   const active = $derived(people.map((p) => ({ person: p, rows: rowsOf(p) })).filter((x) => x.rows.length));
   const quiet = $derived(people.filter((p) => !rowsOf(p).length));
-
-  $effect(() => {
-    ws({ type: "frontend/get_user_data", key: USER_DATA })
-      .then(({ value }) => value?.charts && (layout = { order: value.charts.order ?? [], hidden: value.charts.hidden ?? [] }))
-      .catch(() => {});
-  });
 
   $effect(() => {
     latest; // a new reading reloads the charts

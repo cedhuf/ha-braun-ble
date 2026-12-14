@@ -356,11 +356,5 @@ export const GROUPS = [
   { key: "nutrition", rows: ["water_intake", "energy_intake", "fat_energy", "fat", "carbohydrates", "protein", "fiber", "sugar", "sodium"] },
 ];
 
-/** Rows in the order chosen on the person pages, hidden ones left out unless asked. */
-export function sortRows(rows, layout, withHidden = false) {
-  const rank = (key) => {
-    const i = layout.order.indexOf(key);
-    return i === -1 ? layout.order.length + ROWS.findIndex((r) => r.key === key) : i;
-  };
-  return [...rows].filter((r) => withHidden || !layout.hidden.includes(r.key)).sort((a, b) => rank(a.key) - rank(b.key));
-}
+/** Rows pinned to the person pages, shared by every person: these until someone pins their own. */
+export const DEFAULT_PINS = ["weight", "resting_heart_rate", "steps", "sleep_session"];

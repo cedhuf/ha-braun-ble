@@ -49,6 +49,8 @@
   const title = $derived(
     metricRow && person
       ? `${t(metricRow.key)}, ${person.name}`
+      : allData && person
+      ? `${t("allData")}, ${person.name}`
       : openSource
       ? [NAMES[openSource.domain] ?? openSource.domain, openSource.title].filter((v, i, a) => a.indexOf(v) === i).join(", ")
       : openDevice
@@ -67,6 +69,7 @@
   const personMatch = $derived(panel.route?.path?.match(/^\/person\/([^/]+)(?:\/([^/]+))?$/));
   const personKey = $derived(personMatch?.[1] ?? null);
   const metricRow = $derived(personMatch?.[2] ? ROWS.find((r) => r.key === personMatch[2]) : null);
+  const allData = $derived(personMatch?.[2] === "all");
   const person = $derived(personKey ? people.find((p) => p.key === decodeURIComponent(personKey)) : null);
   const motion = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
 
@@ -114,7 +117,7 @@
     {#if person || onSettings}
       <button
         class="icon"
-        onclick={() => navigate(detail ? "/settings" : metricRow ? `/person/${personKey}` : "")}
+        onclick={() => navigate(detail ? "/settings" : metricRow || allData ? `/person/${personKey}` : "")}
         aria-label={t("back")}
       >
         <svg viewBox="0 0 24 24"><path d={mdiArrowLeft} /></svg>
@@ -179,6 +182,7 @@
               {now}
               {t}
               {lang}
+              all={allData}
               onOpen={(key) => navigate(`/person/${encodeURIComponent(person.key)}/${key}`)}
             />
             {/key}

@@ -1,21 +1,21 @@
 <script>
   import { ws } from "./state.svelte.js";
-  import { mdiArrowDown, mdiArrowUp, mdiChevronLeft, mdiChevronRight, mdiEyeOffOutline, mdiEyeOutline, mdiPencilOutline } from "@mdi/js";
+  import { mdiChevronLeft, mdiChevronRight, mdiPin, mdiPinOutline } from "@mdi/js";
   import Avatar from "./Avatar.svelte";
   import DayView from "./DayView.svelte";
   import Empty from "./Empty.svelte";
   import Icon from "./Icon.svelte";
   import Ranges from "./Ranges.svelte";
   import Tile from "./Tile.svelte";
-  import { GROUPS, ROWS, SOURCE_NAMES, USER_DATA, age, cell, formatValues, localDay, rowOf, sortRows, sparkOf, status, summary } from "./readings.js";
+  import { DEFAULT_PINS, GROUPS, ROWS, SOURCE_NAMES, USER_DATA, age, cell, formatValues, localDay, rowOf, sparkOf, status, summary } from "./readings.js";
 
-  let { person, latest, sources = [], now, t, lang, onOpen } = $props();
+  // all: every chart of the person, each with a pin, instead of the person's page.
+  let { person, latest, sources = [], now, t, lang, all = false, onOpen } = $props();
 
   let days = $state(30);
   let points = $state({});
-  let editing = $state(false);
-  // Shared by every person: which tiles come first, which are hidden.
-  let layout = $state({ order: [], hidden: [] });
+  // Shared by every person: the charts shown on the person pages.
+  let pins = $state(DEFAULT_PINS);
   const todayKey = $derived(localDay(now));
   let date = $state(null);
   const shownDate = $derived(date ?? todayKey);
@@ -25,8 +25,7 @@
 
 
   const rows = $derived(person.storeId ? ROWS.filter((row) => cell(latest, person.storeId, row, lang)) : []);
-  const ordered = $derived(sortRows(rows, layout, true));
-  const shown = $derived(editing ? ordered : ordered.filter((r) => !layout.hidden.includes(r.key)));
+  const shown = $derived(all ? rows : rows.filter((r) => pins.includes(r.key)));
   const groups = $derived(
     GROUPS.map((g) => ({ ...g, rows: shown.filter((r) => g.rows.includes(r.key)) })).filter((g) => g.rows.length),
   );
@@ -37,12 +36,12 @@
 
   $effect(() => {
     ws({ type: "frontend/get_user_data", key: USER_DATA })
-      .then(({ value }) => value?.charts && (layout = { order: value.charts.order ?? [], hidden: value.charts.hidden ?? [] }))
+      .then(({ value }) => value?.charts?.pins && (pins = value.charts.pins))
       .catch(() => {});
   });
 
   $effect(() => {
-    const metrics = rows.flatMap((r) => r.metrics);
+    const metrics = shown.flatMap((r) => r.metrics);
     if (!person.storeId || !metrics.length) return;
     latest; // a new reading reloads the charts
     ws({ type: "local_health/series", person_id: person.storeId, metrics, ...(days ? { days } : {}) }).then((p) => (points = p));
@@ -52,7 +51,7 @@
     latest;
     const id = person.storeId;
     const selected = shownDate;
-    if (!id) return;
+    if (!id || all) return;
     ws({ type: "local_health/day", person_id: id, date: selected })
       .then((d) => selected === shownDate && (day = d))
       .catch(() => (day ??= { readings: [], means: {} }));
@@ -70,22 +69,9 @@
   });
   const dateLabel = $derived(isToday ? t("today") : longDate);
 
-  function save(next) {
-    layout = next;
-    ws({ type: "frontend/set_user_data", key: USER_DATA, value: { charts: next } }).catch(() => {});
-  }
-
-  function move(list, key, step) {
-    const keys = list.map((r) => r.key);
-    const i = keys.indexOf(key);
-    [keys[i], keys[i + step]] = [keys[i + step], keys[i]];
-    const rest = ordered.map((r) => r.key).filter((k) => !keys.includes(k));
-    save({ ...layout, order: [...keys, ...rest] });
-  }
-
-  function toggle(key) {
-    const hidden = layout.hidden.includes(key) ? layout.hidden.filter((k) => k !== key) : [...layout.hidden, key];
-    save({ ...layout, hidden });
+  function pin(key) {
+    pins = pins.includes(key) ? pins.filter((k) => k !== key) : [...pins, key];
+    ws({ type: "frontend/set_user_data", key: USER_DATA, value: { charts: { pins } } }).catch(() => {});
   }
 
   // Unlinked stage sensors: last night's card points to them.
@@ -230,11 +216,11 @@
 {/snippet}
 
 {#snippet tile(row, list, i)}
-  {@const off = layout.hidden.includes(row.key)}
   {@const n = list.length}
-  {@const size = editing ? "" : n === 1 ? "full" : n === 2 ? "half" : i === 0 ? (n >= 5 ? "feature" : "lead") : ""}
-  {@const left = editing || n < 3 || i !== n - 1 ? 0 : (n >= 5 ? n + 3 : n + 1) % 4}
-  <div class="cell {size}" class:off class:odd={!editing && n > 2 && i === n - 1 && (n - 1) % 2 === 1} style:--last={left ? 5 - left : null}>
+  {@const size = n === 1 ? "full" : n === 2 ? "half" : i === 0 ? (n >= 5 ? "feature" : "lead") : ""}
+  {@const left = n < 3 || i !== n - 1 ? 0 : (n >= 5 ? n + 3 : n + 1) % 4}
+  {@const pinned = pins.includes(row.key)}
+  <div class="cell {size}" class:odd={n > 2 && i === n - 1 && (n - 1) % 2 === 1} style:--last={left ? 5 - left : null}>
     <Tile
       {row}
       personId={person.storeId}
@@ -248,27 +234,41 @@
       foot={summary(row, points, span, t, lang, true)}
       height={size === "feature" ? 132 : size === "lead" || size === "full" ? 96 : size === "half" ? 72 : 56}
       fill
-      onOpen={editing ? null : () => onOpen(row.key)}
+      onOpen={() => onOpen(row.key)}
     >
-      {#if editing}
-        <div class="editbar">
-          <button class="tool" disabled={i === 0} aria-label={t("moveUp")} title={t("moveUp")} onclick={() => move(list, row.key, -1)}>
-            <svg viewBox="0 0 24 24"><path d={mdiArrowUp} /></svg>
+      {#snippet action()}
+        {#if all}
+          <button class="pin" class:on={pinned} aria-pressed={pinned} aria-label={t(pinned ? "unpin" : "pin", { name: t(row.key) })} title={t(pinned ? "unpin" : "pin", { name: t(row.key) })} onclick={() => pin(row.key)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={pinned ? mdiPin : mdiPinOutline} /></svg>
           </button>
-          <button class="tool" disabled={i === list.length - 1} aria-label={t("moveDown")} title={t("moveDown")} onclick={() => move(list, row.key, 1)}>
-            <svg viewBox="0 0 24 24"><path d={mdiArrowDown} /></svg>
-          </button>
-          <button class="tool" aria-label={off ? t("showChart") : t("hideChart")} title={off ? t("showChart") : t("hideChart")} onclick={() => toggle(row.key)}>
-            <svg viewBox="0 0 24 24"><path d={off ? mdiEyeOffOutline : mdiEyeOutline} /></svg>
-          </button>
-        </div>
-      {/if}
+        {/if}
+      {/snippet}
     </Tile>
   </div>
 {/snippet}
 
+{#snippet charts()}
+  {#each groups as group (group.key)}
+    <div class="group">
+      <h3 class="theme">{t(`group_${group.key}`)}</h3>
+      <div class="grid">
+        {#each group.rows as row, i (row.key)}{@render tile(row, group.rows, i)}{/each}
+      </div>
+    </div>
+  {/each}
+{/snippet}
+
+{#if all}
+  <section class="first">
+    <header class="section">
+      <h2>{t("allData")}</h2>
+      <Ranges bind:days {t} />
+    </header>
+    <p class="hint">{t("pinHint")}</p>
+    {@render charts()}
+  </section>
 <!-- Shown once the day is loaded: its column decides the band's layout, which would otherwise jump. -->
-{#if !person.storeId || day}
+{:else if !person.storeId || day}
 {#if rows.length}
   <div class="daynav">
     <button aria-label={t("previousDay")} title={t("previousDay")} onclick={() => shift(-1)}><svg viewBox="0 0 24 24"><path d={mdiChevronLeft} /></svg></button>
@@ -278,29 +278,18 @@
 {/if}
 {@render hero()}
 {#if rows.length}
-  {#if !editing}
-    <section>
-      <header class="section"><h2>{t("sectionDay")}</h2></header>
-      <DayView {day} hint={stagesHint} {t} {lang} {onOpen} />
-    </section>
-  {/if}
+  <section>
+    <header class="section"><h2>{t("sectionDay")}</h2></header>
+    <DayView {day} hint={stagesHint} {t} {lang} {onOpen} />
+  </section>
 
   <section>
     <header class="section">
-      <h2>{t("sectionTrends")}</h2>
-      {#if !editing}<Ranges bind:days {t} />{/if}
-      <button class="edit" class:on={editing} aria-pressed={editing} onclick={() => (editing = !editing)}>
-        {#if editing}{t("finish")}{:else}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiPencilOutline} /></svg>{t("editCharts")}{/if}
-      </button>
+      <h2>{t("sectionPinned")}</h2>
+      {#if shown.length}<Ranges bind:days {t} />{/if}
+      <button class="more" onclick={() => onOpen("all")}>{t("allData")}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg></button>
     </header>
-    {#each groups as group (group.key)}
-      <div class="group">
-        <h3 class="theme">{t(`group_${group.key}`)}</h3>
-        <div class="grid">
-          {#each group.rows as row, i (row.key)}{@render tile(row, group.rows, i)}{/each}
-        </div>
-      </div>
-    {/each}
+    {#if shown.length}{@render charts()}{:else}<p class="hint">{t("noPins")}</p>{/if}
   </section>
 {:else}
   <div class="sheet">
@@ -639,23 +628,51 @@
     color: inherit;
     cursor: pointer;
   }
-  .edit {
+  .more {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 2px;
     min-height: 38px;
-    padding: 0 14px;
+    padding: 0 8px 0 14px;
     border: 0;
     border-radius: 999px;
     background: color-mix(in srgb, var(--primary-text-color) 7%, transparent);
     font-size: 0.875rem;
   }
-  .edit.on {
-    background: var(--primary-color);
-    color: var(--lh-on-primary);
-    font-weight: 500;
+  .more svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
   }
-  .edit svg {
+  .first {
+    margin-top: 8px;
+  }
+  .hint {
+    margin: 0 4px 16px;
+    font-size: 0.875rem;
+    color: var(--secondary-text-color);
+  }
+  /* Above the tile's own open button. */
+  .pin {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin: -4px -6px -4px 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--secondary-text-color);
+  }
+  .pin:hover {
+    background: color-mix(in srgb, var(--primary-text-color) 7%, transparent);
+  }
+  .pin.on {
+    color: var(--primary-color);
+  }
+  .pin svg {
     width: 18px;
     height: 18px;
     fill: currentColor;
@@ -692,32 +709,6 @@
   }
   .cell {
     display: grid;
-  }
-  .cell.off :global(.tile) {
-    opacity: 0.5;
-  }
-  .editbar {
-    display: flex;
-    gap: 4px;
-    margin-top: 10px;
-  }
-  .tool {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border: 0;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--primary-text-color) 7%, transparent);
-  }
-  .tool:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-  .tool svg {
-    width: 20px;
-    height: 20px;
-    fill: currentColor;
   }
   .sheet {
     margin-top: 24px;
