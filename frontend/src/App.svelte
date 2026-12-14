@@ -13,6 +13,7 @@
   import Settings from "./Settings.svelte";
   import Priority from "./Priority.svelte";
   import Sources from "./Sources.svelte";
+  import Loading from "./Loading.svelte";
   import { panel } from "./state.svelte.js";
   import { household, ROWS, SOURCE_NAMES as NAMES } from "./readings.js";
   import { language, t as translate } from "./i18n.js";
@@ -154,9 +155,9 @@
               }}
             /></div>
           {:else if detail?.[1] === "priority"}
-            <div class="narrow"><Priority {hass} {people} {t} {lang} /></div>
+            <div class="narrow"><Priority {people} {t} {lang} /></div>
           {:else if detail?.[1] === "export"}
-            <div class="narrow"><Data {hass} {people} {t} {lang} /></div>
+            <div class="narrow"><Data {hass} {people} {t} {lang} onChanged={() => load()} /></div>
           {:else if detail?.[1] === "import"}
             <div class="narrow"><Import {hass} {people} {lang} {t} onChanged={() => load()} /></div>
           {:else if onSettings}
@@ -166,11 +167,10 @@
           {:else if onboarding}
             <Onboarding {hass} {sources} {devices} {people} {now} {t} onChanged={() => load()} onDone={() => load()} />
           {:else if person && metricRow}
-            <div class="narrow"><MetricPage {hass} {person} row={metricRow} latest={overview.latest} {isAdmin} {t} {lang} /></div>
+            <div class="narrow"><MetricPage {person} row={metricRow} latest={overview.latest} {isAdmin} {t} {lang} /></div>
           {:else if person}
             {#key person.key}
             <PersonPage
-              {hass}
               {person}
               latest={overview.latest}
               {sources}
@@ -181,10 +181,12 @@
             />
             {/key}
           {:else}
-            <Board {hass} {people} {overview} {devices} {sources} {isAdmin} {now} {t} {lang} {navigate} onChanged={() => load()} />
+            <Board {people} {overview} {devices} {sources} {isAdmin} {now} {t} {lang} {navigate} onChanged={() => load()} />
           {/if}
         </div>
       {/key}
+    {:else if hass}
+      <div class="narrow lh-card"><Loading label={t("loading")} lines={5} /></div>
     {/if}
   </main>
   </div>

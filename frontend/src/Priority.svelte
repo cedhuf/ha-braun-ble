@@ -1,10 +1,11 @@
 <script>
+  import { ws } from "./state.svelte.js";
   import { mdiArrowDown, mdiArrowUp } from "@mdi/js";
   import { metricLabel, SOURCE_NAMES } from "./readings.js";
+  import Loading from "./Loading.svelte";
 
-  let { hass, people, t, lang } = $props();
+  let { people, t, lang } = $props();
 
-  const ws = (message) => hass.connection.sendMessagePromise(message);
   const stored = $derived(people.filter((p) => p.storeId));
   let who = $state(people.find((p) => p.storeId)?.storeId ?? "");
   // { conflicts, order } of the chosen person
@@ -126,7 +127,7 @@
     <p class="intro">{t("priorityNone")}</p>
   {/each}
 {:else if !error && who}
-  <p class="intro" aria-live="polite">{t("loading")}</p>
+  <div class="lh-card"><Loading label={t("loading")} lines={4} /></div>
 {/if}
 
 <style>

@@ -1,10 +1,11 @@
 <script>
+  import { ws } from "./state.svelte.js";
   import Export from "./Export.svelte";
+  import Loading from "./Loading.svelte";
   import { metricLabel } from "./readings.js";
 
-  let { hass, people, t, lang } = $props();
+  let { hass, people, t, lang, onChanged } = $props();
 
-  const ws = (message) => hass.connection.sendMessagePromise(message);
   const stored = $derived(people.filter((p) => p.storeId));
   const names = $derived(Object.fromEntries(stored.map((p) => [p.storeId, p.name])));
 
@@ -19,11 +20,13 @@
   const mb = (bytes) => `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(bytes / 1e6)} ${t("mb")}`;
   const day = (ms) => new Date(ms).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
 
-  async function load() {
+  // After a delete or a restore Local Health reloads, and answers again a moment later.
+  async function load(attempt = 0) {
     try {
       usage = await ws({ type: "local_health/data" });
     } catch (e) {
-      error = e.message;
+      if (attempt < 5) setTimeout(() => load(attempt + 1), 1000);
+      else error = e.message;
     }
   }
   load();
@@ -31,7 +34,9 @@
   $effect(() => {
     const m = months;
     preview = null;
-    ws({ type: "local_health/data/compress", months: m }).then((r) => months === m && (preview = r));
+    ws({ type: "local_health/data/compress", months: m })
+      .then((r) => months === m && (preview = r))
+      .catch((e) => (error = e.message));
   });
 
   const byPerson = $derived(sum(usage?.parts ?? [], (p) => p.person_id ?? ""));
@@ -50,6 +55,7 @@
     done = null;
     try {
       done = await run();
+      onChanged();
       await load();
     } catch (e) {
       error = e.code === "in_use" ? t("deleteInUse", { devices: e.message }) : e.message;
@@ -68,10 +74,11 @@
 
   function remove() {
     const name = who ? names[who] : null;
+    const next = stored.find((p) => p.storeId !== who)?.storeId ?? "";
     if (!confirm(name ? t("deletePersonConfirm", { name }) : t("deleteAllConfirm"))) return;
     act("delete", async () => {
       await ws({ type: "local_health/data/delete", ...(who ? { person_id: who } : {}) });
-      who = "";
+      who = next;
       return t("deleteDone");
     });
   }
@@ -117,7 +124,7 @@
       {/each}
     </dl>
   {:else if !error}
-    <p aria-live="polite">{t("loading")}</p>
+    <Loading label={t("loading")} lines={4} />
   {/if}
 </section>
 
@@ -135,9 +142,11 @@
       {/each}
     </select>
   </label>
-  <p aria-live="polite">
-    {preview ? (preview.hours ? t("compressPreview", { size: mb(preview.bytes) }) : t("compressNothing")) : t("loading")}
-  </p>
+  {#if preview}
+    <p aria-live="polite">{preview.hours ? t("compressPreview", { size: mb(preview.bytes) }) : t("compressNothing")}</p>
+  {:else if !error}
+    <Loading label={t("loading")} lines={1} />
+  {/if}
   <button class="lh-button" disabled={busy || !preview?.hours} onclick={compress}>
     {busy === "compress" ? t("working") : t("compressDo")}
   </button>

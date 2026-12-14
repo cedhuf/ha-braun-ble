@@ -1,11 +1,12 @@
 <script>
+  import { ws } from "./state.svelte.js";
   import { onDestroy, untrack } from "svelte";
   import { mdiChevronDown, mdiDeleteOutline } from "@mdi/js";
   import Chart from "./Chart.svelte";
   import Ranges from "./Ranges.svelte";
   import { formatValues, originLabel } from "./readings.js";
 
-  let { hass, person, row, latest, isAdmin, t, lang } = $props();
+  let { person, row, latest, isAdmin, t, lang } = $props();
 
   const PAGE = 100;
   const UNDO_MS = 5000;
@@ -20,7 +21,6 @@
   // { key, run, label, timer } of a deletion that can still be undone
   let pending = $state(null);
 
-  const ws = (message) => untrack(() => hass.connection.sendMessagePromise(message));
   const base = $derived({ person_id: person.storeId });
 
   $effect(() => {

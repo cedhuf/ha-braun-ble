@@ -1,5 +1,5 @@
 <script>
-  import { untrack } from "svelte";
+  import { ws } from "./state.svelte.js";
   import { mdiArrowDown, mdiArrowUp, mdiChevronLeft, mdiChevronRight, mdiEyeOffOutline, mdiEyeOutline, mdiPencilOutline } from "@mdi/js";
   import Avatar from "./Avatar.svelte";
   import DayView from "./DayView.svelte";
@@ -9,7 +9,7 @@
   import Tile from "./Tile.svelte";
   import { GROUPS, ROWS, SOURCE_NAMES, USER_DATA, age, cell, formatValues, localDay, rowOf, sortRows, sparkOf, status, summary } from "./readings.js";
 
-  let { hass, person, latest, sources = [], now, t, lang, onOpen } = $props();
+  let { person, latest, sources = [], now, t, lang, onOpen } = $props();
 
   let days = $state(30);
   let points = $state({});
@@ -22,8 +22,6 @@
   let today = $state(null);
   let day = $state(null);
 
-  // hass changes on every state change in the house; requests must not depend on it.
-  const ws = (message) => untrack(() => hass.connection.sendMessagePromise(message));
 
   const rows = $derived(person.storeId ? ROWS.filter((row) => cell(latest, person.storeId, row, lang)) : []);
   const ordered = $derived(sortRows(rows, layout, true));

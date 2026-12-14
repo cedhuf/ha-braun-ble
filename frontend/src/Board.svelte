@@ -1,4 +1,5 @@
 <script>
+  import { ws } from "./state.svelte.js";
   import { untrack } from "svelte";
   import { mdiChevronRight } from "@mdi/js";
   import Avatar from "./Avatar.svelte";
@@ -7,7 +8,7 @@
   import Tile from "./Tile.svelte";
   import { FEVER, ROWS, SOURCE_NAMES, USER_DATA, age, cell, formatValues, metricLabel, rowOf, lastNight, sortRows } from "./readings.js";
 
-  let { hass, people, overview, devices, sources, isAdmin, now, t, lang, navigate, onChanged } = $props();
+  let { people, overview, devices, sources, isAdmin, now, t, lang, navigate, onChanged } = $props();
 
   const SHOWN = 4;
   const latest = $derived(overview.latest);
@@ -18,7 +19,6 @@
   let recent = $state([]);
   let busy = $state(null);
 
-  const ws = (message) => untrack(() => hass.connection.sendMessagePromise(message));
 
   // Per person, the rows with a reading, in the order chosen on the person pages.
   const rowsOf = (p) => (p.storeId ? sortRows(ROWS.filter((row) => cell(latest, p.storeId, row, lang)), layout) : []);

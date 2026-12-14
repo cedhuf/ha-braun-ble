@@ -39,6 +39,13 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- The Order of sources and Data pages no longer reload, and blank out, on every state change in Home Assistant.
+- Pages show placeholder lines while they load, instead of "Loading...".
+- After a compression, the Data page no longer offers to compress the same months again.
+- After deleting a person, the Data page selects another person instead of "everything".
+
 #### 0.2.1b3
 
 - Order of sources: each source's kind (device, phone, app) can be corrected when the default guess is wrong; an importer, not a list of brands, says which devices are phones.
