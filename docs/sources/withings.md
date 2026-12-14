@@ -57,4 +57,4 @@ The integration gives no sleep timeline, only the night's totals: the night card
 |---|---|
 | `workout_*` (type, duration, pause, intensity, energy, distance, elevation) and the `workouts` calendar | The last workout only: each new one replaces the previous |
 
-Left out on purpose: `step_goal`, `sleep_goal` and `weight_goal` (goals, not measurements), `sleep_wakeup_duration_seconds` (the same time as `sleep_awake_during_sleep_seconds`), and device batteries.
+Left out on purpose: `step_goal`, `sleep_goal` and `weight_goal` (goals, not measurements), `sleep_wakeup_duration_seconds` (Withings `wakeupduration`, all the time awake in bed; probably the time to fall asleep, the time awake during sleep and the time to get up added together, which are kept one by one), and device batteries.
