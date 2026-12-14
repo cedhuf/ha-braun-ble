@@ -50,7 +50,9 @@
     return out;
   });
   const resting = $derived(valueOf("resting_heart_rate"));
-  const hrv = $derived(valueOf("hrv_rmssd") ?? valueOf("hrv_sdnn"));
+  // RMSSD when the day has it, else SDNN: two measures, named apart.
+  const hrvMetric = $derived(valueOf("hrv_rmssd") != null ? "hrv_rmssd" : "hrv_sdnn");
+  const hrv = $derived(valueOf(hrvMetric));
   const heart = $derived(hours.length || resting != null || hrv != null);
 
   const n = (v) => new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }).format(v);
@@ -112,7 +114,7 @@
         <div class="heart">
           <dl>
             <div><dt>{t("resting_heart_rate")}</dt><dd>{resting != null ? `${n(resting)} bpm` : "–"}</dd></div>
-            <div><dt>{t("hrv")}</dt><dd>{hrv != null ? `${n(hrv)} ms` : "–"}</dd></div>
+            <div><dt>{t(hrvMetric)}</dt><dd>{hrv != null ? `${n(hrv)} ms` : "–"}</dd></div>
             <div><dt>{t("lowHigh")}</dt><dd>{hours.length ? `${n(Math.min(...hours.map((h) => h.min)))} · ${n(Math.max(...hours.map((h) => h.max)))} bpm` : "–"}</dd></div>
           </dl>
           {#if hours.length}

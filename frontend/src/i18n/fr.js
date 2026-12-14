@@ -263,7 +263,6 @@ export default {
   noReadingIn: "Aucun relevé {span}",
   oneReadingIn: "Un seul relevé {span}",
   noNight: "Aucune nuit enregistrée",
-  hrv: "VFC",
   lowHigh: "Plus bas · plus haut",
   ofMean: "{n} % moy.",
   dayEmpty: "Rien de mesuré ce jour-là.",

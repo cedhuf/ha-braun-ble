@@ -262,7 +262,6 @@ export default {
   noReadingIn: "No reading {span}",
   oneReadingIn: "A single reading {span}",
   noNight: "No night recorded",
-  hrv: "HRV",
   lowHigh: "Lowest · highest",
   ofMean: "{n} % of avg",
   dayEmpty: "Nothing measured that day.",
