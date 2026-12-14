@@ -35,6 +35,8 @@ Make a Home Assistant backup first. On the first start, Local Health takes over 
 
 A repair then asks you to remove Braun Health BLE in HACS.
 
+Braun Health BLE itself, as it was at 0.1.21, stays on the [`braun-health-ble`](https://github.com/cedhuf/ha-braun-ble/tree/braun-health-ble) branch. It gets no new work.
+
 ---
 
 ## 🩺 Supported Devices
