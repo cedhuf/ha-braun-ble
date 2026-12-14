@@ -39,7 +39,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### 0.2.1b5
 
 - Active zone minutes, active time and sedentary time count once a day, from the first source in the order, like the other daily values.
 - Sleep stages that last no time (some apps write them) are not stored.
