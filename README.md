@@ -55,7 +55,7 @@ Everything stays local: direct Bluetooth, or any ESPHome Bluetooth proxy, and no
 
 ## 📦 Installation
 
-The 0.2 versions are pre-releases. In HACS, open the repository, choose **Redownload** and pick the version, or turn on **Show beta versions**. Restart Home Assistant, then add **Local Health** under **Settings** -> **Devices & services**.
+In HACS, download **Local Health** (formerly Braun Health BLE), or update it if Braun Health BLE is installed. Restart Home Assistant, then add **Local Health** under **Settings** -> **Devices & services**.
 
 Manual installation: copy `custom_components/local_health` from a [release](https://github.com/cedhuf/ha-local-health/releases) into `<config_dir>/custom_components/`, then restart.
 

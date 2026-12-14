@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.2.0 (beta)
+## 0.2.1
+
+> [!IMPORTANT]
+> **Make a Home Assistant backup before updating.** Coming from Braun Health BLE, the first start moves your devices over and then deletes the Braun Health BLE entries.
 
 > [!WARNING]
 > **Work in progress, early stage.** Braun Health BLE is becoming Local Health. If you only want your Braun devices as before, turn the panel off in the integration's options (**Configure**): Local Health then works like Braun Health BLE did, with device sensors and notifications only.
@@ -39,7 +42,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### Since 0.2.1b8
 
 - Trends read a sensor's readings after an imported series stops, such as HRV.
 - Deleting a sleep source in **Order of sources** also deletes its minutes per stage.
