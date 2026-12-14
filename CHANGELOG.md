@@ -39,6 +39,11 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- Trends read a sensor's readings after an imported series stops, such as HRV.
+- Deleting a sleep source in **Order of sources** also deletes its minutes per stage.
+
 #### 0.2.1b8
 
 - A day's heart rate is drawn on the 24 hours of the day: an hour alone no longer fills the chart.

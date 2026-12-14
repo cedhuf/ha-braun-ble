@@ -215,7 +215,8 @@ of sources, lists the metrics several families measured, folded, with the first
 one (`Store.ranked_sources`, which counts nothing); opening one counts the hours,
 days or nights its families measured alone and together (`Store.conflicts` for
 that metric). A new order recounts only the day counters whose order changed. A
-bin deletes what one family recorded of one metric (`Store.delete_source`): its
+bin deletes what one family recorded of one metric, and for sleep its minutes per
+stage too (`Store.delete_source`): its
 readings go to the change log in full, its series as an hour count.
 
 ### No data loss

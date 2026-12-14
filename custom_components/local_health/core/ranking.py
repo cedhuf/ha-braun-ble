@@ -107,27 +107,26 @@ class Ranking:
             found.setdefault("sleep_session", set()).add(origin)
         return found
 
-    def conflicts(self, person_id: str, metric: str | None = None) -> list[dict[str, Any]]:
-        """Per metric, or for one, the families that measured it at the same time (the same hour
-        for series, the same day for daily values, the same night for sleep), best-ranked first."""
-        only = " AND metric = ?" if metric else ""
-        args = (person_id, metric) if metric else (person_id,)
+    def conflicts(self, person_id: str, metric: str) -> list[dict[str, Any]]:
+        """The families that measured a metric at the same time (the same hour for series, the
+        same day for daily values, the same night for sleep), best-ranked first; empty if none."""
         with self._lock:
             times: dict[str, dict[str, set[int | str]]] = {}
             for name, origin, hour in self._db.execute(
                 "SELECT s.metric, s.source, b.hour FROM series s JOIN blocks b ON b.series_id = s.id"
-                " WHERE s.person_id = ?" + only.replace("metric", "s.metric"),
-                args,
+                " WHERE s.person_id = ? AND s.metric = ?",
+                (person_id, metric),
             ):
                 times.setdefault(name, {}).setdefault(origin, set()).add(hour)
             for name, source, extra, at in self._db.execute(
-                "SELECT metric, source, extra, measured_at FROM measurements WHERE person_id = ?" + only,
-                args,
+                "SELECT metric, source, extra, measured_at FROM measurements"
+                " WHERE person_id = ? AND metric = ?",
+                (person_id, metric),
             ):
                 if name in DAILY and name not in COUNTERS:
                     origin = duplicates.origin(source, extra)
                     times.setdefault(name, {}).setdefault(origin, set()).add(self._day(at).isoformat())
-            if metric in (None, "sleep_session"):
+            if metric == "sleep_session":
                 for night, origin in self._db.execute(
                     "SELECT DISTINCT night, origin FROM sleep_stages"
                     " WHERE person_id = ? AND stage != 'inbed'",

@@ -405,6 +405,9 @@ class Store(DataAdmin, Ranking):
         """[(ms, value)] of each metric of a person, enough of the latest before until for a trend;
         a day each for daily and dense metrics, whole days only: the current one is not over."""
         today = to_ms(datetime.combine(self._day(until), datetime.min.time(), self._tz))
+        since = fresh - 60 * 86_400_000
+        # Spot readings of a dense metric, such as a sensor's HRV after an imported series.
+        beside: dict[str, list[tuple[int, float]]] = {}
         with self._lock:
             spot = {
                 r[0]
@@ -449,32 +452,31 @@ class Store(DataAdmin, Ranking):
                             (person_id, metric, until, need),
                         )
                     ]
-        # Dense series, spot readings of the same metric aside: a mean per local day, each hour
-        # from its best-ranked source.
+                else:
+                    beside[metric] = self._db.execute(
+                        "SELECT measured_at, value FROM measurements WHERE person_id = ? AND metric = ?"
+                        " AND measured_at >= ? AND measured_at <= ?",
+                        (person_id, metric, since, until),
+                    ).fetchall()
+        # Dense series: a mean per local day, each hour from its best-ranked source; a day without
+        # samples takes the mean of its spot readings.
         for metric in (dense - DAILY) & METRICS.keys():
             days: dict[Any, list[float]] = {}
-            for hour in self._ranked_hours(person_id, metric, fresh - 60 * 86_400_000, until + 1):
+            for hour in self._ranked_hours(person_id, metric, since, until + 1):
                 day = days.setdefault(self._day(hour["hour"]), [0.0, 0])
                 day[0] += hour["mean"] * hour["count"]
                 day[1] += hour["count"]
+            spots: dict[Any, list[float]] = {}
+            for at, value in beside.get(metric, []):
+                spots.setdefault(self._day(at), []).append(value)
+            for day, values in spots.items():
+                days.setdefault(day, [sum(values), len(values)])
             found[metric] = [
                 (to_ms(datetime.combine(day, datetime.min.time(), self._tz)), total / count)
                 for day, (total, count) in days.items()
                 if day < self._day(today)
             ]
         return found
-
-    def hour_summary(self, person_id: str, metric: str, hour: datetime) -> dict[str, float] | None:
-        """Count, mean, min and max of the measurements in the hour starting at `hour`."""
-        start = to_ms(hour)
-        with self._lock:
-            row = self._db.execute(
-                "SELECT count(*) AS count, avg(value) AS mean, min(value) AS min, max(value) AS max"
-                " FROM measurements WHERE person_id = ? AND metric = ?"
-                " AND measured_at >= ? AND measured_at < ?",
-                (person_id, metric, start, start + series.HOUR_MS),
-            ).fetchone()
-        return dict(row) if row["count"] else None
 
     def reattribute(self, measurement_id: str, person_id: str | None) -> Measurement:
         with self._lock, self._transaction():
@@ -737,14 +739,19 @@ class Store(DataAdmin, Ranking):
 
     def delete_source(self, person_id: str, metric: str, origins: list[str]) -> dict[str, int]:
         """Delete what these origins recorded of one metric of a person, and for sleep their
-        nights' stages; day totals are counted again. Readings go to the change log in full, series
-        as their hour count. Returns {"readings", "hours", "nights"}."""
+        nights' stages and minutes per stage; day totals are counted again. Readings go to the
+        change log in full, series as their hour count. Returns {"readings", "hours", "nights"}."""
         wanted = set(origins)
+        metrics = [metric]
+        if metric == "sleep_session":
+            metrics += ["sleep_deep", "sleep_rem", "sleep_light", "sleep_awake"]
         with self._lock, self._transaction():
             readings = [
                 dict(r)
                 for r in self._db.execute(
-                    "SELECT * FROM measurements WHERE person_id = ? AND metric = ?", (person_id, metric)
+                    "SELECT * FROM measurements WHERE person_id = ?"
+                    f" AND metric IN ({','.join('?' * len(metrics))})",
+                    (person_id, *metrics),
                 )
                 if duplicates.origin(r["source"], r["extra"]) in wanted
             ]

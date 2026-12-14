@@ -116,15 +116,18 @@ def test_conflicts_list_what_several_sources_measured_together(tmp_path):
     store.set_source("apple_health/Q/iPhone", "Apple iPhone", sources.PHONE)
     store.add_samples(store.series_id(p, "steps", "apple_health/W/Watch"), [(DAY, 10, MIN)])
     store.add_samples(store.series_id(p, "steps", "apple_health/P/iPhone"), [(DAY, 20, MIN)])
-    # The same family twice is no conflict.
     store.add_samples(store.series_id(p, "floors", "apple_health/P/iPhone"), [(DAY, 1, MIN)])
     store.add_samples(store.series_id(p, "floors", "apple_health/Q/iPhone"), [(DAY, 1, MIN)])
-    (steps,) = store.conflicts(p)
+    (steps,) = store.conflicts(p, "steps")
     assert steps["metric"] == "steps" and steps["shared"] == 1 and steps["unit"] == "hour"
     assert [f["family"] for f in steps["families"]] == ["Apple Watch", "Apple iPhone"]
     store.set_order(p, {"steps": ["Apple iPhone"]})
-    assert [f["family"] for f in store.conflicts(p)[0]["families"]] == ["Apple iPhone", "Apple Watch"]
-    assert store.conflicts(p, "steps") == store.conflicts(p)
+    assert [f["family"] for f in store.conflicts(p, "steps")[0]["families"]] == [
+        "Apple iPhone",
+        "Apple Watch",
+    ]
+    # The same family twice is no conflict.
+    assert store.conflicts(p, "floors") == []
     assert [(m["metric"], [f["family"] for f in m["families"]]) for m in store.ranked_sources(p)] == [
         ("steps", ["Apple iPhone", "Apple Watch"])
     ]
@@ -159,6 +162,27 @@ def test_deleting_a_source_of_one_metric_keeps_the_rest(tmp_path):
     assert [m["metric"] for m in store.ranked_sources(p)] == []
     assert store.points(p, ["steps"], None)["steps"][0][1] == 10
     assert store.hours(p, "distance", None, 10)
+
+
+def test_deleting_a_sleep_source_takes_its_stage_minutes(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    store.add_measurements(
+        [
+            Measurement(
+                id=metric,
+                metric=metric,
+                value=60,
+                measured_at=DAY,
+                source="google_health",
+                person_id=p,
+                extra={"daily": True},
+            )
+            for metric in ("sleep_session", "sleep_deep", "sleep_rem", "resting_heart_rate")
+        ]
+    )
+    assert store.delete_source(p, "sleep_session", ["google_health"])["readings"] == 3
+    assert list(store.points(p, ["resting_heart_rate"], None)["resting_heart_rate"])
 
 
 def test_resting_heart_rate_shows_once_a_day(tmp_path):

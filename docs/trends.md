@@ -15,7 +15,9 @@ What counts as a measurement:
   readings are: a weekly weigh-in and a daily one follow the same rule.
 - A daily value (steps, sleep, resting heart rate) and a dense series (heart rate, SpO₂) give one
   measurement a day: the day's total or mean, from the source the order of sources counts.
-  The current day is left out until it is over, since its totals are still growing.
+  A day without samples takes the mean of that day's spot readings, so a sensor that follows an
+  imported series carries the trend on. The current day is left out until it is over, since its
+  totals are still growing.
 
 A metric needs 10 measurements to be judged, and is left out when its last one is more than
 30 days old.

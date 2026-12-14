@@ -576,7 +576,7 @@ async def ws_priority(
         vol.Required("type"): "local_health/priority/delete",
         vol.Required("person_id"): str,
         vol.Required("metric"): vol.In(METRICS),
-        vol.Required("origins"): [str],
+        vol.Required("origins"): vol.All([str], vol.Length(min=1)),
     }
 )
 @websocket_api.require_admin

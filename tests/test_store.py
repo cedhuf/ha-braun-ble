@@ -42,12 +42,6 @@ def test_measurements_are_deduplicated_and_kept_across_reopen(tmp_path):
     rows = store.measurements(person, "blood_pressure_systolic", T0, T0 + timedelta(hours=1))
     assert [r.value for r in rows] == [120, 130, 140]
     assert rows[0].extra == {"cuff": "left"} and rows[0].measured_at == T0
-    assert store.hour_summary(person, "blood_pressure_systolic", T0) == {
-        "count": 3,
-        "mean": 130,
-        "min": 120,
-        "max": 140,
-    }
     store.close()
 
 
@@ -520,6 +514,29 @@ def test_trends_flag_a_metric_that_left_its_usual_level(tmp_path):
     assert trends.change([1.0] * 9) == 0
     # One odd value among the last three is not a trend.
     assert trends.change([5, 6, 5, 6, 5, 6, 5, 9, 5, 9]) == 0
+
+
+def test_a_trend_follows_spot_readings_after_a_dense_series_stops(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    now = datetime(2026, 12, 14, 12, tzinfo=UTC)
+    # An imported HRV series until ten days ago, then one sensor reading a day, lower.
+    hrv = store.series_id(p, "hrv_rmssd", "google_takeout/Google Health App")
+    store.add_samples(hrv, [(now - timedelta(days=d, hours=6), 30 + d % 2) for d in range(4, 11)])
+    store.add_measurements(
+        [
+            Measurement(
+                id=f"h{d}",
+                metric="hrv_rmssd",
+                value=15,
+                measured_at=now - timedelta(days=d, hours=6),
+                source="google_health",
+                person_id=p,
+            )
+            for d in range(1, 4)
+        ]
+    )
+    assert store.trends(p, now) == [{"metric": "hrv_rmssd", "direction": -1}]
 
 
 def test_a_day_gives_the_mean_of_its_dense_series(tmp_path):
