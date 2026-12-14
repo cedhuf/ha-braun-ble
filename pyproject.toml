@@ -2,7 +2,7 @@
 name = "ha-local-health"
 version = "0.2.1b6"
 description = "Home Assistant integration that keeps household health measurements locally, with no time limit"
-requires-python = ">=3.13.2"
+requires-python = ">=3.14.2"
 license = "MIT"
 dependencies = [
     "bleak>=0.21.0",
@@ -12,23 +12,25 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "aiousbwatcher==1.1.1",
-    "bluetooth-adapters==2.1.0",
-    "bluetooth-auto-recovery==1.5.3",
-    "bluetooth-data-tools==1.28.4",
-    "dbus-fast==3.1.2",
-    "habluetooth==5.8.0",
-    "pyserial==3.5",
+    # Home Assistant 2026.9.0, the oldest hacs.json allows: the bluetooth and usb pins are its own.
+    "aiousbwatcher==1.1.2",
+    "bleak==3.0.2",
+    "bleak-retry-connector==4.7.0",
+    "bluetooth-adapters==2.4.0",
+    "bluetooth-auto-recovery==1.6.4",
+    "bluetooth-data-tools==1.29.24",
+    "dbus-fast==5.0.22",
+    "habluetooth==6.26.11",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
-    # Home Assistant 2026.2.3: the bluetooth and usb pins above are its own.
-    "pytest-homeassistant-custom-component==0.13.316",
+    "pytest-homeassistant-custom-component==0.13.363",
+    "serialx==1.9.0",
     "ruff>=0.5.0",
 ]
 
 [tool.ruff]
 line-length = 110
-target-version = "py312"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "W"]
