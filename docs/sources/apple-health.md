@@ -32,43 +32,41 @@ Each reading keeps the app it came from. The daily total keeps the app with the 
 
 ## Not kept yet
 
-The import page lists what an export holds that Local Health left out, with counts. Measured on a real export (2026-12-13, about ten years of iPhone and Watch data):
+What Local Health does not keep yet, as seen in exports so far. The import page lists what a given export left out, with counts: if a type matters to you, or one is missing from this list, [open an issue](https://github.com/cedhuf/ha-braun-ble/issues/new) with its name.
 
-| Apple type | Records | What it is |
-|---|---|---|
-| `BasalEnergyBurned` | 360,083 | Energy burned at rest, samples through the day |
-| `WalkingStepLength` | 83,540 | Step length while walking |
-| `WalkingSpeed` | 83,535 | Walking speed |
-| `WalkingDoubleSupportPercentage` | 76,222 | Share of time with both feet on the ground |
-| `AppleStandTime` | 73,776 | Time standing, samples through the day |
-| `PhysicalEffort` | 65,327 | Effort, in METs |
-| `AppleExerciseTime` | 60,608 | Exercise minutes, samples through the day |
-| `WalkingAsymmetryPercentage` | 39,471 | Walking asymmetry |
-| `EnvironmentalAudioExposure` | 38,131 | Ambient sound level |
-| `AppleStandHour` | 24,011 | Hours with standing |
-| `StairDescentSpeed`, `StairAscentSpeed` | 8,306 | Speed on stairs |
-| `HandwashingEvent` | 2,667 | Handwashing, Watch event |
-| `ActivitySummary` | 2,096 | Daily rings: move, exercise and stand, with goals |
-| `HeadphoneAudioExposure` | 1,938 | Headphone sound level |
-| `DistanceCycling` | 1,290 | Cycling distance |
-| `SwimmingStrokeCount`, `DistanceSwimming` | 1,547 | Swimming strokes and distance |
-| `AudioExposureEvent`, `HeadphoneAudioExposureEvent` | 581 | Loud environment or headphone alerts |
-| `TimeInDaylight` | 357 | Time in daylight |
-| `EnvironmentalSoundReduction` | 327 | Sound reduction by AirPods |
-| `AppleWalkingSteadiness` | 272 | Walking steadiness |
-| `Workout` | 233 | Workouts: type, duration, energy, distance |
-| `SixMinuteWalkTestDistance` | 120 | Estimated six-minute walk distance |
-| `DietaryWater` | 66 | Water drunk |
-| `MindfulSession` | 15 | Mindfulness sessions |
-| `RunningSpeed` | 11 | Running speed |
-| `HeartRateRecoveryOneMinute` | 2 | Heart rate recovery after exercise |
-| `NumberOfTimesFallen`, `HighHeartRateEvent`, `Fatigue`, `ECGOtherSymptom`, `EstimatedWorkoutEffortScore` | 1 each | Falls, alerts, symptoms, workout effort |
-| `SleepDurationGoal` | 1 | A goal, not a measurement |
-| `Audiogram`, `ClinicalRecord` | 1 each | Hearing test, health record |
+| Apple type | What it is |
+| --- | --- |
+| `BasalEnergyBurned` | Energy burned at rest, samples through the day |
+| `WalkingStepLength` | Step length while walking |
+| `WalkingSpeed` | Walking speed |
+| `WalkingDoubleSupportPercentage` | Share of time with both feet on the ground |
+| `AppleStandTime` | Time standing, samples through the day |
+| `PhysicalEffort` | Effort, in METs |
+| `AppleExerciseTime` | Exercise minutes, samples through the day |
+| `WalkingAsymmetryPercentage` | Walking asymmetry |
+| `EnvironmentalAudioExposure` | Ambient sound level |
+| `AppleStandHour` | Hours with standing |
+| `StairDescentSpeed`, `StairAscentSpeed` | Speed on stairs |
+| `HandwashingEvent` | Handwashing, Watch event |
+| `ActivitySummary` | Daily rings: move, exercise and stand, with goals |
+| `HeadphoneAudioExposure` | Headphone sound level |
+| `DistanceCycling` | Cycling distance |
+| `SwimmingStrokeCount`, `DistanceSwimming` | Swimming strokes and distance |
+| `AudioExposureEvent`, `HeadphoneAudioExposureEvent` | Loud environment or headphone alerts |
+| `TimeInDaylight` | Time in daylight |
+| `EnvironmentalSoundReduction` | Sound reduction by AirPods |
+| `AppleWalkingSteadiness` | Walking steadiness |
+| `Workout` | Workouts: type, duration, energy, distance |
+| `SixMinuteWalkTestDistance` | Estimated six-minute walk distance |
+| `DietaryWater` | Water drunk |
+| `MindfulSession` | Mindfulness sessions |
+| `RunningSpeed` | Running speed |
+| `HeartRateRecoveryOneMinute` | Heart rate recovery after exercise |
+| `NumberOfTimesFallen`, `HighHeartRateEvent`, `Fatigue`, `ECGOtherSymptom`, `EstimatedWorkoutEffortScore` | Falls, alerts, symptoms, workout effort |
+| `SleepDurationGoal` | A goal, not a measurement |
+| `Audiogram`, `ClinicalRecord` | Hearing test, health record |
 
 Also not read:
 
 - **Record metadata**: keys such as the heart rate's motion context. The app and the device model are kept.
 - **Files beside `export.xml`**: electrocardiograms (`electrocardiograms/*.csv`, one file per ECG), workout routes (`workout-routes/*.gpx`), clinical records (`clinical-records/`) and `export_cda.xml`.
-
-Other exports can hold types missing from this list; the import page shows them.
