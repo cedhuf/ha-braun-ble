@@ -25,11 +25,12 @@ from homeassistant.helpers.dispatcher import (
 )
 
 from .const import DATABASE, DOMAIN, SIGNAL_UPDATED
-from .core.model import COUNTERS
 from .core.admin import check_backup
 from .core.store import Store
-from .core import sources
 from .importers import apple_health
+
+# Format name: its importer, with load(store, path, person_id, progress, counts) -> skipped.
+IMPORTERS = {apple_health.SOURCE: apple_health}
 
 _LOGGER = logging.getLogger(__name__)
 SIGNAL_IMPORT = f"{DOMAIN}_import"
@@ -45,7 +46,8 @@ def _store(hass: HomeAssistant) -> Store | None:
 
 
 class ImportView(HomeAssistantView):
-    """POST /api/local_health/import?person_id=... (or ha_person=...): the raw zip as the request body."""
+    """POST /api/local_health/import?format=...&person_id=... (or ha_person=...): the raw zip as the
+    request body."""
 
     url = "/api/local_health/import"
     name = "api:local_health:import"
@@ -67,6 +69,9 @@ class ImportView(HomeAssistantView):
 
     async def _start(self, hass: HomeAssistant, store: Store, request: web.Request) -> web.Response:
         person_id = request.query.get("person_id", "")
+        if (kind := request.query.get("format", apple_health.SOURCE)) not in IMPORTERS:
+            hass.data.pop(_JOB, None)
+            return self.json_message("Unknown format", 400)
         if (ha_person := request.query.get("ha_person")) and (state := hass.states.get(ha_person)):
             name = state.attributes.get("friendly_name", ha_person)
             person_id = await hass.async_add_executor_job(store.person_for_ha, ha_person, name)
@@ -87,7 +92,13 @@ class ImportView(HomeAssistantView):
             raise
         await hass.async_add_executor_job(handle.close)
 
-        job: dict[str, Any] = {"state": "running", "progress": 0.0, "person_id": person_id, "counts": {}}
+        job: dict[str, Any] = {
+            "state": "running",
+            "progress": 0.0,
+            "format": kind,
+            "person_id": person_id,
+            "counts": {},
+        }
         hass.data[_JOB] = job
         async_dispatcher_send(hass, SIGNAL_IMPORT)
         hass.async_create_background_task(_run(hass, store, handle.name, job), "local_health import")
@@ -108,36 +119,7 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
         dispatcher_send(hass, SIGNAL_IMPORT)
 
     def work() -> None:
-        def on_batch(batch: apple_health.Result) -> None:
-            for m in store.add_measurements(batch.measurements, refresh_extra=True):
-                counts[m.metric] = counts.get(m.metric, 0) + 1
-            for (metric, app), samples in batch.samples.items():
-                store.add_samples(store.series_id(person_id, metric, f"{apple_health.SOURCE}/{app}"), samples)
-                counts[metric] = counts.get(metric, 0) + len(samples)
-
-        result = apple_health.parse(path, person_id, on_batch, progress)
-        job["skipped"] = dict(sorted(result.skipped.items(), key=lambda item: -item[1]))
-        rows = apple_health.daily(person_id, result)
-        for m in rows:
-            if store.put_daily(m):
-                counts[m.metric] = counts.get(m.metric, 0) + 1
-        # Days inside the export's span that it no longer has come from an earlier import;
-        # days outside it are kept, an export from a new phone may hold only recent months.
-        if result.days:
-            span = (min(result.days.values()), max(result.days.values()))
-            for metric in (*apple_health.DAILY.values(), "sleep_session"):
-                keep = {m.id for m in rows if m.metric == metric}
-                store.drop_daily_except(person_id, apple_health.SOURCE, metric, keep, span)
-        for (night, app), segments in apple_health.nights(result).items():
-            store.put_sleep(person_id, night, f"{apple_health.SOURCE}/{app}", segments)
-        store.put_sources(sources.resolve(apple_health.SOURCE, result.writers))
-        if result.span:
-            store.drop_legacy(person_id, apple_health.SOURCE, result.writers, *result.span)
-        for metric in COUNTERS:
-            store.refresh_totals(person_id, metric)
-        # Imports before 0.2.0b8 kept heart rate in one series without the app; this one has it.
-        if any(metric == "heart_rate" for metric, _app in result.seen):
-            store.drop_series(person_id, "heart_rate", apple_health.SOURCE)
+        job["skipped"] = IMPORTERS[job["format"]].load(store, path, person_id, progress, counts)
 
     try:
         await hass.async_add_executor_job(work)
@@ -148,7 +130,7 @@ async def _run(hass: HomeAssistant, store: Store, path: str, job: dict[str, Any]
             "counts": counts,
             "skipped": job.get("skipped", {}),
         }
-        await hass.async_add_executor_job(store.set_setting, "import_apple_health", json.dumps(summary))
+        await hass.async_add_executor_job(store.set_setting, f"import_{job['format']}", json.dumps(summary))
     except Exception as err:  # noqa: BLE001  the panel shows why; the log has the trace
         _LOGGER.exception("Import failed")
         job["state"], job["error"] = "failed", str(err)

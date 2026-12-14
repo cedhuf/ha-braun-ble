@@ -19,8 +19,8 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from ..core import sources
-from ..core.model import METRICS, Measurement, on_scale
-from ..core.store import to_ms
+from ..core.model import COUNTERS, METRICS, Measurement, on_scale
+from ..core.store import Store, to_ms
 
 SOURCE = "apple_health"
 _HK = "HKQuantityTypeIdentifier"
@@ -315,3 +315,45 @@ def parse(
             on_batch(Result(result.measurements, result.samples))
             on_progress(1.0)
     return result
+
+
+def load(
+    store: Store,
+    path: str,
+    person_id: str,
+    progress: Callable[[float], None],
+    counts: dict[str, int],
+) -> dict[str, int]:
+    """Import an export for one person, counting what is added per metric; returns the types
+    left out, with their number of records."""
+
+    def on_batch(batch: Result) -> None:
+        for m in store.add_measurements(batch.measurements, refresh_extra=True):
+            counts[m.metric] = counts.get(m.metric, 0) + 1
+        for (metric, app), samples in batch.samples.items():
+            store.add_samples(store.series_id(person_id, metric, f"{SOURCE}/{app}"), samples)
+            counts[metric] = counts.get(metric, 0) + len(samples)
+
+    result = parse(path, person_id, on_batch, progress)
+    rows = daily(person_id, result)
+    for m in rows:
+        if store.put_daily(m):
+            counts[m.metric] = counts.get(m.metric, 0) + 1
+    # Days inside the export's span that it no longer has come from an earlier import;
+    # days outside it are kept, an export from a new phone may hold only recent months.
+    if result.days:
+        span = (min(result.days.values()), max(result.days.values()))
+        for metric in (*DAILY.values(), "sleep_session"):
+            keep = {m.id for m in rows if m.metric == metric}
+            store.drop_daily_except(person_id, SOURCE, metric, keep, span)
+    for (night, app), segments in nights(result).items():
+        store.put_sleep(person_id, night, f"{SOURCE}/{app}", segments)
+    store.put_sources(sources.resolve(SOURCE, result.writers))
+    if result.span:
+        store.drop_legacy(person_id, SOURCE, result.writers, *result.span)
+    for metric in COUNTERS:
+        store.refresh_totals(person_id, metric)
+    # Imports before 0.2.0b8 kept heart rate in one series without the app; this one has it.
+    if any(metric == "heart_rate" for metric, _app in result.seen):
+        store.drop_series(person_id, "heart_rate", SOURCE)
+    return dict(sorted(result.skipped.items(), key=lambda item: -item[1]))

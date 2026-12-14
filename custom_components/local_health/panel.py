@@ -25,7 +25,7 @@ from .core.sources import KINDS
 from .core.store import to_ms
 from .core.series import HOUR_MS
 from .drivers import async_devices
-from .transfer import ExportView, ImportView, RestoreView, ws_import_subscribe
+from .transfer import IMPORTERS, ExportView, ImportView, RestoreView, ws_import_subscribe
 
 URL_BASE = "/local_health_panel"
 PANEL_PATH = "local-health"
@@ -117,7 +117,7 @@ async def ws_overview(
             store.persons(),
             store.latest(),
             store.setting("onboarded") == "1",
-            store.setting("import_apple_health"),
+            {kind: store.setting(f"import_{kind}") for kind in IMPORTERS},
             store.setting("dismissed_entities"),
         )
     )
@@ -127,7 +127,7 @@ async def ws_overview(
             "persons": persons,
             "latest": latest,
             "onboarded": onboarded,
-            "imports": {"apple_health": json.loads(imported) if imported else None},
+            "imports": {kind: json.loads(value) if value else None for kind, value in imported.items()},
             "dismissed": json.loads(dismissed) if dismissed else [],
             "names": await _source_names(hass),
         },
