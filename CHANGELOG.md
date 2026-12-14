@@ -42,7 +42,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 #### Unreleased
 
 - A day's heart rate is drawn on the 24 hours of the day: an hour alone no longer fills the chart.
-- A Google Takeout import leaves out the SpO₂ minutes at exactly 50 %, which Fitbit writes when it could not measure. Imported before? In **Order of sources**, delete the tracker's SpO₂ with the bin, then import the same file again.
+- A Google Takeout import leaves out the SpO₂ minutes at exactly 50 %, which Fitbit writes when it could not measure. The minutes already imported stay.
 
 #### 0.2.1b7
 
