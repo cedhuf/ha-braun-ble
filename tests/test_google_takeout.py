@@ -22,6 +22,10 @@ FILES = {
         "timestamp,beats per minute,data source\n2026-10-14T08:00:00Z,62.0,Fitbit Air\n"
         "2026-10-14T08:00:02Z,63.0,Fitbit Air\n"
     ),
+    ACTIVITY + "Oxygen Saturation/oxygen_saturation_2026-10-14.csv": (
+        "timestamp,oxygen saturation percentage,data source\n2026-10-14T03:00:00Z,96.5,Fitbit Air\n"
+        "2026-10-14T03:01:00Z,50.0,Fitbit Air\n"
+    ),
     ACTIVITY + "Weight/weight.csv": (
         "timestamp,weight grams,data source\n2015-01-25T08:44:34Z,57230,Google Health App\n"
     ),
@@ -63,7 +67,9 @@ def _import(tmp_path):
 
 def test_import_a_takeout(tmp_path):
     store, person, path, counts, skipped = _import(tmp_path)
-    assert skipped == {"UserActivityProbabilities": 2}
+    # A minute Fitbit could not measure is written as 50 % SpO2: left out, and said so.
+    assert skipped == {"UserActivityProbabilities": 2, "Oxygen Saturation, not measured": 1}
+    assert [v for _, v in store.dense_means(person, "spo2", None, 3_600_000)] == [96.5]
     assert counts["heart_rate"] == 2 and counts["weight"] == 1 and counts["steps"] == 3
     # The tracker, and the app computing from the only tracker paired, are one device.
     assert store.source("google_takeout/Fitbit Air") == ("Google Fitbit Air", sources.DEVICE)
@@ -87,6 +93,6 @@ def test_import_the_same_takeout_twice(tmp_path):
     store, person, path, _, _ = _import(tmp_path)
     counts: dict[str, int] = {}
     google_takeout.load(store, str(path), person, lambda _: None, counts)
-    assert not {m for m in counts if m not in ("heart_rate", "steps")}
+    assert not {m for m in counts if m not in ("heart_rate", "steps", "spo2")}
     assert store.points(person, ["steps"], None)["steps"][0][1] == 120
     assert date(2026, 10, 14).isoformat() in {n["night"] for n in store.sleep(person, "2026-10-01")}

@@ -7,7 +7,7 @@ Read from a Google Takeout export of your Google Health (Fitbit) data, imported 
 | Folder | Kept as |
 |---|---|
 | Heart Rate | Heart rate, every sample |
-| Oxygen Saturation | SpO₂, every sample |
+| Oxygen Saturation | SpO₂, every sample except those at exactly 50 %: Fitbit writes 50 for a minute it could not measure (always exactly 50, often at the start and end of a night), and its own averages leave them out. The import result counts them as "Oxygen Saturation, not measured". |
 | Body Temperature | Skin temperature, every sample |
 | Heart Rate Variability | HRV (RMSSD), every 5-minute value |
 | Steps, Distance, Floors, Active Energy Burned | Every minute, and the day totals counted from them |

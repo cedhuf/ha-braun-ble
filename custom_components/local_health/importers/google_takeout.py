@@ -39,6 +39,9 @@ SERIES = {
     "Floors": ("floors", "floors", 1),
     "Active Energy Burned": ("Kilocalories", "active_energy", 1),
 }
+# Metric: the value a tracker writes for a minute it could not measure. Fitbit's SpO2 is exactly
+# 50 then (no 49 or 51 ever, many at the start and end of a night); its own averages leave it out.
+NOT_MEASURED = {"spo2": 50.0}
 # Folder: (column, metric, factor); one reading per row.
 SPOT = {
     "Weight": ("weight grams", "weight", 0.001),
@@ -136,6 +139,7 @@ class _Import:
         self.origins: dict[str, str] = {}
         self.samples: dict[tuple[str, str], list[tuple[datetime, float, int]]] = {}
         self.pending = 0
+        self.not_measured: dict[str, int] = {}
 
     def files(self, name: str) -> list[str]:
         return sorted(n for n in self.archive.namelist() if n.endswith(".csv") and _name(n) == name)
@@ -183,6 +187,9 @@ class _Import:
         spot = []
         for r in self.rows(self.files(folder)):
             value = float(r[column]) * factor
+            if NOT_MEASURED.get(metric) == value:
+                self.not_measured[folder] = self.not_measured.get(folder, 0) + 1
+                continue
             name = r.get("data source", "")
             # A relayed spot reading (SpO2, temperature) is a reading: it meets its copy from
             # an Apple Health import there. Heart rate and counters stay series.
@@ -347,6 +354,8 @@ def load(
                     skipped[name] = skipped.get(name, 0) + max(sum(1 for _ in raw) - 1, 0)
             elif n.endswith(".json"):
                 skipped[_name(n)] = skipped.get(_name(n), 0) + 1
+        for folder, count in job.not_measured.items():
+            skipped[f"{folder}, not measured"] = count
     for metric in COUNTERS:
         store.refresh_totals(person_id, metric)
     progress(1.0)
