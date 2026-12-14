@@ -124,6 +124,41 @@ def test_conflicts_list_what_several_sources_measured_together(tmp_path):
     assert [f["family"] for f in steps["families"]] == ["Apple Watch", "Apple iPhone"]
     store.set_order(p, {"steps": ["Apple iPhone"]})
     assert [f["family"] for f in store.conflicts(p)[0]["families"]] == ["Apple iPhone", "Apple Watch"]
+    assert store.conflicts(p, "steps") == store.conflicts(p)
+    assert [(m["metric"], [f["family"] for f in m["families"]]) for m in store.ranked_sources(p)] == [
+        ("steps", ["Apple iPhone", "Apple Watch"])
+    ]
+
+
+def test_deleting_a_source_of_one_metric_keeps_the_rest(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    watch = store.series_id(p, "steps", "apple_health/W/Watch")
+    phone = store.series_id(p, "steps", "apple_health/P/iPhone")
+    store.add_samples(watch, [(DAY, 10, MIN)])
+    store.add_samples(phone, [(DAY, 20, MIN), (DAY + timedelta(hours=1), 5, MIN)])
+    store.add_samples(store.series_id(p, "distance", "apple_health/P/iPhone"), [(DAY, 1, MIN)])
+    store.add_measurements(
+        [
+            Measurement(
+                id="d",
+                metric="steps",
+                value=300,
+                measured_at=DAY,
+                source="apple_health",
+                person_id=p,
+                extra={"daily": True, "app": "P"},
+            )
+        ]
+    )
+    assert store.delete_source(p, "steps", ["apple_health/P/iPhone", "apple_health/P"]) == {
+        "readings": 1,
+        "hours": 2,
+        "nights": 0,
+    }
+    assert [m["metric"] for m in store.ranked_sources(p)] == []
+    assert store.points(p, ["steps"], None)["steps"][0][1] == 10
+    assert store.hours(p, "distance", None, 10)
 
 
 def test_resting_heart_rate_shows_once_a_day(tmp_path):

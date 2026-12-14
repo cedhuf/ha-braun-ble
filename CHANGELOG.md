@@ -46,6 +46,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 - The README says the panel is open to every Home Assistant user.
 - The day picker sits at the top of a person's page, keeps one width, and the whole page follows the chosen day.
 - A person's page shows **Trends** (the metrics whose last 3 measurements are all above or below the 7 before, see docs/trends.md) and the charts you **pinned**; **All data** shows every chart, each with a pin. Editing the tiles' order is gone; existing layouts are not carried over.
+- **Order of sources** opens folded, showing each metric's first source, and counts a metric only when you open it. Moving a source recounts only that metric. A bin deletes what one source recorded of one metric.
 
 #### 0.2.1b5
 

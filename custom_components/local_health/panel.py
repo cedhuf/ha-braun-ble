@@ -60,6 +60,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_day,
             ws_recent,
             ws_trends,
+            ws_delete_source,
             ws_dismiss,
             ws_priority,
             ws_set_order,
@@ -542,21 +543,56 @@ async def ws_dismiss(
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "local_health/priority", vol.Required("person_id"): str}
+    {
+        vol.Required("type"): "local_health/priority",
+        vol.Required("person_id"): str,
+        vol.Optional("metric"): vol.In(METRICS),
+    }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_priority(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """A person's measurements that several sources measured at the same time, and their order."""
+    """A person's metrics that several families measured, ranked, and the order; with a metric,
+    that metric's families with what they measured alone and together."""
     if (data := _data(hass, connection, msg)) is None:
         return
-    store = data.store
-    conflicts, order = await hass.async_add_executor_job(
-        lambda: (store.conflicts(msg["person_id"]), store.order(msg["person_id"]))
+    store, person_id = data.store, msg["person_id"]
+    if metric := msg.get("metric"):
+        found = await hass.async_add_executor_job(store.conflicts, person_id, metric)
+        connection.send_result(msg["id"], found[0] if found else None)
+        return
+    metrics, order = await hass.async_add_executor_job(
+        lambda: (store.ranked_sources(person_id), store.order(person_id))
     )
-    connection.send_result(msg["id"], {"conflicts": conflicts, "order": order})
+    connection.send_result(msg["id"], {"metrics": metrics, "order": order})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/priority/delete",
+        vol.Required("person_id"): str,
+        vol.Required("metric"): vol.In(METRICS),
+        vol.Required("origins"): [str],
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_delete_source(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Delete what some origins recorded of one metric of a person."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    if import_running(hass):
+        connection.send_error(msg["id"], "import_running", "An import is running")
+        return
+    deleted = await hass.async_add_executor_job(
+        data.store.delete_source, msg["person_id"], msg["metric"], msg["origins"]
+    )
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
+    connection.send_result(msg["id"], deleted)
 
 
 @websocket_api.websocket_command(

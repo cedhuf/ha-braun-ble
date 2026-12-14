@@ -38,9 +38,14 @@ class Ranking:
                 "INSERT OR REPLACE INTO sources VALUES (?, ?, ?, 1)",
                 [(origin, family, kind) for origin, family in origins.items()],
             )
-        for person in self.persons():
-            for metric in COUNTERS:
-                self.refresh_totals(person["id"], metric)
+            marks = ",".join("?" * len(origins))
+            # Only the day counters these origins counted in.
+            touched = self._db.execute(
+                f"SELECT DISTINCT person_id, metric FROM series WHERE source IN ({marks})", list(origins)
+            ).fetchall()
+        for person_id, metric in touched:
+            if person_id and metric in COUNTERS:
+                self.refresh_totals(person_id, metric)
 
     def source(self, origin: str) -> tuple[str, str]:
         """(family, kind) of an origin: as recorded, else the default."""
@@ -57,38 +62,82 @@ class Ranking:
         return json.loads(value) if value else {}
 
     def set_order(self, person_id: str, order: dict[str, list[str]]) -> None:
-        """Change which sources count for a person, and recount the day counters' history."""
+        """Change which sources count for a person, and recount the history of the day counters
+        whose order changed."""
+        before = self.order(person_id)
         self.set_setting(f"order:{person_id}", json.dumps(order))
+        everything = before.get("*") != order.get("*")
         for metric in COUNTERS:
-            self.refresh_totals(person_id, metric)
+            if everything or before.get(metric) != order.get(metric):
+                self.refresh_totals(person_id, metric)
 
-    def conflicts(self, person_id: str) -> list[dict[str, Any]]:
-        """Per metric, the families that measured it at the same time (the same hour for series,
-        the same day for daily values, the same night for sleep), best-ranked first."""
+    def ranked_sources(self, person_id: str) -> list[dict[str, Any]]:
+        """The metrics of a person that several families measured, each with its families
+        best-ranked first: what the order applies to, without counting anything."""
+        ranked = {}
+        with self._lock:
+            for metric, origins in self._origins(person_id).items():
+                rank = self._ranker(person_id, metric)
+                families: dict[str, dict[str, Any]] = {}
+                for origin in sorted(origins, key=rank):
+                    family, kind = self._source(origin)
+                    families.setdefault(family, {"family": family, "kind": kind, "origins": []})
+                    families[family]["origins"].append(origin)
+                if len(families) > 1:
+                    ranked[metric] = list(families.values())
+        return [{"metric": m, "families": f} for m, f in sorted(ranked.items())]
+
+    def _origins(self, person_id: str) -> dict[str, set[str]]:
+        """{metric: origins} of the metrics the order applies to; under the lock."""
+        found: dict[str, set[str]] = {}
+        for metric, origin in self._db.execute(
+            "SELECT metric, source FROM series WHERE person_id = ?", (person_id,)
+        ):
+            found.setdefault(metric, set()).add(origin)
+        ranked = sorted(DAILY - COUNTERS.keys())
+        for metric, source, extra in self._db.execute(
+            "SELECT DISTINCT metric, source, extra FROM measurements WHERE person_id = ?"
+            f" AND metric IN ({','.join('?' * len(ranked))})",
+            (person_id, *ranked),
+        ):
+            found.setdefault(metric, set()).add(duplicates.origin(source, extra))
+        for (origin,) in self._db.execute(
+            "SELECT DISTINCT origin FROM sleep_stages WHERE person_id = ?", (person_id,)
+        ):
+            found.setdefault("sleep_session", set()).add(origin)
+        return found
+
+    def conflicts(self, person_id: str, metric: str | None = None) -> list[dict[str, Any]]:
+        """Per metric, or for one, the families that measured it at the same time (the same hour
+        for series, the same day for daily values, the same night for sleep), best-ranked first."""
+        only = " AND metric = ?" if metric else ""
+        args = (person_id, metric) if metric else (person_id,)
         with self._lock:
             times: dict[str, dict[str, set[int | str]]] = {}
-            for metric, origin, hour in self._db.execute(
+            for name, origin, hour in self._db.execute(
                 "SELECT s.metric, s.source, b.hour FROM series s JOIN blocks b ON b.series_id = s.id"
-                " WHERE s.person_id = ?",
-                (person_id,),
+                " WHERE s.person_id = ?" + only.replace("metric", "s.metric"),
+                args,
             ):
-                times.setdefault(metric, {}).setdefault(origin, set()).add(hour)
-            for metric, source, extra, at in self._db.execute(
-                "SELECT metric, source, extra, measured_at FROM measurements WHERE person_id = ?",
-                (person_id,),
+                times.setdefault(name, {}).setdefault(origin, set()).add(hour)
+            for name, source, extra, at in self._db.execute(
+                "SELECT metric, source, extra, measured_at FROM measurements WHERE person_id = ?" + only,
+                args,
             ):
-                if metric in DAILY and metric not in COUNTERS:
+                if name in DAILY and name not in COUNTERS:
                     origin = duplicates.origin(source, extra)
-                    times.setdefault(metric, {}).setdefault(origin, set()).add(self._day(at).isoformat())
-            for night, origin in self._db.execute(
-                "SELECT DISTINCT night, origin FROM sleep_stages WHERE person_id = ? AND stage != 'inbed'",
-                (person_id,),
-            ):
-                # A night's stages rank with its sleep: one place to order both.
-                times.setdefault("sleep_session", {}).setdefault(origin, set()).add(night)
+                    times.setdefault(name, {}).setdefault(origin, set()).add(self._day(at).isoformat())
+            if metric in (None, "sleep_session"):
+                for night, origin in self._db.execute(
+                    "SELECT DISTINCT night, origin FROM sleep_stages"
+                    " WHERE person_id = ? AND stage != 'inbed'",
+                    (person_id,),
+                ):
+                    # A night's stages rank with its sleep: one place to order both.
+                    times.setdefault("sleep_session", {}).setdefault(origin, set()).add(night)
             found = []
-            for metric, origins in times.items():
-                rank = self._ranker(person_id, metric)
+            for name, origins in times.items():
+                rank = self._ranker(person_id, name)
                 families: dict[str, dict[str, Any]] = {}
                 for origin, seen in origins.items():
                     family, kind = self._source(origin)
@@ -109,7 +158,7 @@ class Ranking:
                 ranked = sorted(families.values(), key=lambda f: rank(f["origins"][0]))
                 found.append(
                     {
-                        "metric": metric,
+                        "metric": name,
                         "shared": len(shared),
                         "unit": "hour" if isinstance(next(iter(shared)), int) else "day",
                         "families": [

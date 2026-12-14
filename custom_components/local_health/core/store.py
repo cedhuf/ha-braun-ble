@@ -717,6 +717,57 @@ class Store(DataAdmin, Ranking):
             self._log("delete_measurement", measurement_id, dict(row), None)
         return _measurement(row)
 
+    def delete_source(self, person_id: str, metric: str, origins: list[str]) -> dict[str, int]:
+        """Delete what these origins recorded of one metric of a person, and for sleep their
+        nights' stages; day totals are counted again. Readings go to the change log in full, series
+        as their hour count. Returns {"readings", "hours", "nights"}."""
+        wanted = set(origins)
+        with self._lock, self._transaction():
+            readings = [
+                dict(r)
+                for r in self._db.execute(
+                    "SELECT * FROM measurements WHERE person_id = ? AND metric = ?", (person_id, metric)
+                )
+                if duplicates.origin(r["source"], r["extra"]) in wanted
+            ]
+            self._db.executemany("DELETE FROM measurements WHERE id = ?", [(r["id"],) for r in readings])
+            hours = 0
+            for series_id, origin in self._db.execute(
+                f"SELECT id, source FROM series WHERE person_id = ? AND metric = ?"
+                f" AND source IN ({','.join('?' * len(wanted))})",
+                (person_id, metric, *wanted),
+            ).fetchall():
+                count = self._db.execute(
+                    "SELECT count(*) FROM blocks WHERE series_id = ?", (series_id,)
+                ).fetchone()[0]
+                hours += count
+                for table in ("blocks", "rollups_hour", "rollups_minute"):
+                    self._db.execute(f"DELETE FROM {table} WHERE series_id = ?", (series_id,))
+                self._db.execute("DELETE FROM series WHERE id = ?", (series_id,))
+                self._log("delete_series", f"{person_id}/{metric}/{origin}", {"hours": count}, None)
+            nights = 0
+            if metric == "sleep_session":
+                marks = ",".join("?" * len(wanted))
+                nights = self._db.execute(
+                    "SELECT count(DISTINCT night) FROM sleep_stages"
+                    f" WHERE person_id = ? AND origin IN ({marks})",
+                    (person_id, *wanted),
+                ).fetchone()[0]
+                self._db.execute(
+                    f"DELETE FROM sleep_stages WHERE person_id = ? AND origin IN ({marks})",
+                    (person_id, *wanted),
+                )
+            if readings:
+                self._log(
+                    "delete_source",
+                    f"{person_id}/{metric}",
+                    {"origins": sorted(wanted), "rows": readings},
+                    None,
+                )
+        if metric in COUNTERS:
+            self.refresh_totals(person_id, metric)
+        return {"readings": len(readings), "hours": hours, "nights": nights}
+
     # Dense series
 
     def series_id(self, person_id: str | None, metric: str, source: str, running_total: bool = False) -> int:

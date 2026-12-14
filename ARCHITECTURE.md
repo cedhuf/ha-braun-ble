@@ -211,8 +211,12 @@ the whole history.
 - **Spot readings** are not ranked: two weighings are two events.
 
 The export and a metric's page of readings keep every source. Settings, Order
-of sources, lists per metric the families that measured the same hour, day or
-night (`Store.conflicts`), and saves the order the person gives them.
+of sources, lists the metrics several families measured, folded, with the first
+one (`Store.ranked_sources`, which counts nothing); opening one counts the hours,
+days or nights its families measured alone and together (`Store.conflicts` for
+that metric). A new order recounts only the day counters whose order changed. A
+bin deletes what one family recorded of one metric (`Store.delete_source`): its
+readings go to the change log in full, its series as an hour count.
 
 ### No data loss
 
