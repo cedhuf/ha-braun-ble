@@ -12,8 +12,16 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "aiousbwatcher==1.1.1",
+    "bluetooth-adapters==2.1.0",
+    "bluetooth-auto-recovery==1.5.3",
+    "bluetooth-data-tools==1.28.4",
+    "dbus-fast==3.1.2",
+    "habluetooth==5.8.0",
+    "pyserial==3.5",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
+    "pytest-homeassistant-custom-component>=0.13.205",
     "ruff>=0.5.0",
 ]
 
@@ -23,3 +31,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_mode = "auto"
