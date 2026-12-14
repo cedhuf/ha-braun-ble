@@ -21,6 +21,7 @@ from .core.store import Store
 from .devices.device import Device
 from .migrate import async_import_legacy, async_merge_import_duplicates
 from .panel import async_register_panel, async_remove_panel
+from .transfer import async_wait_import
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR]
@@ -53,6 +54,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry) 
     if await hass.async_add_executor_job(put_restore, hass.config.path(DATABASE)):
         _LOGGER.warning("Restored the database from a backup; the previous one is kept as health.db.bak")
     store = await hass.async_add_executor_job(Store, hass.config.path(DATABASE), tz)
+    try:
+        return await _async_start(hass, entry, store)
+    except BaseException:
+        await hass.async_add_executor_job(store.close)
+        raise
+
+
+async def _async_start(hass: HomeAssistant, entry: LocalHealthConfigEntry, store: Store) -> bool:
     panel = entry.options.get(CONF_PANEL, True)
     entry.runtime_data = LocalHealthData(store, Collector(hass, store, announce=panel))
     imported = await async_import_legacy(hass, entry, store)
@@ -134,5 +143,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: LocalHealthConfigEntry)
     for device in entry.runtime_data.devices.values():
         await device.async_unload()
     entry.runtime_data.collector.async_stop()
+    await async_wait_import(hass)
     await hass.async_add_executor_job(entry.runtime_data.store.close)
     return True

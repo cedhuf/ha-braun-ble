@@ -39,6 +39,12 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- An import keeps going when Local Health reloads (a device added, an option changed); deleting data waits for the import to finish.
+- A step, distance or energy total that a source corrects down a little no longer counts the day twice.
+- The README says the panel is open to every Home Assistant user.
+
 #### 0.2.1b5
 
 - Active zone minutes, active time and sedentary time count once a day, from the first source in the order, like the other daily values.

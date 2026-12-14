@@ -346,7 +346,7 @@ def test_copy_and_csv_export(tmp_path):
         assert len(list(csv.DictReader(io.TextIOWrapper(archive.open("measurements.csv"), "utf-8")))) == 2
 
 
-def test_origins_readings_and_hours(tmp_path):
+def test_readings_and_hours(tmp_path):
     store = Store(tmp_path / "h.db")
     p = store.add_person("A")
     at = datetime(2026, 1, 1, 8, tzinfo=UTC)
@@ -365,9 +365,6 @@ def test_origins_readings_and_hours(tmp_path):
         ]
         + [Measurement(id="b", metric="weight", value=61, measured_at=at, source="braun", person_id=p)]
     )
-    origins = {o["origin"]: o["count"] for o in store.origins(p, ["weight"])}
-    assert origins == {"apple_health/Withings": 5, "braun": 1}
-
     page = store.readings(p, ["weight"], None, 3)
     assert [r["id"] for r in page] == ["w4", "w3", "w2"]
     assert page[0]["origin"] == "apple_health/Withings"

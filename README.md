@@ -126,6 +126,8 @@ Apps share their readings with each other: Withings sends your weight to Apple H
 
 ## 💾 Your data
 
+The panel is open to every Home Assistant user, as a household app: anyone with an account on your Home Assistant can see everyone's readings. Changes (linking, deleting, importing, restoring) need an administrator.
+
 In the panel, **Settings** > **Your data** > **Data**: download, restore, see what takes the space, compress the past, delete a person or everything. Local Health keeps everything by default; each of these actions is explained in [docs/data.md](docs/data.md). Download the database before any of them: they cannot be undone.
 
 - **Open format (CSV)**: a zip of CSV files for everyone or for one person, readable in any spreadsheet: `persons.csv`, `measurements.csv` and `samples.csv` (dense series such as heart rate, with the duration a sample was counted over when it has one). Values are in standard units, times in ISO 8601 UTC.

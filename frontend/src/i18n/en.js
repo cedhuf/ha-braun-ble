@@ -136,6 +136,7 @@ export default {
   deletePersonConfirm: "Delete {name} and every measurement recorded about them? This cannot be undone.",
   deleteAllConfirm: "Delete every person and every measurement? This cannot be undone.",
   deleteInUse: "A device sends readings to this person: remove them from {devices} first.",
+  deleteImportRunning: "An import is running: delete once it has finished.",
   deleteDone: "Deleted. Local Health is restarting.",
   priority: "Order of sources",
   priorityMeta: "Which device counts when several measured the same thing",

@@ -35,14 +35,15 @@ def spans(
     samples: Iterable[tuple[int, float, int]], day_start: int, running_total: bool
 ) -> list[tuple[int, int, float]]:
     """(start ms, end ms, amount) of a counter series. An integration's running total becomes the
-    rise since the previous state, over the time since it; a total lower than before was reset."""
+    rise since the previous state, over the time since it. A total under half the one before was
+    reset; a smaller drop is the source correcting itself and counts nothing."""
     if not running_total:
         return [(ms, ms + duration, value) for ms, value, duration in samples]
     out, previous, since = [], 0.0, day_start
     for ms, value, _ in samples:
         if ms < since:
             continue
-        amount = value - previous if value >= previous else value
+        amount = value - previous if value >= previous else value if value < previous / 2 else 0.0
         out.append((since, ms, amount))
         previous, since = value, ms
     return out

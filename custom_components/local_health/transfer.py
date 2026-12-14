@@ -35,7 +35,18 @@ IMPORTERS = {apple_health.SOURCE: apple_health, google_takeout.SOURCE: google_ta
 _LOGGER = logging.getLogger(__name__)
 SIGNAL_IMPORT = f"{DOMAIN}_import"
 _JOB = f"{DOMAIN}_import_job"
+_TASK = f"{DOMAIN}_import_task"
 _CHUNK = 1 << 20
+
+
+def import_running(hass: HomeAssistant) -> bool:
+    return hass.data.get(_JOB, {}).get("state") == "running"
+
+
+async def async_wait_import(hass: HomeAssistant) -> None:
+    """Let a running import finish: it writes through the store an unload is about to close."""
+    if (task := hass.data.get(_TASK)) and not task.done():
+        await task
 
 
 def _store(hass: HomeAssistant) -> Store | None:
@@ -57,7 +68,7 @@ class ImportView(HomeAssistantView):
         hass = request.app[KEY_HASS]
         if (store := _store(hass)) is None:
             return self.json_message("Local Health is not loaded", 503)
-        if hass.data.get(_JOB, {}).get("state") == "running":
+        if import_running(hass):
             return self.json_message("An import is already running", 409)
         # Claimed before the upload, which takes a while: a second click is refused above.
         hass.data[_JOB] = {"state": "running", "progress": 0.0}
@@ -87,10 +98,15 @@ class ImportView(HomeAssistantView):
             # Streamed to disk: an export can be hundreds of megabytes.
             async for chunk in request.content.iter_chunked(_CHUNK):
                 await hass.async_add_executor_job(handle.write, chunk)
-        except Exception:
+        except BaseException:
             await hass.async_add_executor_job(_discard, handle)
             raise
         await hass.async_add_executor_job(handle.close)
+        # The entry may have reloaded during the upload: write through the store open now.
+        if (store := _store(hass)) is None:
+            await hass.async_add_executor_job(os.unlink, handle.name)
+            hass.data.pop(_JOB, None)
+            return self.json_message("Local Health is not loaded", 503)
 
         job: dict[str, Any] = {
             "state": "running",
@@ -101,7 +117,9 @@ class ImportView(HomeAssistantView):
         }
         hass.data[_JOB] = job
         async_dispatcher_send(hass, SIGNAL_IMPORT)
-        hass.async_create_background_task(_run(hass, store, handle.name, job), "local_health import")
+        hass.data[_TASK] = hass.async_create_background_task(
+            _run(hass, store, handle.name, job), "local_health import"
+        )
         return self.json({"started": True})
 
 
@@ -221,7 +239,7 @@ class RestoreView(HomeAssistantView):
         )
         if entry is None:
             return self.json_message("Local Health is not loaded", 503)
-        if hass.data.get(_JOB, {}).get("state") == "running":
+        if import_running(hass):
             return self.json_message("An import is running", 409)
         target = hass.config.path(DATABASE) + ".restore"
         part = target + ".part"

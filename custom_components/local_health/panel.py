@@ -25,7 +25,7 @@ from .core.sources import KINDS
 from .core.store import to_ms
 from .core.series import HOUR_MS
 from .drivers import async_devices
-from .transfer import IMPORTERS, ExportView, ImportView, RestoreView, ws_import_subscribe
+from .transfer import IMPORTERS, ExportView, ImportView, RestoreView, import_running, ws_import_subscribe
 
 URL_BASE = "/local_health_panel"
 PANEL_PATH = "local-health"
@@ -631,6 +631,9 @@ async def ws_delete_data(
 ) -> None:
     """Delete one person and all their data, or, without a person, everything."""
     if (data := _data(hass, connection, msg)) is None:
+        return
+    if import_running(hass):
+        connection.send_error(msg["id"], "import_running", "An import is running")
         return
     store = data.store
     person_id = msg.get("person_id")

@@ -137,6 +137,7 @@ export default {
   deletePersonConfirm: "Supprimer {name} et toutes ses mesures ? C'est définitif.",
   deleteAllConfirm: "Supprimer toutes les personnes et toutes les mesures ? C'est définitif.",
   deleteInUse: "Un appareil envoie des mesures à cette personne : retirez-la d'abord de {devices}.",
+  deleteImportRunning: "Un import est en cours : supprimez une fois qu'il est terminé.",
   deleteDone: "Supprimé. Local Health redémarre.",
   priority: "Ordre des sources",
   priorityMeta: "Quel appareil compte quand plusieurs ont mesuré la même chose",

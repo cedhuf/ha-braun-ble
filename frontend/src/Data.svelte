@@ -58,7 +58,12 @@
       onChanged();
       await load();
     } catch (e) {
-      error = e.code === "in_use" ? t("deleteInUse", { devices: e.message }) : e.message;
+      error =
+        e.code === "in_use"
+          ? t("deleteInUse", { devices: e.message })
+          : e.code === "import_running"
+            ? t("deleteImportRunning")
+            : e.message;
     } finally {
       busy = null;
     }

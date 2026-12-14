@@ -392,35 +392,6 @@ class Store(DataAdmin, Ranking):
             row = self._db.execute("SELECT * FROM measurements WHERE id = ?", (measurement_id,)).fetchone()
         return _measurement(row)
 
-    def origins(self, person_id: str, metrics: list[str]) -> list[dict[str, Any]]:
-        """Where one person's readings of some metrics came from: count and time span per origin."""
-        marks = ",".join("?" * len(metrics))
-        with self._lock:
-            rows = self._db.execute(
-                "SELECT source, json_extract(extra, '$.app') AS app, count(*) AS count,"
-                " min(measured_at) AS first, max(measured_at) AS last FROM measurements"
-                f" WHERE person_id = ? AND metric IN ({marks}) GROUP BY source, app",
-                (person_id, *metrics),
-            ).fetchall()
-            dense = self._db.execute(
-                "SELECT s.source, sum(r.count) AS count, min(r.bucket) AS first, max(r.bucket) AS last"
-                " FROM series s JOIN rollups_hour r ON r.series_id = s.id"
-                f" WHERE s.person_id = ? AND s.metric IN ({marks}) GROUP BY s.id",
-                (person_id, *metrics),
-            ).fetchall()
-        found = [
-            {
-                "origin": f"{r['source']}/{r['app']}" if r["app"] else r["source"],
-                **{k: r[k] for k in ("count", "first", "last")},
-            }
-            for r in rows
-        ]
-        found += [
-            {"origin": r["source"], "count": r["count"], "first": r["first"], "last": r["last"]}
-            for r in dense
-        ]
-        return sorted(found, key=lambda r: -r["count"])
-
     def readings(
         self, person_id: str, metrics: list[str], before_ms: int | None, limit: int
     ) -> list[dict[str, Any]]:
