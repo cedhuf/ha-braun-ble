@@ -39,7 +39,7 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
-#### Unreleased
+#### 0.2.1b6
 
 - An import keeps going when Local Health reloads (a device added, an option changed); deleting data waits for the import to finish.
 - A step, distance or energy total that a source corrects down a little no longer counts the day twice.
