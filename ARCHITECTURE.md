@@ -447,7 +447,9 @@ other integration.
   rule in `core/trends.py` and docs/trends.md) lists the metrics whose last 3
   measurements all left the range of the 7 before; their tiles carry an arrow
   everywhere. `local_health/day` returns one local date of a person: its
-  readings, the night that ended that morning, heart rate by hour, and the
+  readings, the mean of each dense series that day (HRV or SpO₂ from an
+  import, where no spot reading exists), the night that ended that morning,
+  heart rate by hour, and the
   mean of the daily metrics over the seven days before. The picker's date
   drives the whole page; the band reads that day from it: a
   sentence built from fixed rules (night length, steps against that mean,

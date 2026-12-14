@@ -39,6 +39,10 @@ Please report anything odd in the issues, with the logs filtered on `local_healt
 
 ### Changes during the beta
 
+#### Unreleased
+
+- A past day shows the HRV, SpO₂ and other values an import stored hour by hour, as that day's mean.
+
 #### 0.2.1b6
 
 - An import keeps going when Local Health reloads (a device added, an option changed); deleting data waits for the import to finish.

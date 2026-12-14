@@ -342,6 +342,24 @@ class Store(DataAdmin, Ranking):
             b[1] += hour["count"]
         return [[b, total / count] for b, (total, count) in sorted(buckets.items())]
 
+    def dense_day(self, person_id: str, start: datetime, end: datetime) -> dict[str, list[float]]:
+        """{metric: [last hour ms, mean]} of each dense series of a person between start and end,
+        the best-ranked source of each hour; day counters aside, their totals are elsewhere."""
+        with self._lock:
+            metrics = [
+                r[0]
+                for r in self._db.execute(
+                    f"SELECT DISTINCT s.metric FROM series s WHERE s.person_id = ? AND {_NOT_COUNTER}",
+                    (person_id,),
+                )
+            ]
+        found = {}
+        for metric in metrics:
+            if hours := self._ranked_hours(person_id, metric, to_ms(start), to_ms(end)):
+                count = sum(h["count"] for h in hours)
+                found[metric] = [hours[-1]["hour"], sum(h["mean"] * h["count"] for h in hours) / count]
+        return found
+
     def _ranked_hours(
         self, person_id: str, metric: str, start: int, end: int, last: int | None = None
     ) -> list[dict[str, Any]]:

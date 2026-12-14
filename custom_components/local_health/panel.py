@@ -467,8 +467,9 @@ _DAILY = [
 async def ws_day(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """One local day of a person: its readings, its night's stages, heart rate by hour, and the
-    mean of the daily values over the seven days before, to compare with."""
+    """One local day of a person: its readings, the mean of its dense series, its night's stages,
+    heart rate by hour, and the mean of the daily values over the seven days before, to compare
+    with."""
     if (data := _data(hass, connection, msg)) is None:
         return
     store, person_id, date = data.store, msg["person_id"], msg["date"]
@@ -482,6 +483,7 @@ async def ws_day(
         hours = store.hours(person_id, "heart_rate", to_ms(end), 25)
         return {
             "readings": store.day(person_id, start, end),
+            "dense": store.dense_day(person_id, start, end),
             "night": night,
             "hours": [h for h in reversed(hours) if h["hour"] >= to_ms(start)],
             "steps": store.counted_hours(person_id, "steps", start, end),

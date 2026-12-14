@@ -7,7 +7,8 @@
   // One day of a person: the night that ended it, the day's activity, the heart hour by hour.
   let { day, hint = null, t, lang, onOpen } = $props();
 
-  const valueOf = (metric) => day?.readings.findLast((r) => r.metric === metric)?.value ?? null;
+  const valueOf = (metric) =>
+    day?.readings.findLast((r) => r.metric === metric)?.value ?? day?.dense?.[metric]?.[1] ?? null;
   const fmt = (metric, value) => formatValues(rowOf(metric), [value], lang);
   const unit = (metric) => rowOf(metric)?.unit ?? "";
 

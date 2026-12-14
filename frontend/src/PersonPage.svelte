@@ -99,7 +99,9 @@
   const latestOf = (metric) => {
     if (!isToday) {
       const r = day?.readings.findLast((r) => r.metric === metric);
-      return r && { value: r.value, measured_at: new Date(r.measured_at).toISOString() };
+      if (r) return { value: r.value, measured_at: new Date(r.measured_at).toISOString() };
+      const dense = day?.dense?.[metric];
+      return dense && { value: dense[1], measured_at: new Date(dense[0]).toISOString() };
     }
     return latest.find((r) => r.person_id === person.storeId && r.metric === metric);
   };

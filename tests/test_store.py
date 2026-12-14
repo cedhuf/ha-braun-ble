@@ -520,3 +520,16 @@ def test_trends_flag_a_metric_that_left_its_usual_level(tmp_path):
     assert trends.change([1.0] * 9) == 0
     # One odd value among the last three is not a trend.
     assert trends.change([5, 6, 5, 6, 5, 6, 5, 9, 5, 9]) == 0
+
+
+def test_a_day_gives_the_mean_of_its_dense_series(tmp_path):
+    store = Store(tmp_path / "h.db")
+    p = store.add_person("A")
+    day = datetime(2026, 12, 8, tzinfo=UTC)
+    hrv = store.series_id(p, "hrv_rmssd", "google_takeout/Google Health App")
+    store.add_samples(
+        hrv, [(day + timedelta(hours=2), 20), (day + timedelta(hours=3), 30), (day + timedelta(days=1), 90)]
+    )
+    store.add_samples(store.series_id(p, "steps", "band"), [(day + timedelta(hours=2), 100, 60_000)])
+    last = (day + timedelta(hours=3)).timestamp() * 1000
+    assert store.dense_day(p, day, day + timedelta(days=1)) == {"hrv_rmssd": [last, 25.0]}
