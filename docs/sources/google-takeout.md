@@ -30,7 +30,7 @@ Read from a Google Takeout export of your Google Health (Fitbit) data, imported 
 
 ## Not kept yet
 
-What Local Health does not keep yet, as seen in exports so far. The import page lists what a given export left out, with counts: if a type matters to you, or one is missing from this list, [open an issue](https://github.com/cedhuf/ha-braun-ble/issues/new) with its name.
+What Local Health does not keep yet, as seen in exports so far. The import page lists what a given export left out, with counts: if a type matters to you, or one is missing from this list, [open an issue](https://github.com/cedhuf/ha-local-health/issues/new) with its name.
 
 | File or folder | What it is |
 | --- | --- |

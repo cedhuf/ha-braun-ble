@@ -3,13 +3,13 @@
 # Local Health for Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
-[![GitHub Release](https://img.shields.io/github/v/release/cedhuf/ha-braun-ble?color=blue&include_prereleases)](https://github.com/cedhuf/ha-braun-ble/releases)
+[![GitHub Release](https://img.shields.io/github/v/release/cedhuf/ha-local-health?color=blue&include_prereleases)](https://github.com/cedhuf/ha-local-health/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > [!WARNING]
 > **Work in progress, early stage.** Braun Health BLE is becoming Local Health. If you only want your Braun devices as before, turn the panel off in the integration's options (**Configure**): Local Health then works like Braun Health BLE did, with device sensors and notifications only.
 >
-> If you would rather have Braun Health BLE stay a simple integration of its own, tell me in the [issues](https://github.com/cedhuf/ha-braun-ble/issues). Maintaining two integrations is a lot of work, though, and so far I see no good reason not to upgrade.
+> If you would rather have Braun Health BLE stay a simple integration of its own, tell me in the [issues](https://github.com/cedhuf/ha-local-health/issues). Maintaining two integrations is a lot of work, though, and so far I see no good reason not to upgrade.
 
 Sick of vendor apps that are bad or no longer maintained? Of handing your vitals to a vendor cloud that can shut down, or that won't let you export your data when and where you want? (We see you, Withings 👀) Go local first.
 
@@ -35,7 +35,7 @@ Make a Home Assistant backup first. On the first start, Local Health takes over 
 
 A repair then asks you to remove Braun Health BLE in HACS.
 
-Braun Health BLE itself, as it was at 0.1.21, stays on the [`braun-health-ble`](https://github.com/cedhuf/ha-braun-ble/tree/braun-health-ble) branch. It gets no new work.
+Braun Health BLE itself, as it was at 0.1.21, stays on the [`braun-health-ble`](https://github.com/cedhuf/ha-local-health/tree/braun-health-ble) branch. It gets no new work.
 
 ---
 
@@ -57,7 +57,7 @@ Everything stays local: direct Bluetooth, or any ESPHome Bluetooth proxy, and no
 
 The 0.2 versions are pre-releases. In HACS, open the repository, choose **Redownload** and pick the version, or turn on **Show beta versions**. Restart Home Assistant, then add **Local Health** under **Settings** -> **Devices & services**.
 
-Manual installation: copy `custom_components/local_health` from a [release](https://github.com/cedhuf/ha-braun-ble/releases) into `<config_dir>/custom_components/`, then restart.
+Manual installation: copy `custom_components/local_health` from a [release](https://github.com/cedhuf/ha-local-health/releases) into `<config_dir>/custom_components/`, then restart.
 
 ---
 

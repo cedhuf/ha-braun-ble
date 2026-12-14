@@ -30,10 +30,10 @@
     "recorder",
     "websocket_api"
   ],
-  "documentation": "https://github.com/cedhuf/ha-braun-ble",
+  "documentation": "https://github.com/cedhuf/ha-local-health",
   "integration_type": "service",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/cedhuf/ha-braun-ble/issues",
+  "issue_tracker": "https://github.com/cedhuf/ha-local-health/issues",
   "requirements": [
     "bleak-retry-connector>=3.0.0"
   ],

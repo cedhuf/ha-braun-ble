@@ -32,7 +32,7 @@ Each reading keeps the app it came from. The daily total keeps the app with the 
 
 ## Not kept yet
 
-What Local Health does not keep yet, as seen in exports so far. The import page lists what a given export left out, with counts: if a type matters to you, or one is missing from this list, [open an issue](https://github.com/cedhuf/ha-braun-ble/issues/new) with its name.
+What Local Health does not keep yet, as seen in exports so far. The import page lists what a given export left out, with counts: if a type matters to you, or one is missing from this list, [open an issue](https://github.com/cedhuf/ha-local-health/issues/new) with its name.
 
 | Apple type | What it is |
 | --- | --- |

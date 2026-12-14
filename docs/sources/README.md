@@ -13,7 +13,7 @@ One page per source Local Health reads, each listing what it keeps today and wha
 Braun devices are Local Health's own: see the README.
 
 > [!IMPORTANT]
-> **Want another source, or something a page lists as not kept? [Open an issue](https://github.com/cedhuf/ha-braun-ble/issues/new) before sending code.**
+> **Want another source, or something a page lists as not kept? [Open an issue](https://github.com/cedhuf/ha-local-health/issues/new) before sending code.**
 > For an integration, include its name, its sensors' unique ids (Settings > Entities, open a sensor, gear icon), their units, and what each one measures. Local Health only keeps a value once it knows exactly which measurement it is and in which unit: a guess would store wrong values for good, and the history it keeps is the whole point. Each addition is checked against real data first.
 
 ## How integrations are read

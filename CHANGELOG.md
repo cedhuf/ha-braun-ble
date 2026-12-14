@@ -111,7 +111,7 @@ Numbered 0.2.1 so that GitHub, HACS and the release badge list it above 0.2.0b9;
 - **The day's night and activity cards keep their size** from one day to the next; a missing night says so, missing activity shows as dashes and an empty chart.
 - **Trend cards fill their space**: charts take the card's height, rows stay full whatever the number of cards, and a card without a chart says why (no reading, or a single one, over the period).
 - **Personal band**: the latest blood pressure, weight, temperature and SpO₂ run across the card under the sentence, and the sleep ring scales its number and label to its own size, so a long value no longer spills out.
-- **One page per source** in [docs/sources](https://github.com/cedhuf/ha-braun-ble/blob/local-health/docs/sources/README.md): what Local Health keeps from Apple Health, Withings and Google Health, and what it does not keep yet.
+- **One page per source** in [docs/sources](https://github.com/cedhuf/ha-local-health/blob/main/docs/sources/README.md): what Local Health keeps from Apple Health, Withings and Google Health, and what it does not keep yet.
 
 #### 0.2.0b8
 
@@ -155,4 +155,4 @@ Numbered 0.2.1 so that GitHub, HACS and the release badge list it above 0.2.0b9;
 
 - **Charts on each person's page**: one chart per measurement, over 7 days, 30 days, a year or everything. Steps and sleep show one bar per day. *Edit* reorders or hides charts; the layout follows your Home Assistant user.
 - **Settings reworked**: short lists of integrations and devices, with a page for each one.
-- **Recognised integrations** are listed in [docs/sources](https://github.com/cedhuf/ha-braun-ble/blob/local-health/docs/sources/README.md). To get another one recognised, open an issue first: the page explains why.
+- **Recognised integrations** are listed in [docs/sources](https://github.com/cedhuf/ha-local-health/blob/main/docs/sources/README.md). To get another one recognised, open an issue first: the page explains why.

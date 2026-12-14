@@ -7,7 +7,7 @@ Thanks to everyone who helped.
 | Who | What |
 | --- | --- |
 | [@cedhuf](https://github.com/cedhuf) | Maintainer |
-| [@parkerbxyz](https://github.com/parkerbxyz) | Bug reports [#1](https://github.com/cedhuf/ha-braun-ble/issues/1), [#2](https://github.com/cedhuf/ha-braun-ble/issues/2), [#3](https://github.com/cedhuf/ha-braun-ble/issues/3) |
+| [@parkerbxyz](https://github.com/parkerbxyz) | Bug reports [#1](https://github.com/cedhuf/ha-local-health/issues/1), [#2](https://github.com/cedhuf/ha-local-health/issues/2), [#3](https://github.com/cedhuf/ha-local-health/issues/3) |
 | [@Romanalf](https://github.com/Romanalf) | Clock write tested on a second unit |
 | [k-mooijman](https://community.home-assistant.io/u/k-mooijman) | Tested |
 | [swmonkeys](https://community.home-assistant.io/u/swmonkeys) | Tested, ideas |

@@ -121,7 +121,7 @@ The index is the second byte. An early implementation sent it little-endian
 | `6..9` | Measurement time, Unix seconds, UTC (device clock about 2 s ahead) |
 | `10..11` | `00 01` so far |
 | `12..15` | Body temperature, float32, °C |
-| `16` | Low two bits: age profile (`1` 0-3 months, `2` 3-36 months, `3` over 36 months). `0x10`: the screen showed `LO`; `0x20`: `HI`; both: an error screen, with a body temperature of 0 (reported in [#2](https://github.com/cedhuf/ha-braun-ble/issues/2), 30 records). Such records are acknowledged, then only noted in the activity log. `0x08` always set and `0x04` set on a second unit, meaning unknown. |
+| `16` | Low two bits: age profile (`1` 0-3 months, `2` 3-36 months, `3` over 36 months). `0x10`: the screen showed `LO`; `0x20`: `HI`; both: an error screen, with a body temperature of 0 (reported in [#2](https://github.com/cedhuf/ha-local-health/issues/2), 30 records). Such records are acknowledged, then only noted in the activity log. `0x08` always set and `0x04` set on a second unit, meaning unknown. |
 | `17..20` | Ambient temperature, float32, °C |
 
 Captured examples:
@@ -166,7 +166,7 @@ confirmed the write and showed that:
   one arrives.
 
 A unit never paired with the Braun app counts from zero, so its records are dated 1970
-([#1](https://github.com/cedhuf/ha-braun-ble/issues/1)). The integration therefore sets the
+([#1](https://github.com/cedhuf/ha-local-health/issues/1)). The integration therefore sets the
 clock at the start of a session whenever it is more than a minute off or on another UTC
 offset than Home Assistant, then answers a new challenge before reading records.
 
