@@ -15,8 +15,9 @@ choice made too early. Only readings that are plainly the same are stored once
 
 When several sources measured the same thing at the same time, for example a
 watch and a phone counting steps, both are kept, and the reading decides which
-one counts. **Order of sources** lists, per person and per measurement, the
-sources that overlap and how often, and lets you reorder them:
+one counts. **Order of sources** lists, per person, the measurements that
+several sources recorded, each with the source that counts first. Open one to
+see how often its sources overlap and to reorder them:
 
 - A **day counter** (steps, distance, active energy, floors) counts, in each
   hour, the first source that counted anything in it; the next ones only fill
@@ -28,8 +29,13 @@ sources that overlap and how often, and lets you reorder them:
   weighings are two events.
 
 By default a device ranks before a phone, and a phone before an app. The kind comes from the import (Apple Health says which device is an iPhone) or from the integration, and can be corrected next to each source. Changing
-the order recounts the whole history; the CSV export and a measurement's list
-of readings always keep every source.
+the order recounts that measurement's whole history; the CSV export and a
+measurement's list of readings always keep every source.
+
+The bin next to a source deletes everything it recorded of that measurement,
+and for sleep its minutes per stage too. Other measurements and other sources
+stay. It cannot be undone, and importing the same file again brings the
+readings back.
 
 ## Size
 

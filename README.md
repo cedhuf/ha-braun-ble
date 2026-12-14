@@ -94,7 +94,7 @@ Each person's page opens on the day in one sentence, last night's score, the lat
 
 <p align="center"><img src="assets/person.png" alt="A person's page: the personal band with the sleep score and key readings, then the day with the night in sleep stages, activity with steps hour by hour, and heart rate hour by hour." width="800"></p>
 
-<p align="center"><img src="assets/trends.png" alt="Trends on a person's page, grouped by heart, body, activity and sleep over 30 days." width="49%"> <img src="assets/person-mobile.png" alt="The same person's page on a phone." width="20%"></p>
+<p align="center"><img src="assets/trends.png" alt="The Trends and Pinned sections of a person's page: weight rising, temperature falling, and the pinned charts over 30 days." width="49%"> <img src="assets/person-mobile.png" alt="The same person's page on a phone." width="20%"></p>
 
 Tap a chart to open that measurement: a larger chart with the lowest, average and highest value of the period, where its readings came from (each source with its count and time span), and every reading, newest first, grouped by day. Tap a reading for its details (source, device, when it was received); admins can delete it, with a few seconds to undo. Heart rate is listed hour by hour, and an hour can be deleted the same way. Every deletion is kept in the change log.
 
@@ -110,7 +110,7 @@ Imported: heart rate, resting heart rate, walking heart rate, HRV, SpO₂, respi
 
 On takeout.google.com, select only your Google Health (Fitbit) data and export it as a zip. In the panel, open **Settings** > **Imported files** > **Google Health**, choose the person and the file, then **Import**.
 
-Imported: heart rate, SpO₂, skin temperature and HRV (every sample), steps, distance, floors and active energy per minute, resting heart rate, readiness, cardio load, respiratory rate, weight, height, temperature, wrist temperature at night, active minutes and active zone minutes, total energy on the days a tracker measured, and sleep per night with its stages and score ([full list](docs/sources/google-takeout.md)). What Apple Health passed on to Google Health comes along, as sources of their own. Measured on a real export (six months of Fitbit Air, 6.6 million heart rate samples): 28 s.
+Imported: heart rate, SpO₂, skin temperature and HRV (every sample, except the SpO₂ minutes Fitbit could not measure, which it writes as 50 %), steps, distance, floors and active energy per minute, resting heart rate, readiness, cardio load, respiratory rate, weight, height, temperature, wrist temperature at night, active minutes and active zone minutes, total energy on the days a tracker measured, and sleep per night with its stages and score ([full list](docs/sources/google-takeout.md)). What Apple Health passed on to Google Health comes along, as sources of their own. Measured on a real export (six months of Fitbit Air, 6.6 million heart rate samples): 28 s.
 
 Local Health is still in development, and what it keeps grows with each version. If something an import leaves out matters to you, open an issue; once a version keeps it, importing the same file again adds only what is new. Keep your export files: they are also a backup of your history.
 
