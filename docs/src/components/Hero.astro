@@ -21,6 +21,7 @@ const ghost = (v: string) => v.replace(/\d/g, '8');
 
 <div class="lh-hero not-content">
   <div class="lh-lcd" data-lcd>
+    <div class="lh-display">
     <div class="lh-annun">
       <button type="button" class="lh-mem" data-mem aria-label="Show the next reading">MEM</button>
       {readings.map((r, i) => <span class:list={['lh-seg-label', { on: i === 0 }]} data-person aria-hidden="true">{r.person}</span>)}
@@ -35,11 +36,14 @@ const ghost = (v: string) => v.replace(/\d/g, '8');
         {readings.map((r, i) => <span class:list={['lh-seg-label', { on: i === 0 }]} data-unit aria-hidden="true">{r.unit}</span>)}
       </span>
     </div>
+    </div>
+    <div class="lh-pitch">
     <h1 id="_top" data-page-title set:html={title} />
     {tagline && <p class="lh-lead" set:html={tagline} />}
     <div class="lh-keys">
       <HaButton />
       <a class="lh-key" href="https://github.com/cedhuf/ha-local-health">Source on GitHub</a>
+    </div>
     </div>
   </div>
   <figure class="lh-panel">

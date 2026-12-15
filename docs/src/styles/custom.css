@@ -548,6 +548,20 @@ figcaption b {
   max-width: 80ch;
 }
 
+@media (min-width: 1000px) {
+  .lh-lcd {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 64px;
+    align-items: end;
+  }
+  .lh-readout {
+    margin-bottom: 0;
+  }
+  .lh-pitch {
+    padding-bottom: 8px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .lh-key,
   .lh-mem {
