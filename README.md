@@ -33,7 +33,7 @@ Make a Home Assistant backup first. On the first start, Local Health takes over 
 - long-term statistics move to `local_health:<person>_<metric>` (update *Statistics graph* cards that used the old `ha_braun_ble:` ids);
 - events become `local_health_measurement`, `local_health_attribution`, `local_health_ignored`, and the service `local_health.sync`.
 
-A repair then asks you to remove Braun Health BLE in HACS.
+A repair then asks you to remove Braun Health BLE in Marketplace.
 
 Braun Health BLE itself, as it was at 0.1.21, stays on the [`braun-health-ble`](https://github.com/cedhuf/ha-local-health/tree/braun-health-ble) branch. It gets no new work.
 
@@ -55,7 +55,7 @@ Everything stays local: direct Bluetooth, or any ESPHome Bluetooth proxy, and no
 
 ## 📦 Installation
 
-In HACS, download **Local Health** (formerly Braun Health BLE), or update it if Braun Health BLE is installed. Restart Home Assistant, then add **Local Health** under **Settings** -> **Devices & services**.
+In Marketplace (HACS before 2026.11), download **Local Health** (formerly Braun Health BLE), or update it if Braun Health BLE is installed. Restart Home Assistant, then add **Local Health** under **Settings** -> **Devices & services**.
 
 Manual installation: copy `custom_components/local_health` from a [release](https://github.com/cedhuf/ha-local-health/releases) into `<config_dir>/custom_components/`, then restart.
 
