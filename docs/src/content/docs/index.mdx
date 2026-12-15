@@ -13,37 +13,38 @@ import HaButton from '../../components/HaButton.astro';
 
 {/* MDX reads a line indented by four spaces as a code block: keep the HTML below flush or indented by two. */}
 
-<section class="lh-section not-content" id="sources">
-<h2>Where readings come from</h2>
-<p class="lh-intro">Home Assistant keeps 10 days of history by default. Local Health keeps every reading, in a database included in your backups.</p>
+<section class="lh-section not-content" id="why">
+<h2>Why keep them yourself</h2>
+<p class="lh-intro">Sick of vendor apps that are bad or no longer maintained? Of handing your vitals to a vendor cloud that can shut down, or that won't let you export your data when and where you want? (We see you, Withings 👀) Go local first.</p>
+<p class="lh-intro">Home Assistant integrations keep only what the recorder keeps, 10 days by default. Braun Health BLE itself stored hourly averages and the last reading, so every individual measurement was lost. Local Health stores each one, with no time limit, in a SQLite database that sits in your configuration folder and goes into your Home Assistant backups.</p>
 <dl class="lh-sources">
-<div><dt><a href="/ha-local-health/devices/irt6575/">Braun thermometers and blood pressure monitors</a></dt><dd>Over Bluetooth. A reading shows up within a second.</dd></div>
-<div><dt><a href="/ha-local-health/sources/">Withings, Google Health, any weight or heart rate sensor</a></dt><dd>Integrations you already have, linked once.</dd></div>
-<div><dt><a href="/ha-local-health/sources/apple-health/">Apple Health and Google Takeout</a></dt><dd>Imports: years of heart rate, sleep and steps.</dd></div>
+<div><dt><a href="/ha-local-health/devices/irt6575/">Braun devices, over Bluetooth</a></dt><dd>Directly or through any ESPHome Bluetooth proxy, with no vendor account. A reading reaches Home Assistant within a second, the thermometer's clock is kept right, and failed readings (LO, HI, error screens) are logged instead of filed.</dd></div>
+<div><dt><a href="/ha-local-health/sources/">The integrations you already have</a></dt><dd>Link the sensors of Withings, Google Health, or any weight or heart rate sensor, and every value they report is kept, not only what the recorder still holds.</dd></div>
+<div><dt><a href="/ha-local-health/sources/apple-health/">Years of history from an export</a></dt><dd>An Apple Health export or a Google Takeout zip brings back heart rate, sleep stages, steps, weight and more. Importing a newer export later adds only what is new.</dd></div>
 </dl>
 </section>
 
-<section class="lh-section not-content" id="page">
+<section class="lh-section lh-split not-content" id="page">
+<div>
 <h2>A page per person</h2>
-<p class="lh-intro">Last night, the latest readings, and today compared with the week.</p>
-<dl class="lh-list">
-<div><dt>The day</dt><dd>Sleep stages, steps and heart rate, hour by hour.</dd></div>
-<div><dt>Trends</dt><dd>What has been rising or falling lately (<a href="/ha-local-health/guides/trends/">how</a>).</dd></div>
-<div><dt>Pinned</dt><dd>Your charts, from the last 7 days to your whole history.</dd></div>
-<div><dt>Readings</dt><dd>Every value with its source. Admins can delete one.</dd></div>
-</dl>
+<p class="lh-intro">Each person's page opens on the day in one sentence: last night's score, the latest blood pressure, weight, temperature and SpO₂, and today's steps, energy and resting heart rate against the week. The day picker goes back one day at a time, and the whole page follows it, down to that night's sleep stages and the heart rate hour by hour.</p>
+<p class="lh-intro"><strong>Trends</strong> lists the measurements whose last three values are all above or all below the seven before (<a href="/ha-local-health/guides/trends/">how it is computed</a>). <strong>Pinned</strong> keeps the charts you chose, over 7 days, 30 days, a year or everything. Tap any chart to see every reading behind it, newest first, with the source it came from.</p>
+</div>
 <figure>
 <div class="lh-shot">
 <img class="dark:sl-hidden" src="/ha-local-health/assets/trends.png" width="1400" height="1367" loading="lazy" alt="The Trends and Pinned sections of a person's page: weight rising, temperature falling, and the pinned charts over 30 days" />
 <img class="light:sl-hidden" src="/ha-local-health/assets/trends-dark.png" width="1400" height="1367" loading="lazy" alt="The Trends and Pinned sections of a person's page: weight rising, temperature falling, and the pinned charts over 30 days" />
 </div>
-<figcaption><b>Trends and pinned charts</b>, 30 days.</figcaption>
+<figcaption><b>Trends and pinned charts</b> on Alex's page, over 30 days.</figcaption>
 </figure>
 </section>
 
-<section class="lh-section not-content" id="people">
+<section class="lh-section lh-split not-content" id="people">
+<div>
 <h2>Who was it for?</h2>
-<p class="lh-intro">A thermometer doesn't know who it measured, so it asks. A blood pressure monitor knows from its A and B buttons.</p>
+<p class="lh-intro">A thermometer doesn't know who it measured. The reading is stored right away, and your phone gets a notification with one button per person, plus Ignore. Readings nobody has answered yet wait at the top of the panel's home page.</p>
+<p class="lh-intro">A blood pressure monitor has an A and a B button: give a button a name and its readings go straight to that person, leave it unnamed and it asks. A device used by one person only can send everything to them without asking at all.</p>
+</div>
 <div class="lh-phone" role="img" aria-label="Phone notification asking who a blood pressure reading was for, with buttons Alex, Sam and Ignore">
 <div class="lh-notif">
 <div class="lh-notif-head"><span class="lh-app"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6 1.8 12.1c-.4.4-.1 1 .4 1H4v7.4c0 .5.4.9.9.9h4.6v-5.6h5v5.6h4.6c.5 0 .9-.4.9-.9v-7.4h1.8c.5 0 .8-.6.4-1z"/></svg></span><b>Braun ExactFit 5 Connect</b><time>now</time></div>
@@ -51,21 +52,22 @@ import HaButton from '../../components/HaButton.astro';
 </div>
 <div class="lh-notif-actions"><span>Alex</span><span>Sam</span><span>Ignore</span></div>
 </div>
-<dl class="lh-list">
-<div><dt>On your phone</dt><dd>A notification with one button per person.</dd></div>
-<div><dt>In the panel</dt><dd>Waiting readings sit at the top of the home page.</dd></div>
-<div><dt>Automatically</dt><dd>Button A or B goes straight to its person.</dd></div>
-</dl>
 </section>
 
-<section class="lh-section not-content" id="data">
+<section class="lh-section lh-split not-content" id="data">
+<div>
 <h2>Import, clean up, export</h2>
-<dl class="lh-list">
-<div><dt>Duplicates</dt><dd>The same weight from Withings and Apple Health? Keep one source.</dd></div>
-<div><dt>Export</dt><dd>CSV, or the whole SQLite database.</dd></div>
-<div><dt>Change log</dt><dd>Every deletion is logged.</dd></div>
-</dl>
+<p class="lh-intro">When a watch and a phone both count your steps, or Withings and Apple Health both send the same weigh-in, Local Health keeps everything each source recorded and stores plainly identical readings once. <strong>Order of sources</strong> then decides, per person and per measurement, which one counts first.</p>
+<p class="lh-intro">Your data leaves as CSV files, for everyone or one person, or as a full copy of the database taken while Local Health keeps running. Every deletion goes to a change log, and ten years of one person's Apple Health take about 37 MB.</p>
 <p class="lh-more"><a href="/ha-local-health/guides/data/">Your data, in detail</a></p>
+</div>
+<figure>
+<div class="lh-shot">
+<img class="dark:sl-hidden" src="/ha-local-health/assets/settings.png" width="1440" height="1500" loading="lazy" alt="The panel's settings page: Withings and Google Health integrations, Braun devices, the Apple Health and Google Health imports, and your data" />
+<img class="light:sl-hidden" src="/ha-local-health/assets/settings-dark.png" width="1440" height="1500" loading="lazy" alt="The panel's settings page: Withings and Google Health integrations, Braun devices, the Apple Health and Google Health imports, and your data" />
+</div>
+<figcaption><b>Settings</b>: linked integrations, devices, imports and your data.</figcaption>
+</figure>
 </section>
 
 <section class="lh-section not-content" id="devices">
@@ -93,12 +95,7 @@ import HaButton from '../../components/HaButton.astro';
 
 <section class="lh-section not-content" id="limits">
 <h2>What it won't do</h2>
-<dl class="lh-list">
-<div><dt>Send anything out</dt><dd>Nothing leaves your network.</dd></div>
-<div><dt>Update firmware</dt><dd>Device firmware is never touched (<a href="/ha-local-health/devices/scope-policy/">scope policy</a>).</dd></div>
-<div><dt>Guess</dt><dd>What each device and source sends is documented.</dd></div>
-<div><dt>Diagnose</dt><dd>It shows readings, never what they mean for your health.</dd></div>
-</dl>
+<p class="lh-intro">Nothing leaves your network: Local Health talks to devices over Bluetooth and to the integrations already in Home Assistant, and needs no account anywhere. It never touches device firmware (<a href="/ha-local-health/devices/scope-policy/">scope policy</a>). What each device and source sends is documented, one page per source. And it is not a medical device: it shows your readings, never what they mean for your health.</p>
 </section>
 
 <footer class="lh-footer not-content">

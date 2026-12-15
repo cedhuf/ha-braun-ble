@@ -56,7 +56,6 @@
   --lh-ghost: rgba(255, 127, 63, 0.09);
   --lh-glow: 0 0 14px rgba(255, 127, 63, 0.45);
   --lh-line: rgba(236, 231, 220, 0.12);
-  --lh-bezel: #1a1e1b;
   --lh-key: #262b27;
   --lh-key-ink: #ece7dc;
   --lh-link: #ff9a66;
@@ -82,7 +81,6 @@
   --lh-ghost: rgba(18, 23, 18, 0.075);
   --lh-glow: none;
   --lh-line: rgba(18, 23, 18, 0.16);
-  --lh-bezel: #b3bca6;
   --lh-key: #2a302a;
   --lh-key-ink: #e2e7dc;
   --lh-link: #8f3006;
@@ -117,23 +115,25 @@
 }
 
 /* Home page. Its sections are plain HTML marked not-content, so Starlight's prose styles stay out. */
-[data-has-hero] {
-  --sl-color-bg: var(--lh-glass);
-  background: var(--lh-glass);
-}
 [data-has-hero] .content-panel {
   border-top: 0;
+}
+[data-has-hero] .content-panel:first-child {
+  padding-top: 0;
 }
 [data-has-hero] .sl-container {
   max-width: 1080px;
 }
 [data-has-hero] header.header {
   background: var(--lh-glass);
-  border-bottom-color: var(--lh-line);
+  border-bottom-color: transparent;
 }
 
 .lh-hero {
-  padding: 24px 0 0;
+  padding: 48px 0 clamp(48px, 6vw, 72px);
+  background: var(--lh-glass);
+  box-shadow: 0 0 0 100vmax var(--lh-glass);
+  clip-path: inset(0 -100vmax);
 }
 .lh-lcd {
   padding: clamp(20px, 4vw, 40px) 0 clamp(32px, 5vw, 56px);
@@ -149,8 +149,6 @@
   letter-spacing: 0.06em;
 }
 .lh-annun,
-.lh-section h2,
-.lh-status,
 .site-title {
   word-spacing: 0.45em;
 }
@@ -277,25 +275,28 @@
   outline-offset: 3px;
 }
 
-/* Screenshots sit in a bezel, with a label under them. */
+/* Screenshots: a thin frame and a caption. */
 .lh-panel,
 .lh-section figure {
   margin: 0;
 }
+.lh-panel {
+  max-width: 920px;
+  margin: 0 auto;
+}
 .lh-shot {
-  padding: clamp(6px, 1.2vw, 12px);
-  border-radius: 16px;
-  background: var(--lh-bezel);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 40px -18px rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px -20px rgba(0, 0, 0, 0.4);
 }
 .lh-shot img {
   vertical-align: top;
   width: 100%;
   height: auto;
-  border-radius: 8px;
 }
 figcaption {
-  margin-top: 12px;
+  margin-top: 10px;
   font-size: 15px;
   color: var(--lh-ink-2);
 }
@@ -303,41 +304,37 @@ figcaption b {
   color: var(--lh-ink);
 }
 
+/* Below the display the page reads like the docs: their ground, their type. */
 .lh-section {
-  padding: clamp(56px, 8vw, 96px) 0 0;
+  padding: clamp(56px, 7vw, 88px) 0 0;
   color: var(--lh-ink);
 }
 .lh-section h2 {
-  font-family: var(--lh-seg);
-  font-size: clamp(22px, 3.2vw, 34px);
-  line-height: 1.25;
-  letter-spacing: 0.02em;
-  font-weight: 400;
-  text-transform: uppercase;
-  margin: 0 0 20px;
-  padding-top: 28px;
-  border-top: 2px solid var(--lh-ink);
-  color: var(--lh-lit);
-  text-shadow: var(--lh-glow);
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+  margin: 0 0 14px;
+  color: var(--sl-color-white);
 }
 .lh-intro {
   color: var(--lh-ink-2);
   max-width: 60ch;
-  margin: 0 0 32px;
-  font-size: 19px;
+  margin: 0 0 28px;
+  font-size: 18px;
   line-height: 1.5;
   text-wrap: pretty;
 }
 .lh-more,
 .lh-note {
   color: var(--lh-ink-2);
-  margin: 24px 0 0;
+  margin: 20px 0 0;
   max-width: 64ch;
-  font-size: 17px;
+  font-size: 16px;
 }
 .lh-note {
-  padding: 16px 20px;
-  border: 1px solid var(--lh-ink);
+  padding: 14px 18px;
+  border: 1px solid var(--sl-color-gray-5);
   border-radius: 8px;
   color: var(--lh-ink);
 }
@@ -347,59 +344,49 @@ figcaption b {
   text-underline-offset: 3px;
 }
 
-/* Sources: the type carries the order, largest first. */
-.lh-sources {
-  margin: 0;
+/* Text on the left, the screenshot on the right, in every section that has one. */
+.lh-split {
   display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  align-items: start;
 }
-.lh-sources > div {
-  padding: 18px 0;
-  border-top: 1px solid var(--lh-line);
-}
-.lh-section .lh-sources dt a {
-  color: var(--lh-ink);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
-  text-decoration-thickness: 2px;
-}
-.lh-sources > div:nth-child(1) dt {
-  font-size: clamp(28px, 4vw, 44px);
-}
-.lh-sources > div:nth-child(2) dt {
-  font-size: clamp(24px, 3.2vw, 34px);
-}
-.lh-sources > div:nth-child(3) dt {
-  font-size: clamp(21px, 2.6vw, 27px);
-}
-.lh-sources dd {
-  margin: 6px 0 0;
-  color: var(--lh-ink-2);
-  font-size: 17px;
+.lh-split > figure,
+.lh-split > .lh-phone {
+  margin-top: 8px;
 }
 
+.lh-sources,
 .lh-list {
-  margin: 0 0 40px;
+  margin: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 0 32px;
 }
+.lh-sources > div,
 .lh-list > div {
-  padding: 14px 0;
+  padding: 12px 0;
   border-top: 1px solid var(--lh-line);
 }
+.lh-sources dt,
 .lh-list dt {
   font-weight: 700;
-  font-size: 18px;
+  font-size: 17px;
 }
+.lh-section .lh-sources dt a {
+  color: var(--lh-ink);
+}
+.lh-sources dd,
 .lh-list dd {
   margin: 4px 0 0;
   color: var(--lh-ink-2);
-  font-size: 17px;
+  font-size: 16px;
   text-wrap: pretty;
 }
+.lh-split .lh-list {
+  grid-template-columns: 1fr;
+}
 
-/* Devices: the status reads like a display mode indicator, lit for supported. */
 .lh-devices {
   list-style: none;
   padding: 0;
@@ -410,16 +397,16 @@ figcaption b {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 24px;
-  padding: 18px 0;
+  gap: 6px 24px;
+  padding: 14px 0;
   border-top: 1px solid var(--lh-line);
 }
 .lh-devices b {
   display: block;
-  font-size: 21px;
+  font-size: 18px;
 }
 .lh-devices small {
-  font-size: 16px;
+  font-size: 15px;
   color: var(--lh-ink-2);
 }
 .lh-section .lh-devices a {
@@ -431,15 +418,14 @@ figcaption b {
   text-underline-offset: 4px;
 }
 .lh-status {
-  font-family: var(--lh-seg);
-  font-size: 17px;
-  letter-spacing: 0.05em;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--lh-ink-2);
 }
 .lh-status.on {
-  color: var(--lh-lit);
-  text-shadow: var(--lh-glow);
+  color: var(--lh-link);
 }
 .lh-status.half {
   color: var(--lh-ink);
@@ -449,25 +435,22 @@ figcaption b {
   list-style: none;
   counter-reset: s;
   padding: 0;
-  margin: 0 0 28px;
+  margin: 0 0 24px;
   display: grid;
-  gap: 14px;
-  font-size: 19px;
+  gap: 10px;
+  font-size: 17px;
 }
 .lh-install li {
   counter-increment: s;
   position: relative;
-  padding-left: 44px;
+  padding-left: 30px;
 }
 .lh-install li::before {
-  content: counter(s);
+  content: counter(s) '.';
   position: absolute;
   left: 0;
-  top: 0.1em;
-  font-family: var(--lh-digits);
-  font-size: 26px;
-  color: var(--lh-lit);
-  text-shadow: var(--lh-glow);
+  font-weight: 700;
+  color: var(--lh-link);
 }
 
 /* The phone notification keeps the phone's own look, not the site's. */
@@ -534,9 +517,9 @@ figcaption b {
 }
 
 .lh-footer {
-  margin-top: clamp(64px, 9vw, 104px);
-  padding: 28px 0 16px;
-  border-top: 2px solid var(--lh-ink);
+  margin-top: clamp(56px, 7vw, 88px);
+  padding: 24px 0 32px;
+  border-top: 1px solid var(--lh-line);
   color: var(--lh-ink-2);
   font-size: 15px;
 }
@@ -554,6 +537,12 @@ figcaption b {
   }
   .lh-readout {
     margin-bottom: 0;
+  }
+}
+@media (max-width: 900px) {
+  .lh-split {
+    grid-template-columns: 1fr;
+    gap: 32px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
