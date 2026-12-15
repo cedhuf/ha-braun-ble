@@ -553,13 +553,10 @@ figcaption b {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 64px;
-    align-items: end;
+    align-items: start;
   }
   .lh-readout {
     margin-bottom: 0;
-  }
-  .lh-pitch {
-    padding-bottom: 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
