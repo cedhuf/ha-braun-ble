@@ -31,21 +31,12 @@
   font-family: 'DSEG14';
   font-display: block;
   src: url('/ha-local-health/fonts/DSEG14Classic-Bold.woff2') format('woff2');
-  /* Its X is two short diagonals that read as a colon: X falls back to the text face. */
-  unicode-range: U+0000-0057, U+0059-0077, U+0079-FFFF;
-}
-@font-face {
-  font-family: 'DSEG14';
-  font-display: block;
-  src: url('/ha-local-health/fonts/barlow-500-latin.woff2') format('woff2');
-  unicode-range: U+0058, U+0078;
-  size-adjust: 128%;
 }
 
 :root {
   --sl-font: 'Barlow', system-ui, sans-serif;
   --sl-content-width: 36rem;
-  --lh-seg: 'DSEG14', 'Barlow', sans-serif;
+  --lh-seg: 'DSEG14', monospace;
   --lh-digits: 'DSEG7', monospace;
   --sl-color-accent-low: #3b1a0a;
   --sl-color-accent: #ff7f3f;
