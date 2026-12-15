@@ -1,7 +1,7 @@
 ---
 /**
- * The home page hero, replacing Starlight's own: the pitch and the Home Assistant button on the
- * left, the person page with its phone version on the right, in the reader's theme.
+ * The home page hero, replacing Starlight's own: a device display stepping through a made-up
+ * household's readings, the pitch and the install key, then the real panel.
  *
  * Registered in `astro.config.mjs` under `components.Hero`.
  */
@@ -11,26 +11,64 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const { data } = Astro.locals.starlightRoute.entry;
 const { title = data.title, tagline } = data.hero || {};
 const shot = (name: string) => `${base}/assets/${name}.png`;
+const readings = [
+  { person: 'MIA', value: '36.8', unit: '°C' },
+  { person: 'ALEX', value: '72.4', unit: 'KG' },
+  { person: 'SAM', value: '87', unit: 'BPM' },
+];
+const ghost = (v: string) => v.replace(/\d/g, '8');
 ---
 
 <div class="lh-hero not-content">
-  <div>
-    <span class="lh-pill"><i></i>Home Assistant integration, 100% local</span>
+  <div class="lh-lcd" data-lcd>
+    <div class="lh-annun">
+      <button type="button" class="lh-mem" data-mem aria-label="Show the next reading">MEM</button>
+      {readings.map((r, i) => <span class:list={['lh-seg-label', { on: i === 0 }]} data-person aria-hidden="true">{r.person}</span>)}
+    </div>
+    <div class="lh-readout" data-readout>
+      <span class="lh-digits">
+        <span class="lh-ghost" aria-hidden="true" data-ghost>{ghost(readings[0].value)}</span>
+        <span class="lh-lit" aria-hidden="true" data-value>{readings[0].value}</span>
+      </span>
+      <span class="sr-only" data-sr>{`${readings[0].person}: ${readings[0].value} ${readings[0].unit}`}</span>
+      <span class="lh-units">
+        {readings.map((r, i) => <span class:list={['lh-seg-label', { on: i === 0 }]} data-unit aria-hidden="true">{r.unit}</span>)}
+      </span>
+    </div>
     <h1 id="_top" data-page-title set:html={title} />
     {tagline && <p class="lh-lead" set:html={tagline} />}
-    <div class="lh-actions">
+    <div class="lh-keys">
       <HaButton />
-      <a class="lh-btn" href="https://github.com/cedhuf/ha-local-health">View on GitHub</a>
+      <a class="lh-key" href="https://github.com/cedhuf/ha-local-health">Source on GitHub</a>
     </div>
   </div>
-  <div class="lh-showcase">
+  <figure class="lh-panel">
     <div class="lh-shot">
       <img class="dark:sl-hidden" src={shot('hero')} width="1600" height="1331" alt="A person's page in Local Health: the night's sleep score, the latest blood pressure, weight, temperature and SpO2, today against the week, then the day with sleep stages, steps hour by hour and heart rate" />
       <img class="light:sl-hidden" src={shot('hero-dark')} width="1600" height="1331" alt="A person's page in Local Health: the night's sleep score, the latest blood pressure, weight, temperature and SpO2, today against the week, then the day with sleep stages, steps hour by hour and heart rate" />
     </div>
-    <div class="lh-shot lh-float">
-      <img class="dark:sl-hidden" src={shot('mobile')} width="780" height="1500" alt="The same page on a phone" />
-      <img class="light:sl-hidden" src={shot('mobile-dark')} width="780" height="1500" alt="The same page on a phone" />
-    </div>
-  </div>
+    <figcaption><b>Alex's page</b> in the Local Health panel.</figcaption>
+  </figure>
 </div>
+
+<script is:inline define:vars={{ readings }}>
+  const lcd = document.querySelector('[data-lcd]');
+  const persons = lcd.querySelectorAll('[data-person]');
+  const units = lcd.querySelectorAll('[data-unit]');
+  let i = 0;
+  let timer;
+  const show = (n) => {
+    i = n % readings.length;
+    lcd.querySelector('[data-value]').textContent = readings[i].value;
+    lcd.querySelector('[data-ghost]').textContent = readings[i].value.replace(/\d/g, '8');
+    persons.forEach((el, k) => el.classList.toggle('on', k === i));
+    units.forEach((el, k) => el.classList.toggle('on', k === i));
+    lcd.querySelector('[data-sr]').textContent = `${readings[i].person}: ${readings[i].value} ${readings[i].unit}`;
+  };
+  lcd.querySelector('[data-mem]').addEventListener('click', () => {
+    clearInterval(timer);
+    lcd.querySelector('[data-readout]').setAttribute('aria-live', 'polite');
+    show(i + 1);
+  });
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => show(i + 1), 2600);
+</script>
