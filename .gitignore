@@ -45,11 +45,3 @@ uv.lock
 _local/
 
 node_modules/
-
-# Our own agent and tool files stay out of the repository
-AGENTS.md
-CLAUDE.md
-.claude/
-.impeccable/
-PRODUCT.md
-DESIGN.md
