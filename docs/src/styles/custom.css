@@ -157,6 +157,7 @@
 .lh-seg-label {
   color: var(--lh-ghost);
   font-family: var(--lh-seg);
+  transition: color 0.3s ease-out, text-shadow 0.3s ease-out;
 }
 .lh-seg-label.on {
   color: var(--lh-lit);
@@ -196,6 +197,11 @@
   inset: 0 0 auto auto;
   color: var(--lh-lit);
   text-shadow: var(--lh-glow);
+  transition: opacity 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.lh-lit.off {
+  opacity: 0;
+  transition-duration: 0.16s;
 }
 .lh-units {
   display: grid;
@@ -552,7 +558,9 @@ figcaption b {
 }
 @media (prefers-reduced-motion: reduce) {
   .lh-key,
-  .lh-mem {
+  .lh-mem,
+  .lh-lit,
+  .lh-seg-label {
     transition: none;
   }
 }

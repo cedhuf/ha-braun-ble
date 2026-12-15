@@ -16,7 +16,8 @@ const readings = [
   { person: 'ALEX', value: '72.4', unit: 'KG' },
   { person: 'SAM', value: '87', unit: 'BPM' },
 ];
-const ghost = (v: string) => v.replace(/\d/g, '8');
+// Three digit cells for every value: DSEG draws '!' as an unlit cell and the point takes no width.
+const cells = (v: string) => v.padStart(v.includes('.') ? 4 : 3, '!');
 ---
 
 <div class="lh-hero not-content">
@@ -28,8 +29,8 @@ const ghost = (v: string) => v.replace(/\d/g, '8');
     </div>
     <div class="lh-readout" data-readout>
       <span class="lh-digits">
-        <span class="lh-ghost" aria-hidden="true" data-ghost>{ghost(readings[0].value)}</span>
-        <span class="lh-lit" aria-hidden="true" data-value>{readings[0].value}</span>
+        <span class="lh-ghost" aria-hidden="true" data-ghost>88.8</span>
+        <span class="lh-lit" aria-hidden="true" data-value>{cells(readings[0].value)}</span>
       </span>
       <span class="sr-only" data-sr>{`${readings[0].person}: ${readings[0].value} ${readings[0].unit}`}</span>
       <span class="lh-units">
@@ -61,10 +62,15 @@ const ghost = (v: string) => v.replace(/\d/g, '8');
   const units = lcd.querySelectorAll('[data-unit]');
   let i = 0;
   let timer;
+  const lit = lcd.querySelector('[data-value]');
   const show = (n) => {
     i = n % readings.length;
-    lcd.querySelector('[data-value]').textContent = readings[i].value;
-    lcd.querySelector('[data-ghost]').textContent = readings[i].value.replace(/\d/g, '8');
+    const v = readings[i].value;
+    lit.classList.add('off');
+    setTimeout(() => {
+      lit.textContent = v.padStart(v.includes('.') ? 4 : 3, '!');
+      lit.classList.remove('off');
+    }, 160);
     persons.forEach((el, k) => el.classList.toggle('on', k === i));
     units.forEach((el, k) => el.classList.toggle('on', k === i));
     lcd.querySelector('[data-sr]').textContent = `${readings[i].person}: ${readings[i].value} ${readings[i].unit}`;
