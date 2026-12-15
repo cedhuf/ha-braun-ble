@@ -1,5 +1,6 @@
-# Apple Health
-
+---
+title: "Apple Health"
+---
 Read from the export zip of the Health app (profile picture, **Export All Health Data**), imported from the panel. Importing the same file again adds nothing twice.
 
 ## Kept

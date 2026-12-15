@@ -1,5 +1,6 @@
-# Scope policy
-
+---
+title: "Scope policy"
+---
 These rules apply to every model.
 
 | Area | Policy |

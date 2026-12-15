@@ -1,5 +1,5 @@
 """Trends: a metric whose last measurements all left the range of the ones before. One rule
-for every metric, documented in docs/trends.md."""
+for every metric, documented in docs/src/content/docs/guides/trends.md."""
 
 from __future__ import annotations
 

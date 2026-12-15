@@ -1,5 +1,8 @@
-# Google Health (Google Takeout)
-
+---
+title: "Google Health (Google Takeout)"
+sidebar:
+  label: "Google Takeout"
+---
 Read from a Google Takeout export of your Google Health (Fitbit) data, imported from the panel. Every row names its data source: a tracker (such as Fitbit Air), the Google Health app computing from the trackers, or an app that Apple Health passed on (`<name> Health Kit`). Each one becomes its own source, ranked by **Order of sources** like any other. Importing the same file again adds nothing twice.
 
 ## Kept

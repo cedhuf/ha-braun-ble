@@ -1,5 +1,6 @@
-# Google Health (Fitbit)
-
+---
+title: "Google Health (Fitbit)"
+---
 Read from Home Assistant's Google Health integration. Sensor names below are the end of each sensor's unique id. Inventory checked against a real installation on 2026-12-13.
 
 ## Kept

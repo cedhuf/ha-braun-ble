@@ -13,14 +13,14 @@
 
 Sick of vendor apps that are bad or no longer maintained? Of handing your vitals to a vendor cloud that can shut down, or that won't let you export your data when and where you want? (We see you, Withings 👀) Go local first.
 
-**Local Health** keeps your household's health measurements in Home Assistant, with no time limit:
+**Local Health** keeps your household's health measurements in Home Assistant, with no time limit ([documentation](https://cedhuf.github.io/ha-local-health/)):
 
 - **Its own devices**, read over local Bluetooth: Braun ThermoScan and ExactFit, with more to come.
 - **Your other health integrations** (Withings, Google Health and others): link their sensors and every value is kept, instead of what the recorder still holds.
 - **A sidebar panel**: the whole family on one board, a page per person with a chart for each measurement, readings to attribute. It can be turned off in the integration's options.
 - **Your data, in and out**: import years of history from Apple Health or Google Health (Fitbit), with readings that arrive twice through two apps kept once, export everything as CSV or as the whole database.
 
-Integrations Local Health recognises today are Withings and Google Health, plus weight and heart rate sensors from any integration: see [docs/sources](docs/sources/README.md), one page per source with what is kept and what is not yet. To add another one, open an issue first, the page explains why.
+Integrations Local Health recognises today are Withings and Google Health, plus weight and heart rate sensors from any integration: see [Sources](https://cedhuf.github.io/ha-local-health/sources/), one page per source with what is kept and what is not yet. To add another one, open an issue first, the page explains why.
 
 Classic integrations keep only what the recorder keeps. Braun Health BLE itself stored hourly averages and the last reading: every individual measurement was lost. Local Health stores each one, in a local SQLite database included in your Home Assistant backups.
 
@@ -92,7 +92,7 @@ Events for automations: `local_health_measurement`, `local_health_attribution`, 
 
 The home page shows what needs a look (a fever, a reading waiting for a person), the household's latest readings, and the first measurements of each person as tiles: latest value, a small chart of the last 30 days, and its average or change.
 
-Each person's page opens on the day in one sentence, last night's score, the latest blood pressure, weight, temperature and SpO₂, and today's steps, energy and resting heart rate against the week. The day picker at the top goes back one day at a time, and the whole page follows it. **The day** shows that night in sleep stages (from an Apple Health import, or the split Withings and Google Health give), that day's activity, and its heart rate hour by hour. **Trends** shows the metrics whose last 3 measurements are all above or all below the 7 before ([how](docs/trends.md)), with an arrow on their tiles. **Pinned** shows the charts you pinned, grouped by theme (heart, body, activity, sleep, breathing and temperature, food and water) over 7 days, 30 days, a year or everything. **All data** shows every chart the same way, each with a pin; pins follow your Home Assistant user and apply to every person.
+Each person's page opens on the day in one sentence, last night's score, the latest blood pressure, weight, temperature and SpO₂, and today's steps, energy and resting heart rate against the week. The day picker at the top goes back one day at a time, and the whole page follows it. **The day** shows that night in sleep stages (from an Apple Health import, or the split Withings and Google Health give), that day's activity, and its heart rate hour by hour. **Trends** shows the metrics whose last 3 measurements are all above or all below the 7 before ([how](https://cedhuf.github.io/ha-local-health/guides/trends/)), with an arrow on their tiles. **Pinned** shows the charts you pinned, grouped by theme (heart, body, activity, sleep, breathing and temperature, food and water) over 7 days, 30 days, a year or everything. **All data** shows every chart the same way, each with a pin; pins follow your Home Assistant user and apply to every person.
 
 <p align="center"><img src="assets/person.png" alt="A person's page: the personal band with the sleep score and key readings, then the day with the night in sleep stages, activity with steps hour by hour, and heart rate hour by hour." width="800"></p>
 
@@ -106,13 +106,13 @@ Tap a chart to open that measurement: a larger chart with the lowest, average an
 
 On the iPhone, open **Health**, tap your picture, then **Export All Health Data**, and keep the zip. In the panel, open **Settings** > **Imported files** > **Apple Health**, choose the person and the file, then **Import**. It runs in the background and shows its progress; the settings page then shows the date of the last import.
 
-Imported: heart rate, resting heart rate, walking heart rate, HRV, SpO₂, respiratory rate, weight, body fat, lean body mass, BMI, height, VO₂ max, blood pressure, body temperature, wrist temperature and breathing disturbances during sleep, steps, active energy, walking and running distance and floors climbed (every sample, so a day reads hour by hour), and sleep per night with the stages of every app, in-bed time included. Everything else in the export (walking speed and steadiness, sound exposure, workouts, activity rings...) is left out, and the import page lists it with counts; open an issue if one of them matters to you ([full list](docs/sources/apple-health.md)). Importing the same file again adds nothing twice, so a newer export with your whole history only brings what is new; steps and sleep are recomputed from it. A reading edited in the Health app after an import comes back as a new one, next to the old value. Imported data is not added to Home Assistant's long-term statistics yet.
+Imported: heart rate, resting heart rate, walking heart rate, HRV, SpO₂, respiratory rate, weight, body fat, lean body mass, BMI, height, VO₂ max, blood pressure, body temperature, wrist temperature and breathing disturbances during sleep, steps, active energy, walking and running distance and floors climbed (every sample, so a day reads hour by hour), and sleep per night with the stages of every app, in-bed time included. Everything else in the export (walking speed and steadiness, sound exposure, workouts, activity rings...) is left out, and the import page lists it with counts; open an issue if one of them matters to you ([full list](https://cedhuf.github.io/ha-local-health/sources/apple-health/)). Importing the same file again adds nothing twice, so a newer export with your whole history only brings what is new; steps and sleep are recomputed from it. A reading edited in the Health app after an import comes back as a new one, next to the old value. Imported data is not added to Home Assistant's long-term statistics yet.
 
 ## 📥 Importing Google Health (Fitbit)
 
 On takeout.google.com, select only your Google Health (Fitbit) data and export it as a zip. In the panel, open **Settings** > **Imported files** > **Google Health**, choose the person and the file, then **Import**.
 
-Imported: heart rate, SpO₂, skin temperature and HRV (every sample, except the SpO₂ minutes Fitbit could not measure, which it writes as 50 %), steps, distance, floors and active energy per minute, resting heart rate, readiness, cardio load, respiratory rate, weight, height, temperature, wrist temperature at night, active minutes and active zone minutes, total energy on the days a tracker measured, and sleep per night with its stages and score ([full list](docs/sources/google-takeout.md)). What Apple Health passed on to Google Health comes along, as sources of their own. Measured on a real export (six months of Fitbit Air, 6.6 million heart rate samples): 28 s.
+Imported: heart rate, SpO₂, skin temperature and HRV (every sample, except the SpO₂ minutes Fitbit could not measure, which it writes as 50 %), steps, distance, floors and active energy per minute, resting heart rate, readiness, cardio load, respiratory rate, weight, height, temperature, wrist temperature at night, active minutes and active zone minutes, total energy on the days a tracker measured, and sleep per night with its stages and score ([full list](https://cedhuf.github.io/ha-local-health/sources/google-takeout/)). What Apple Health passed on to Google Health comes along, as sources of their own. Measured on a real export (six months of Fitbit Air, 6.6 million heart rate samples): 28 s.
 
 Local Health is still in development, and what it keeps grows with each version. If something an import leaves out matters to you, open an issue; once a version keeps it, importing the same file again adds only what is new. Keep your export files: they are also a backup of your history.
 
@@ -130,14 +130,14 @@ Apps share their readings with each other: Withings sends your weight to Apple H
 
 The panel is open to every Home Assistant user, as a household app: anyone with an account on your Home Assistant can see everyone's readings. Changes (linking, deleting, importing, restoring) need an administrator.
 
-In the panel, **Settings** > **Your data** > **Data**: download, restore, see what takes the space, compress the past, delete a person or everything. Local Health keeps everything by default; each of these actions is explained in [docs/data.md](docs/data.md). Download the database before any of them: they cannot be undone.
+In the panel, **Settings** > **Your data** > **Data**: download, restore, see what takes the space, compress the past, delete a person or everything. Local Health keeps everything by default; each of these actions is explained in [Your data](https://cedhuf.github.io/ha-local-health/guides/data/). Download the database before any of them: they cannot be undone.
 
 - **Open format (CSV)**: a zip of CSV files for everyone or for one person, readable in any spreadsheet: `persons.csv`, `measurements.csv` and `samples.csv` (dense series such as heart rate, with the duration a sample was counted over when it has one). Values are in standard units, times in ISO 8601 UTC.
 - **Full backup (SQLite)**: a consistent copy of the whole database, history of corrections included. Home Assistant backups already include it.
 
 ### Sending readings to Apple Health
 
-The other direction: see [docs/apple-health-setup.md](docs/apple-health-setup.md) to log temperatures into the iOS Health app with Apple Shortcuts.
+The other direction: see [Temperatures to Apple Health](https://cedhuf.github.io/ha-local-health/guides/apple-health-shortcuts/) to log temperatures into the iOS Health app with Apple Shortcuts.
 
 ---
 
@@ -145,10 +145,10 @@ The other direction: see [docs/apple-health-setup.md](docs/apple-health-setup.md
 
 What is known about each device, with captured bytes and evidence levels:
 
-- [ThermoScan 7+ Connect (IRT6575)](docs/irt6575-support.md): supported.
-- [ExactFit 5 Connect (BUA6350)](docs/bua6350-support.md): experimental.
-- [Sources](docs/sources/README.md): for Apple Health, Withings, Google Health and any other integration, what Local Health keeps and what it does not keep yet.
-- [Scope policy](docs/scope-policy.md): what the integration will not do, such as firmware updates.
+- [ThermoScan 7+ Connect (IRT6575)](https://cedhuf.github.io/ha-local-health/devices/irt6575/): supported.
+- [ExactFit 5 Connect (BUA6350)](https://cedhuf.github.io/ha-local-health/devices/bua6350/): experimental.
+- [Sources](https://cedhuf.github.io/ha-local-health/sources/): for Apple Health, Withings, Google Health and any other integration, what Local Health keeps and what it does not keep yet.
+- [Scope policy](https://cedhuf.github.io/ha-local-health/devices/scope-policy/): what the integration will not do, such as firmware updates.
 - [Architecture](ARCHITECTURE.md): how it is built and why: storage, model, sources, drivers.
 - [Changelog](CHANGELOG.md).
 

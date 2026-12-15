@@ -1,5 +1,6 @@
-# Trends
-
+---
+title: "Trends"
+---
 A person's page shows under **Trends** the charts of the metrics that have just changed, and an
 arrow on their tiles wherever they appear. One rule covers every metric: there is no setting per
 metric and no threshold to tune.

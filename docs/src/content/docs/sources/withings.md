@@ -1,5 +1,6 @@
-# Withings
-
+---
+title: "Withings"
+---
 Read from Home Assistant's [Withings integration](https://www.home-assistant.io/integrations/withings/). Sensor names below are the end of each sensor's unique id. Inventory checked against a real installation on 2026-12-13.
 
 ## Kept

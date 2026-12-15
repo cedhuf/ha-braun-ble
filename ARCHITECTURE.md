@@ -445,7 +445,7 @@ other integration.
   `dismissed_entities` setting (`local_health/offers/dismiss`).
 - **Person page**: a day picker at the top, a personal band, then *The day*,
   *Trends* and *Pinned*. *Trends* (`local_health/trends`, `Store.trends`,
-  rule in `core/trends.py` and docs/trends.md) lists the metrics whose last 3
+  rule in `core/trends.py` and docs/src/content/docs/guides/trends.md) lists the metrics whose last 3
   measurements all left the range of the 7 before; their tiles carry an arrow
   everywhere. `local_health/day` returns one local date of a person: its
   readings, the mean of each dense series that day (HRV or SpO₂ from an

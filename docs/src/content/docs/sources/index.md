@@ -1,20 +1,24 @@
-# Sources
-
+---
+title: "Sources"
+sidebar:
+  label: "Overview"
+---
 One page per source Local Health reads, each listing what it keeps today and what it does not keep yet.
 
 | Source | How | Page |
 |---|---|---|
-| Apple Health | File import (the export zip from the Health app) | [apple-health.md](apple-health.md) |
-| Google Health (Fitbit) | File import (a Google Takeout export) | [google-takeout.md](google-takeout.md) |
-| Withings | Home Assistant integration | [withings.md](withings.md) |
-| Google Health (Fitbit) | Home Assistant integration | [google-health.md](google-health.md) |
+| Apple Health | File import (the export zip from the Health app) | [Apple Health](/ha-local-health/sources/apple-health/) |
+| Google Health (Fitbit) | File import (a Google Takeout export) | [Google Takeout](/ha-local-health/sources/google-takeout/) |
+| Withings | Home Assistant integration | [Withings](/ha-local-health/sources/withings/) |
+| Google Health (Fitbit) | Home Assistant integration | [Google Health](/ha-local-health/sources/google-health/) |
 | Any other integration | Home Assistant integration, two generic rules | [below](#any-other-integration) |
 
-Braun devices are Local Health's own: see the README.
+Braun devices are Local Health's own: see [Devices](/ha-local-health/devices/irt6575/).
 
-> [!IMPORTANT]
-> **Want another source, or something a page lists as not kept? [Open an issue](https://github.com/cedhuf/ha-local-health/issues/new) before sending code.**
-> For an integration, include its name, its sensors' unique ids (Settings > Entities, open a sensor, gear icon), their units, and what each one measures. Local Health only keeps a value once it knows exactly which measurement it is and in which unit: a guess would store wrong values for good, and the history it keeps is the whole point. Each addition is checked against real data first.
+:::caution[Want another source, or something a page lists as not kept?]
+**[Open an issue](https://github.com/cedhuf/ha-local-health/issues/new) before sending code.**
+For an integration, include its name, its sensors' unique ids (Settings > Entities, open a sensor, gear icon), their units, and what each one measures. Local Health only keeps a value once it knows exactly which measurement it is and in which unit: a guess would store wrong values for good, and the history it keeps is the whole point. Each addition is checked against real data first.
+:::
 
 ## How integrations are read
 

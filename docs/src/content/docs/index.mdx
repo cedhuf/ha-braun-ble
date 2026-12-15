@@ -1,0 +1,154 @@
+---
+title: Local Health for Home Assistant
+description: Health readings from your devices, apps and Apple Health, kept in Home Assistant for good. One page per person. No cloud.
+template: splash
+tableOfContents: false
+editUrl: false
+hero:
+  title: Every reading, kept. <em>For the whole family.</em>
+  tagline: Health readings from your devices, apps and Apple Health, kept in Home Assistant for good. One page per person. No cloud.
+---
+
+import HaButton from '../../components/HaButton.astro';
+
+{/* MDX reads a line indented by four spaces as a code block: keep the HTML below flush or indented by two. */}
+
+<section class="lh-section not-content" id="how">
+<div class="lh-kicker">How it works</div>
+<h2>Where readings come from</h2>
+<p class="lh-intro">Home Assistant keeps 10 days of history by default. Local Health keeps every reading, in a database included in your backups.</p>
+<div class="lh-cards">
+<a class="lh-card" href="/ha-local-health/devices/irt6575/">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>
+<h3>Braun devices</h3>
+<p>Thermometers and blood pressure monitors, over Bluetooth. A reading shows up within a second.</p>
+</a>
+<a class="lh-card" href="/ha-local-health/sources/">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+<h3>Integrations</h3>
+<p>Withings, Google Health, or any weight or heart rate sensor.</p>
+</a>
+<a class="lh-card" href="/ha-local-health/sources/apple-health/">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+<h3>Imports</h3>
+<p>Apple Health or Google Takeout: years of heart rate, sleep and steps.</p>
+</a>
+</div>
+</section>
+
+<section class="lh-section lh-split not-content" id="page">
+<div>
+<div class="lh-kicker">Pages</div>
+<h2>A page per person</h2>
+<p class="lh-intro">Last night, the latest readings, and today compared with the week.</p>
+<ul class="lh-plain">
+<li><div><strong>The day</strong><span>Sleep stages, steps and heart rate, hour by hour.</span></div></li>
+<li><div><strong>Trends</strong><span>What has been rising or falling lately (<a href="/ha-local-health/guides/trends/">how</a>).</span></div></li>
+<li><div><strong>Pinned</strong><span>Your charts, from the last 7 days to your whole history.</span></div></li>
+<li><div><strong>Readings</strong><span>Every value with its source. Admins can delete one.</span></div></li>
+</ul>
+</div>
+<figure>
+<div class="lh-shot">
+<img class="dark:sl-hidden" src="/ha-local-health/assets/trends.png" width="1400" height="1367" loading="lazy" alt="The Trends and Pinned sections of a person's page: weight rising, temperature falling, and the pinned charts over 30 days" />
+<img class="light:sl-hidden" src="/ha-local-health/assets/trends-dark.png" width="1400" height="1367" loading="lazy" alt="The Trends and Pinned sections of a person's page: weight rising, temperature falling, and the pinned charts over 30 days" />
+</div>
+<figcaption>Trends, then the charts you pinned from All data.</figcaption>
+</figure>
+</section>
+
+<section class="lh-section lh-split lh-reverse not-content" id="people">
+<div>
+<div class="lh-kicker">People</div>
+<h2>Who was it for?</h2>
+<p class="lh-intro">A thermometer doesn't know who it measured, so it asks. A blood pressure monitor knows from its A and B buttons.</p>
+<ul class="lh-plain">
+<li><div><strong>On your phone</strong><span>A notification with one button per person.</span></div></li>
+<li><div><strong>In the panel</strong><span>Waiting readings sit at the top of the home page.</span></div></li>
+<li><div><strong>Automatically</strong><span>Button A or B goes straight to its person.</span></div></li>
+</ul>
+</div>
+<div class="lh-stack">
+<div class="lh-phone" role="img" aria-label="iPhone notification asking who a blood pressure reading was for, with buttons Alex, Sam and Ignore">
+<div class="lh-notif">
+<div class="lh-notif-head"><span class="lh-app"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6 1.8 12.1c-.4.4-.1 1 .4 1H4v7.4c0 .5.4.9.9.9h4.6v-5.6h5v5.6h4.6c.5 0 .9-.4.9-.9v-7.4h1.8c.5 0 .8-.6.4-1z"/></svg></span><b>Braun ExactFit 5 Connect</b><time>now</time></div>
+<p>130/84 mmHg, pulse 87 measured Oct 11 16:23 (user B, body movement). Who was it for?</p>
+</div>
+<div class="lh-notif-actions"><span>Alex</span><span>Sam</span><span>Ignore</span></div>
+</div>
+<figure>
+<div class="lh-shot lh-narrow">
+<img class="dark:sl-hidden" src="/ha-local-health/assets/setup.png" width="1214" height="1640" loading="lazy" alt="Panel dialog asking who uses a blood pressure monitor, with a person for button A, none for shared button B, and the other people of the household" />
+<img class="light:sl-hidden" src="/ha-local-health/assets/setup-dark.png" width="1214" height="1640" loading="lazy" alt="Panel dialog asking who uses a blood pressure monitor, with a person for button A, none for shared button B, and the other people of the household" />
+</div>
+<figcaption>Adding a monitor: button A is yours, button B is shared.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="lh-section lh-split not-content">
+<div>
+<div class="lh-kicker">Your data</div>
+<h2>Import, clean up, export</h2>
+<ul class="lh-plain">
+<li><div><strong>Duplicates</strong><span>The same weight from Withings and Apple Health? Keep one source.</span></div></li>
+<li><div><strong>Export</strong><span>CSV, or the whole SQLite database.</span></div></li>
+<li><div><strong>Change log</strong><span>Every deletion is logged.</span></div></li>
+</ul>
+<p class="lh-more"><a href="/ha-local-health/guides/data/">Your data, in detail</a></p>
+</div>
+<figure>
+<div class="lh-shot lh-medium">
+<img class="dark:sl-hidden" src="/ha-local-health/assets/settings.png" width="1440" height="1500" loading="lazy" alt="The panel's settings page: Withings and Google Health integrations, Braun devices, the Apple Health and Google Health imports, and your data" />
+<img class="light:sl-hidden" src="/ha-local-health/assets/settings-dark.png" width="1440" height="1500" loading="lazy" alt="The panel's settings page: Withings and Google Health integrations, Braun devices, the Apple Health and Google Health imports, and your data" />
+</div>
+</figure>
+</section>
+
+<section class="lh-section not-content" id="devices">
+<div class="lh-kicker">Devices</div>
+<h2>Supported devices</h2>
+<p class="lh-intro">Each model has a support page with captured data. A model is marked supported only after a test on the real device.</p>
+<div class="lh-devices">
+<a class="lh-device" href="/ha-local-health/devices/irt6575/"><small>Ear thermometer</small><b>Braun ThermoScan 7+ Connect</b><span class="lh-status lh-ok">Supported</span></a>
+<a class="lh-device" href="/ha-local-health/devices/bua6350/"><small>Blood pressure monitor</small><b>Braun ExactFit 5 Connect</b><span class="lh-status lh-exp">Experimental</span></a>
+<div class="lh-device"><small>Ear thermometer</small><b>Braun ThermoScan 4 Connect</b><span class="lh-status">Untested</span></div>
+</div>
+<p class="lh-more">Another Bluetooth health device? See the <a href="https://github.com/cedhuf/ha-local-health/blob/main/CONTRIBUTING.md">contributing guide</a>.</p>
+</section>
+
+<section class="lh-section lh-split not-content" id="install">
+<div>
+<div class="lh-kicker">Install</div>
+<h2>Install</h2>
+<ol class="lh-install">
+<li><div>Open <strong>Marketplace</strong> (HACS before 2026.11), or use the button below.</div></li>
+<li><div>Download <strong>Local Health</strong> and restart.</div></li>
+<li><div>Add <strong>Local Health</strong> in <strong>Devices &amp; services</strong>.</div></li>
+</ol>
+<p class="lh-more">Home Assistant 2026.9 or later. Braun Health BLE users keep their devices and history (<a href="/ha-local-health/getting-started/">getting started</a>).</p>
+</div>
+<div>
+<div class="lh-kicker">Principles</div>
+<h2>What it won't do</h2>
+<ul class="lh-plain">
+<li><div><strong>No cloud</strong><span>Nothing leaves your network.</span></div></li>
+<li><div><strong>No firmware updates</strong><span>Device firmware is never touched (<a href="/ha-local-health/devices/scope-policy/">scope policy</a>).</span></div></li>
+<li><div><strong>No guessing</strong><span>What each device and source sends is documented.</span></div></li>
+</ul>
+</div>
+</section>
+
+<section class="lh-cta not-content">
+<h2>Get Local Health</h2>
+<div class="lh-actions">
+<HaButton />
+<a class="lh-btn" href="https://github.com/cedhuf/ha-local-health">View on GitHub</a>
+</div>
+</section>
+
+<footer class="lh-footer not-content">
+<p>Local Health, formerly Braun Health BLE, is an independent open source project under the MIT license.</p>
+<p>It is not affiliated with, endorsed by or supported by Braun, Kaz, Helen of Troy, Apple, Google or Withings. Their names are trademarks of their owners.</p>
+<p>Cookieless visit counts by a self-hosted <a href="https://umami.is">Umami</a>: it knows a page was opened, not by whom.</p>
+</footer>

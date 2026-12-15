@@ -22,7 +22,7 @@ A protocol session receives the `Device`, a connected `BleakClient` and an `asyn
 
 ## Adding a model
 
-1. **Capture the advertisement** (local name, service UUIDs, manufacturer data) and the GATT layout. Document them in `docs/<model>-support.md`, following [the ThermoScan one](docs/irt6575-support.md) and the [scope policy](docs/scope-policy.md), with sample payloads and serial numbers masked.
+1. **Capture the advertisement** (local name, service UUIDs, manufacturer data) and the GATT layout. Document them in `docs/src/content/docs/devices/<model>.md` (the site's device pages), following [the ThermoScan one](https://cedhuf.github.io/ha-local-health/devices/irt6575/) and the [scope policy](https://cedhuf.github.io/ha-local-health/devices/scope-policy/), with sample payloads and serial numbers masked.
 2. **Reuse or write a protocol.** A model that speaks an existing protocol only needs a profile. Otherwise add `devices/<manufacturer>/protocols/<family>.py` with `async_run_session` and a record parser, plus a test decoding captured payloads in `tests/`.
 3. **Reuse or add a measurement kind** in `devices/kinds.py`, mapping each value field to a metric of `core/model.py`, with its translations in `translations/*.json`.
 4. **Register the profile** in the manufacturer's `PROFILES` (a new manufacturer package is added to `devices/__init__.py`), and add a Bluetooth matcher to `manifest.json`.

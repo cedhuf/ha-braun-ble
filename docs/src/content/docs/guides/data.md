@@ -1,5 +1,6 @@
-# Your data
-
+---
+title: "Your data"
+---
 Local Health keeps every reading in one SQLite file, `local_health/health.db`
 in the Home Assistant configuration folder. Nothing leaves it unless you
 download it. Home Assistant backups include it.
@@ -11,7 +12,7 @@ Everything in this page is in the panel, **Settings** > **Your data** >
 
 Local Health keeps everything each source recorded, so nothing is lost by a
 choice made too early. Only readings that are plainly the same are stored once
-(see "Readings that arrive twice" in the README).
+(see [Readings that arrive twice](#readings-that-arrive-twice)).
 
 When several sources measured the same thing at the same time, for example a
 watch and a phone counting steps, both are kept, and the reading decides which
@@ -92,3 +93,7 @@ restarts afterwards, and the space is given back to the disk.
 
 A person linked to a Home Assistant person comes back, empty, with that
 person's next reading.
+
+## Readings that arrive twice
+
+Apps share their readings with each other: Withings sends your weight to Apple Health, Google Health sends SpO₂ there too. Import Apple Health while Withings is linked, and the same weighing arrives twice. Local Health keeps one: a reading equal to another one from a different app, less than 5 minutes apart, is a copy and is not stored. For heart rate and other series, the same device reached through two apps keeps its most detailed hours. Two different devices measuring the same thing (your watch and your phone counting steps) are not copies: both are kept, and **Order of sources** decides which one counts.

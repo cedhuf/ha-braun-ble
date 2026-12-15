@@ -1,5 +1,8 @@
-# Apple Health (HealthKit) Integration Guide
-
+---
+title: "Apple Health (HealthKit) Integration Guide"
+sidebar:
+  label: "Temperatures to Apple Health"
+---
 This guide explains how to automatically log body temperature readings from your Braun ThermoScan into **Apple Health** (HealthKit).
 
 ---

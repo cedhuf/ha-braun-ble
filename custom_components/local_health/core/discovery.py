@@ -18,7 +18,7 @@ class Recognition:
 
 _R = Recognition
 
-# Keyed on the unique_id suffix, which each integration keeps stable. Listed in docs/sources/.
+# Keyed on the unique_id suffix, which each integration keeps stable. Listed in the site's sources pages.
 KNOWN: dict[str, dict[str, Recognition]] = {
     "withings": {
         "weight_kg": _R("weight"),
