@@ -17,7 +17,7 @@ Braun devices are Local Health's own: see [Devices](/ha-local-health/devices/irt
 
 :::caution[Want another source, or something a page lists as not kept?]
 **[Open an issue](https://github.com/cedhuf/ha-local-health/issues/new) before sending code.**
-For an integration, include its name, its sensors' unique ids (Settings > Entities, open a sensor, gear icon), their units, and what each one measures. Local Health only keeps a value once it knows exactly which measurement it is and in which unit: a guess would store wrong values for good, and the history it keeps is the whole point. Each addition is checked against real data first.
+For an integration, include its name, its sensors' unique ids (Settings > Entities, open a sensor, gear icon), their units, and what each one measures. Local Health only keeps a value once it knows exactly which measurement it is and in which unit: a guess would store wrong values, and they would stay in the history for good. Each addition is checked against real data first.
 :::
 
 ## How integrations are read
@@ -36,4 +36,4 @@ Two generic rules apply to every other integration:
 - a sensor with the `weight` device class, in kg or lb (goals excluded), is kept as **Weight**;
 - a sensor in `bpm` is kept as **Heart rate**.
 
-Anything else is not offered. That is deliberate, see above.
+Anything else is not offered, for the reason given above: a guess would store wrong values.

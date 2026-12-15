@@ -25,18 +25,19 @@ A metric needs 10 measurements to be judged, and is left out when its last one i
 
 ## Why this rule
 
-- **No noise from one odd value.** One bad night or one heavy day among the last three cannot
-  make a trend: all three must agree.
-- **Rare by chance.** For a metric that does not really change, three values above (or below) all
-  seven before happen about once in 60. On ten months of one person's data, it flagged about one
-  metric a day on average, none on a third of the days.
-- **The same for everything.** It compares a metric with itself, so it needs no unit, no
-  normal range and no per-metric threshold.
+One bad night or one heavy day among the last three cannot make a trend: all three must agree.
+
+For a metric that does not really change, three values above (or below) all seven before happen
+about once in 60. On ten months of one person's data, the rule flagged about one metric a day on
+average, and none on a third of the days.
+
+It compares a metric with itself, so it needs no unit, no normal range and no per-metric
+threshold.
 
 ## What it is not
 
-A trend says that something changed, not whether the change is good or bad, and it is not a
-medical assessment. A rising weight may be what you wanted; a falling heart rate may be fitness.
+A trend says that something changed. It does not say whether the change is good or bad, and it is
+not a medical assessment. A rising weight may be what you wanted; a falling heart rate may be fitness.
 The arrows carry no colour for that reason.
 
 The constants live in `custom_components/local_health/core/trends.py`.

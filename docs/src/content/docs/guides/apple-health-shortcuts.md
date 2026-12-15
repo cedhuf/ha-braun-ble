@@ -1,39 +1,29 @@
 ---
-title: "Apple Health (HealthKit) Integration Guide"
+title: "Sending temperatures to Apple Health"
 sidebar:
   label: "Temperatures to Apple Health"
 ---
-This guide explains how to automatically log body temperature readings from your Braun ThermoScan into **Apple Health** (HealthKit).
+Local Health can log each ThermoScan reading into **Apple Health** (HealthKit) through the iOS **Shortcuts** app.
 
----
+The Home Assistant Companion App can read from Apple Health, but iOS does not let a third-party app write to HealthKit in the background without asking. Shortcuts can, so it does the writing.
 
-## Background & Architecture
+## With a notification
 
-The Home Assistant iOS Companion App allows reading data from Apple Health (step counts, Apple Watch battery, etc.), but **Apple strictly restricts silent background writing** into HealthKit from third-party apps without user confirmation.
+Each new reading sends a notification to your iPhone. Tapping it runs the shortcut, which logs the temperature in Apple Health.
 
-The cleanest, most reliable and native method on iOS is using Apple's built-in **Shortcuts** app, which has native direct read/write privileges for HealthKit.
-
----
-
-## Method 1: Interactive Notification with Shortcut Launch (Recommended)
-
-Whenever a new measurement arrives in Home Assistant, an actionable push notification is sent to your iPhone. Tapping the notification triggers the shortcut and records the sample into Apple Health.
-
-### 1. Create the iOS Shortcut ("Log Temperature")
+### 1. Create the shortcut
 
 1. Open the **Shortcuts** app on your iPhone.
-2. Tap **+** to create a new shortcut named **`Log Temperature`**.
+2. Tap **+** and name the new shortcut **`Log Temperature`**.
 3. Add the action **"Get Shortcut Input"**.
 4. Add the action **"Log Health Sample"**:
    - Type: **Body Temperature**
-   - Value: Select *Shortcut Input* (as *Number*)
+   - Value: *Shortcut Input* (as *Number*)
    - Unit: **°C** (or **°F**)
    - Date: **Current Date**
 5. Save the shortcut.
 
-### 2. Home Assistant Automation
-
-In Home Assistant, configure an automation to send a notification linking to the shortcut:
+### 2. Add the automation in Home Assistant
 
 ```yaml
 alias: "Local Health - Log temperature to Apple Health"
@@ -54,16 +44,14 @@ action:
         url: "shortcuts://run-shortcut?name=Log%20Temperature&input={{ trigger.event.data.temperature }}"
 ```
 
----
+## Without tapping
 
-## Method 2: Personal iOS Automation (Fully Automated)
+An iOS personal automation can log the reading on its own:
 
-To log samples automatically without tapping:
-
-1. In the iOS **Shortcuts** app, navigate to the **Automation** tab.
-2. Create a new personal automation:
-   - Trigger: E.g., when receiving an HA notification or webhook.
-   - Uncheck **"Ask Before Running"**.
-3. In the action sequence:
-   - Use the Home Assistant action **"Get state of entity"** to fetch `sensor.braun_thermoscan_7_connect_temperature`.
-   - Add the action **"Log Health Sample"** with the retrieved temperature.
+1. In the **Shortcuts** app, open the **Automation** tab.
+2. Create a personal automation:
+   - Trigger: for example a Home Assistant notification or a webhook.
+   - Turn off **"Ask Before Running"**.
+3. In its actions:
+   - Use the Home Assistant action **"Get state of entity"** on `sensor.braun_thermoscan_7_connect_temperature`.
+   - Add **"Log Health Sample"** with that temperature.
