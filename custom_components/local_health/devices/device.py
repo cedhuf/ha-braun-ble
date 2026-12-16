@@ -187,8 +187,6 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
             try:
                 await self._async_run_session()
             finally:
-                self._session_ended = time.monotonic()
-                self._adverts.clear()
                 # The devices send the same advertisement at every power-on, which
                 # Home Assistant drops as unchanged unless the history is cleared.
                 bluetooth.async_clear_advertisement_history(self.hass, self.address)
@@ -246,6 +244,9 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
                 await client.disconnect()
             except Exception:  # noqa: BLE001
                 pass
+            # Only a session that connected wakes the screen; a failed attempt may retry at once.
+            self._session_ended = time.monotonic()
+            self._adverts.clear()
         _LOGGER.debug("Session with %s closed", self.address)
 
     # Records handed over by the protocol
@@ -267,7 +268,9 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
                 self._async_update_pending_notification()
                 await self._async_notify_phones(record)
             for description in kind.device_sensors:
-                self.data[description.key] = record.get(description.key)
+                # A field the device did not measure this time keeps its last value.
+                if record.get(description.key) is not None:
+                    self.data[description.key] = record[description.key]
         self._async_fire(EVENT_MEASUREMENT, self.address, record)
         self.data["latest_record"] = record
 

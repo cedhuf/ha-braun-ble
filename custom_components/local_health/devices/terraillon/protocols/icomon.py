@@ -89,7 +89,8 @@ class Reassembler:
 
 
 def _age(birth_date: date, today: date) -> int:
-    return today.year - birth_date.year - ((today.month, today.day) < (birth_date.month, birth_date.day))
+    years = today.year - birth_date.year - ((today.month, today.day) < (birth_date.month, birth_date.day))
+    return max(0, years)
 
 
 def _nickname(name: str) -> bytes:
@@ -144,7 +145,12 @@ def parse_record(payload: bytes, tenths: bool = False) -> dict[str, Any]:
         int.from_bytes(payload[11 + 2 * i : 13 + 2 * i], "big") / (10 if tenths else 1) for i in range(count)
     ]
     user_id = int.from_bytes(payload[offset : offset + 4], "big") if len(payload) >= offset + 4 else 0
-    measured = datetime.fromtimestamp(when, UTC) if when >= CLOCK_SET_AFTER else datetime.now(UTC)
+    if when >= CLOCK_SET_AFTER:
+        measured = datetime.fromtimestamp(when, UTC)
+    else:
+        # Seconds since power-up tell apart weighings that all land on "now".
+        measured = datetime.now(UTC)
+        result["sequence"] = when
     result |= {
         "timestamp": measured.replace(microsecond=0).isoformat(),
         "weight": (packed & 0x3FFFF) / 1000,

@@ -97,24 +97,14 @@
         },
         "people_scale": {
           "title": "Qui utilise cette balance ?",
-          "description": "La balance reconnaît jusqu'à 8 personnes à leur poids et envoie chaque pesée avec la personne reconnue : elle lui est attribuée directement. Une pesée que la balance n'a pas su placer attend d'être attribuée, par notification ou depuis le panneau Local Health. Les étapes suivantes demandent la taille, la date de naissance et le sexe de chaque personne, dont la balance a besoin pour mesurer l'impédance et le pouls.",
+          "description": "La balance reconnaît jusqu'à 8 personnes à leur poids et envoie chaque pesée avec la personne reconnue : elle lui est attribuée directement. Une pesée que la balance n'a pas su placer attend d'être attribuée, par notification ou depuis le panneau Local Health. Pour l'impédance et le pouls, la balance a besoin de la taille, de la date de naissance et du sexe de chaque personne : renseignez-les dans le panneau Local Health, Paramètres, Personnes.",
           "data": {
             "people": "Personnes pesées",
-            "notify": "Téléphones prévenus pour attribuer une pesée",
-            "always_ask": "Toujours demander pour qui était la pesée"
+            "notify": "Téléphones prévenus pour attribuer une pesée"
           },
           "data_description": {
             "people": "Personnes Home Assistant, personnes déjà connues de Local Health, ou un nouveau prénom à taper. Les 8 premières sont envoyées à la balance.",
             "notify": "Uniquement pour les pesées à attribuer : une notification avec un bouton par personne."
-          }
-        },
-        "body": {
-          "title": "Profil corporel de {person}",
-          "description": "Gardé sur la personne dans Local Health. La balance reçoit l'âge calculé depuis la date de naissance à chaque connexion.",
-          "data": {
-            "height": "Taille",
-            "birth_date": "Date de naissance",
-            "sex": "Sexe"
           }
         }
       },
@@ -263,14 +253,6 @@
         "data": {
           "panel": "Afficher le panneau Local Health dans la barre latérale"
         }
-      }
-    }
-  },
-  "selector": {
-    "sex": {
-      "options": {
-        "female": "Femme",
-        "male": "Homme"
       }
     }
   }

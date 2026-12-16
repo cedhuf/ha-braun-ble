@@ -70,3 +70,14 @@ def test_users_carry_age_sex_and_nickname():
     assert c0[23:] == bytes([7]) + "Cédric".encode()
     c1 = user_list([ME], now.date())
     assert c1[:2] == bytes([0xC1, 1]) and c1[2:18] == c0[7:23]
+
+
+def test_weighings_before_the_clock_is_set_stay_apart():
+    first = parse_record(bytes.fromhex("a700000010000108420000" + "00000001" + "000000"))
+    second = parse_record(bytes.fromhex("a700000040000108420000" + "00000001" + "000000"))
+    assert (first["sequence"], second["sequence"]) == (0x10, 0x40)
+
+
+def test_a_birth_date_in_the_future_sends_age_zero():
+    child = ScaleUser(2, "Bébé", 60, date(2027, 6, 1), False, 6)
+    assert user_list([child], date(2026, 12, 16))[6] == 0

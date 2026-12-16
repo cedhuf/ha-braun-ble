@@ -96,8 +96,12 @@ class PersonSensor(CoordinatorEntity[Device], RestoreSensor):
         """Take the person's record if it is newer than the one shown."""
         record = self.coordinator.data["persons"].get(self._person_id)
         shown = self._attr_extra_state_attributes["measured_at"]
-        if record and (shown is None or record["timestamp"] >= shown):
-            self._attr_native_value = record.get(self.entity_description.key)
+        if (
+            record
+            and record.get(self.entity_description.key) is not None
+            and (shown is None or record["timestamp"] >= shown)
+        ):
+            self._attr_native_value = record[self.entity_description.key]
             self._attr_extra_state_attributes = {
                 "measured_at": record["timestamp"],
                 **{key: record.get(key) for key in self.coordinator.profile.kind.attributes},

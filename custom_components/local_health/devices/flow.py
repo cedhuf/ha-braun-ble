@@ -14,10 +14,6 @@ from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigSubentryFlow, SubentryFlowResult
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.selector import (
-    DateSelector,
-    NumberSelector,
-    NumberSelectorConfig,
-    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -69,8 +65,6 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         self._profile: DeviceProfile | None = None
         self._pairing_state: tuple[bytes, bytes] | None = None
         self._data: dict[str, Any] = {}
-        # People whose body profile is still to ask, for devices that need it.
-        self._bodies: list[dict[str, Any]] = []
 
     @property
     def _store(self):
@@ -225,51 +219,12 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         """Say who the device measures; new names become Local Health people."""
         if user_input is not None:
             self._data = {**self._data, **await self._async_people_data(user_input)}
-            if self._profile.user_slots:
-                self._bodies = list(self._data[CONF_PEOPLE])
-                return await self.async_step_body()
             return self._async_finish()
         return await self._async_show_people()
 
     async def async_step_people_scale(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Same as the people step, for devices that learn who their users are."""
         return await self.async_step_people(user_input)
-
-    async def async_step_body(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
-        """Ask each person's height, birth date and sex, kept on the person."""
-        if user_input is not None:
-            person = self._bodies.pop(0)
-            await self.hass.async_add_executor_job(
-                self._store.set_body,
-                person["person_id"],
-                user_input["height"],
-                user_input["birth_date"],
-                user_input["sex"],
-            )
-        if not self._bodies:
-            return self._async_finish()
-        person_id = self._bodies[0]["person_id"]
-        persons = await self.hass.async_add_executor_job(self._store.persons)
-        person = next(p for p in persons if p["id"] == person_id)
-        return self.async_show_form(
-            step_id="body",
-            data_schema=vol.Schema(
-                {
-                    vol.Required("height", default=person["height"] or 170): NumberSelector(
-                        NumberSelectorConfig(
-                            min=50, max=250, unit_of_measurement="cm", mode=NumberSelectorMode.BOX
-                        )
-                    ),
-                    vol.Required(
-                        "birth_date", description={"suggested_value": person["birth_date"]}
-                    ): DateSelector(),
-                    vol.Required("sex", description={"suggested_value": person["sex"]}): SelectSelector(
-                        SelectSelectorConfig(options=["female", "male"], translation_key="sex")
-                    ),
-                }
-            ),
-            description_placeholders={"person": person["name"]},
-        )
 
     def _async_finish(self) -> SubentryFlowResult:
         if self.source == "reconfigure":
