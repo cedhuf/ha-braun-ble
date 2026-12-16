@@ -580,3 +580,11 @@ def test_every_store_method_the_devices_call_exists():
     devices = pathlib.Path(__file__).parents[1] / "custom_components/local_health/devices"
     called = {m for f in devices.rglob("*.py") for m in re.findall(r"\bstore\.(\w+)", f.read_text())}
     assert called and not {m for m in called if not hasattr(Store, m)}
+
+
+def test_a_guest_is_renamed(store):
+    person = store.add_person("Invité")
+    store.rename_person(person, "Léa")
+    assert store.persons()[0]["name"] == "Léa"
+    with pytest.raises(KeyError):
+        store.rename_person("nobody", "X")

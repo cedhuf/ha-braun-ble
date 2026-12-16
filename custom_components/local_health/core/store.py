@@ -121,6 +121,14 @@ class Store(DataAdmin, Ranking):
             self._db.execute("UPDATE persons SET ha_person = ? WHERE id = ?", (ha_person, person_id))
             self._log("link_person", person_id, before[0], ha_person)
 
+    def rename_person(self, person_id: str, name: str) -> None:
+        with self._lock, self._transaction():
+            before = self._db.execute("SELECT name FROM persons WHERE id = ?", (person_id,)).fetchone()
+            if before is None:
+                raise KeyError(person_id)
+            self._db.execute("UPDATE persons SET name = ? WHERE id = ?", (name, person_id))
+            self._log("rename_person", person_id, before[0], name)
+
     def set_body(self, person_id: str, height: float | None, birth_date: str | None, sex: str | None) -> None:
         """Set a person's height (cm), birth date (ISO) and sex ("male" or "female")."""
         with self._lock, self._transaction():

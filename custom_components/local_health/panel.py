@@ -18,7 +18,7 @@ from homeassistant.loader import Integration, async_get_integrations
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_DISABLED, CONF_PEOPLE, DOMAIN, SIGNAL_UPDATED, SUBENTRY_DEVICE
+from .const import CONF_DEFAULT_PERSON, CONF_DISABLED, CONF_PEOPLE, DOMAIN, SIGNAL_UPDATED, SUBENTRY_DEVICE
 from .core.model import METRICS
 from .devices import PROFILES
 from .core.sources import KINDS
@@ -68,6 +68,8 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             ws_data,
             ws_compress,
             ws_delete_data,
+            ws_person_add,
+            ws_person_update,
         ):
             websocket_api.async_register_command(hass, command)
         hass.http.register_view(ImportView())
@@ -682,7 +684,7 @@ async def ws_compress(
 async def ws_delete_data(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Delete one person and all their data, or, without a person, everything."""
+    """Delete one person and all their data, or, without a person, everything; devices drop them."""
     if (data := _data(hass, connection, msg)) is None:
         return
     if import_running(hass):
@@ -691,13 +693,18 @@ async def ws_delete_data(
     store = data.store
     person_id = msg.get("person_id")
     entry = next(e for e in hass.config_entries.async_entries(DOMAIN) if e.runtime_data is data)
-    if users := [
-        s.title
-        for s in entry.get_subentries_of_type(SUBENTRY_DEVICE)
-        if any(person_id in (None, p["person_id"]) for p in s.data.get(CONF_PEOPLE, []))
-    ]:
-        connection.send_error(msg["id"], "in_use", ", ".join(users))
-        return
+    for subentry in entry.get_subentries_of_type(SUBENTRY_DEVICE):
+        people = [p for p in subentry.data.get(CONF_PEOPLE, []) if person_id not in (None, p["person_id"])]
+        default = subentry.data.get(CONF_DEFAULT_PERSON)
+        hass.config_entries.async_update_subentry(
+            entry,
+            subentry,
+            data={
+                **subentry.data,
+                CONF_PEOPLE: people,
+                CONF_DEFAULT_PERSON: None if person_id in (None, default) else default,
+            },
+        )
     if person_id:
         await hass.async_add_executor_job(store.delete_person, person_id)
     else:
@@ -705,4 +712,82 @@ async def ws_delete_data(
     await hass.async_add_executor_job(store.vacuum)
     # The collector and the sensors hold the links and persons: start them again from the store.
     hass.config_entries.async_schedule_reload(entry.entry_id)
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/person/add",
+        vol.Exclusive("ha_person", "who"): str,
+        vol.Exclusive("name", "who"): vol.All(str, vol.Length(min=1)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_person_add(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Follow an HA person, or add a guest without an HA account; returns the person id."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    if ha_person := msg.get("ha_person"):
+        if (state := hass.states.get(ha_person)) is None or state.domain != "person":
+            connection.send_error(msg["id"], "unknown_person", f"{ha_person} is not a person")
+            return
+        name = state.attributes.get("friendly_name", ha_person)
+        person_id = await hass.async_add_executor_job(data.store.person_for_ha, ha_person, name)
+    elif name := msg.get("name", "").strip():
+        person_id = await hass.async_add_executor_job(data.store.add_person, name)
+    else:
+        connection.send_error(msg["id"], "invalid", "ha_person or name is required")
+        return
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
+    connection.send_result(msg["id"], {"person_id": person_id})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "local_health/person/update",
+        vol.Required("person_id"): str,
+        vol.Optional("name"): vol.All(str, vol.Length(min=1)),
+        vol.Optional("ha_person"): vol.Any(str, None),
+        vol.Optional("height"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=50, max=250))),
+        vol.Optional("birth_date"): vol.Any(None, cv.date),
+        vol.Optional("sex"): vol.Any(None, vol.In(["female", "male"])),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_person_update(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Rename a guest, link or unlink an HA person, or set the body profile."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    store = data.store
+    persons = {p["id"]: p for p in await hass.async_add_executor_job(store.persons)}
+    if (person := persons.get(msg["person_id"])) is None:
+        connection.send_error(msg["id"], "unknown_person", "No such person")
+        return
+    if "ha_person" in msg and msg["ha_person"] != person["ha_person"]:
+        if any(p["ha_person"] == msg["ha_person"] for p in persons.values() if msg["ha_person"]):
+            connection.send_error(msg["id"], "already_followed", msg["ha_person"])
+            return
+        await hass.async_add_executor_job(store.link_person, person["id"], msg["ha_person"])
+    if "name" in msg:
+        await hass.async_add_executor_job(store.rename_person, person["id"], msg["name"].strip())
+    if {"height", "birth_date", "sex"} & msg.keys():
+        birth = msg["birth_date"].isoformat() if msg.get("birth_date") else None
+        await hass.async_add_executor_job(
+            store.set_body,
+            person["id"],
+            msg.get("height", person["height"]),
+            birth if "birth_date" in msg else person["birth_date"],
+            msg.get("sex", person["sex"]),
+        )
+    if "name" in msg or "ha_person" in msg:
+        # Devices name their per-person sensors and buttons when they load.
+        entry = next(e for e in hass.config_entries.async_entries(DOMAIN) if e.runtime_data is data)
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
     connection.send_result(msg["id"])
