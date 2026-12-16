@@ -12,7 +12,6 @@
   let usage = $state(null);
   let months = $state(12);
   let preview = $state(null);
-  let who = $state(people.find((p) => p.storeId)?.storeId ?? "");
   let busy = $state(null);
   let error = $state(null);
   let done = $state(null);
@@ -58,12 +57,7 @@
       onChanged();
       await load();
     } catch (e) {
-      error =
-        e.code === "in_use"
-          ? t("deleteInUse", { devices: e.message })
-          : e.code === "import_running"
-            ? t("deleteImportRunning")
-            : e.message;
+      error = e.code === "import_running" ? t("deleteImportRunning") : e.message;
     } finally {
       busy = null;
     }
@@ -78,12 +72,9 @@
   }
 
   function remove() {
-    const name = who ? names[who] : null;
-    const next = stored.find((p) => p.storeId !== who)?.storeId ?? "";
-    if (!confirm(name ? t("deletePersonConfirm", { name }) : t("deleteAllConfirm"))) return;
+    if (!confirm(t("deleteAllConfirm"))) return;
     act("delete", async () => {
-      await ws({ type: "local_health/data/delete", ...(who ? { person_id: who } : {}) });
-      who = next;
+      await ws({ type: "local_health/data/delete" });
       return t("deleteDone");
     });
   }
@@ -169,17 +160,8 @@
 <section class="lh-card">
   <h2>{t("deleteData")}</h2>
   <p>{t("deleteDataBody")}</p>
-  <label>
-    <span>{t("deleteWho")}</span>
-    <select class="lh-select" bind:value={who} disabled={busy}>
-      {#each stored as p (p.storeId)}
-        <option value={p.storeId}>{p.name}</option>
-      {/each}
-      <option value="">{t("everything")}</option>
-    </select>
-  </label>
   <button class="lh-danger" disabled={busy} onclick={remove}>
-    {busy === "delete" ? t("working") : who ? t("deletePerson", { name: names[who] }) : t("deleteAll")}
+    {busy === "delete" ? t("working") : t("deleteAll")}
   </button>
 </section>
 

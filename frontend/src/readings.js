@@ -156,10 +156,11 @@ export function household(hass, persons) {
         name: s.attributes.friendly_name ?? s.entity_id,
         picture: s.attributes.entity_picture ?? null,
         isMe: s.attributes.user_id === hass.user?.id,
+        body: stored ?? null,
       };
     });
   for (const p of persons) {
-    if (!p.ha_person) people.push({ key: p.id, storeId: p.id, haPerson: null, name: p.name, picture: null, isMe: false });
+    if (!p.ha_person) people.push({ key: p.id, storeId: p.id, haPerson: null, name: p.name, picture: null, isMe: false, body: p });
   }
   return people.sort((a, b) => b.isMe - a.isMe || a.name.localeCompare(b.name));
 }

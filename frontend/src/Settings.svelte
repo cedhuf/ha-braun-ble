@@ -5,13 +5,16 @@
     mdiDatabaseExportOutline,
     mdiFileImportOutline,
     mdiPlus,
+    mdiAccountPlusOutline,
     mdiSortVariant,
     mdiTransitConnectionVariant,
   } from "@mdi/js";
+  import Avatar from "./Avatar.svelte";
   import FlowDialog from "./FlowDialog.svelte";
+  import { ws } from "./state.svelte.js";
   import { age, IMPORTS, SOURCE_NAMES as NAMES } from "./readings.js";
 
-  let { hass, sources, devices, imports, now, lang, t, onOpen, onChanged } = $props();
+  let { hass, people, sources, devices, imports, now, lang, t, onOpen, onChanged } = $props();
 
   function importStatus(format) {
     const last = imports?.[format];
@@ -23,6 +26,32 @@
 
   // { address? } while the add dialog is open
   let flow = $state(null);
+
+  // The guest name being typed, or null while the add row is closed.
+  let guest = $state(null);
+  let adding = $state(false);
+
+  async function addGuest(event) {
+    event.preventDefault();
+    if (!guest?.trim()) return;
+    adding = true;
+    try {
+      const { person_id } = await ws({ type: "local_health/person/add", name: guest.trim() });
+      guest = null;
+      onChanged();
+      onOpen(`/settings/person/${encodeURIComponent(person_id)}`);
+    } finally {
+      adding = false;
+    }
+  }
+
+  function personStatus(person) {
+    const parts = [person.haPerson ? t("haAccount") : t("guest")];
+    const body = person.body ?? {};
+    if (!person.storeId) parts.push(t("notFollowed"));
+    else if (!(body.height && body.birth_date && body.sex)) parts.push(t("noBodyProfile"));
+    return parts.join(" · ");
+  }
 
   function sourceStatus(source) {
     const kept = source.entities.filter((e) => e.person_id).length;
@@ -45,6 +74,37 @@
     <button class="lh-button" onclick={() => (flow = { address: found.address })}>{t("add")}</button>
   </div>
 {/each}
+
+<h2>{t("people")}</h2>
+<ul class="list">
+  {#each people as person (person.key)}
+    <li>
+      <button class="row" onclick={() => onOpen(`/settings/person/${encodeURIComponent(person.key)}`)}>
+        <Avatar {person} size={36} />
+        <span class="body">
+          <span class="name">{person.name}</span>
+          <span class="meta">{personStatus(person)}</span>
+        </span>
+        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d={mdiChevronRight} /></svg>
+      </button>
+    </li>
+  {/each}
+  <li>
+    {#if guest === null}
+      <button class="row add" onclick={() => (guest = "")}>
+        <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d={mdiAccountPlusOutline} /></svg></span>
+        <span class="body"><span class="name">{t("addGuest")}</span></span>
+      </button>
+    {:else}
+      <form class="row guest" onsubmit={addGuest}>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input class="lh-select" bind:value={guest} placeholder={t("guestName")} aria-label={t("guestName")} autofocus disabled={adding} />
+        <button class="lh-button" type="submit" disabled={adding || !guest.trim()}>{t("add")}</button>
+        <button class="cancel" type="button" onclick={() => (guest = null)}>{t("cancel")}</button>
+      </form>
+    {/if}
+  </li>
+</ul>
 
 <h2>{t("integrations")}</h2>
 <ul class="list">
@@ -204,6 +264,25 @@
     color: inherit;
     font: inherit;
     text-align: left;
+    cursor: pointer;
+  }
+  .guest {
+    gap: 10px;
+    cursor: default;
+  }
+  .guest input {
+    flex: 1;
+    min-width: 0;
+  }
+  .cancel {
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--primary-color);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
     cursor: pointer;
   }
   .row:hover {

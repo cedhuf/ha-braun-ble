@@ -10,6 +10,7 @@
   import Import from "./Import.svelte";
   import MetricPage from "./MetricPage.svelte";
   import PersonPage from "./PersonPage.svelte";
+  import PersonSettings from "./PersonSettings.svelte";
   import Settings from "./Settings.svelte";
   import Priority from "./Priority.svelte";
   import Sources from "./Sources.svelte";
@@ -38,13 +39,16 @@
   });
   const onSettings = $derived(path === "/settings" || path.startsWith("/settings/"));
   const detail = $derived(
-    path.match(/^\/settings\/(source|device|import)\/(.+)$/) ?? path.match(/^\/settings\/(export|priority)$/),
+    path.match(/^\/settings\/(source|device|import|person)\/(.+)$/) ?? path.match(/^\/settings\/(export|priority)$/),
   );
   const openSource = $derived(
     detail?.[1] === "source" ? sources.find((s) => s.config_entry_id === decodeURIComponent(detail[2])) : null,
   );
   const openDevice = $derived(
     detail?.[1] === "device" ? devices.paired.find((d) => d.subentry_id === decodeURIComponent(detail[2])) : null,
+  );
+  const openPerson = $derived(
+    detail?.[1] === "person" ? people.find((p) => p.key === decodeURIComponent(detail[2])) : null,
   );
   const title = $derived(
     metricRow && person
@@ -55,6 +59,8 @@
       ? [NAMES[openSource.domain] ?? openSource.domain, openSource.title].filter((v, i, a) => a.indexOf(v) === i).join(", ")
       : openDevice
         ? openDevice.title
+        : openPerson
+        ? openPerson.name
         : detail?.[1] === "import"
           ? t(IMPORTS[detail[2]] ?? detail[2])
           : detail?.[1] === "export"
@@ -159,6 +165,20 @@
                 load();
               }}
             /></div>
+          {:else if openPerson}
+            <div class="narrow">{#key openPerson.key}<PersonSettings
+              person={openPerson}
+              {people}
+              {devices}
+              {sources}
+              {t}
+              onOpen={navigate}
+              onChanged={() => load()}
+              onRemoved={() => {
+                navigate("/settings");
+                load();
+              }}
+            />{/key}</div>
           {:else if detail?.[1] === "priority"}
             <div class="narrow"><Priority {people} {t} {lang} /></div>
           {:else if detail?.[1] === "export"}
@@ -167,7 +187,7 @@
             <div class="narrow">{#key detail[2]}<Import {hass} {people} format={detail[2]} {lang} {t} onChanged={() => load()} />{/key}</div>
           {:else if onSettings}
             <div class="narrow">
-              <Settings {hass} {sources} {devices} imports={overview.imports} {now} {lang} {t} onOpen={navigate} onChanged={() => load()} />
+              <Settings {hass} {people} {sources} {devices} imports={overview.imports} {now} {lang} {t} onOpen={navigate} onChanged={() => load()} />
             </div>
           {:else if onboarding}
             <Onboarding {hass} {sources} {devices} {people} {now} {t} onChanged={() => load()} onDone={() => load()} />
