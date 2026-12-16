@@ -559,3 +559,24 @@ def test_body_profile_is_kept_on_the_person(store):
     assert (row["height"], row["birth_date"], row["sex"]) == (172, "1986-12-31", "male")
     with pytest.raises(KeyError):
         store.set_body("nobody", 160, None, None)
+
+
+def test_hour_summary_feeds_device_statistics(store):
+    person = store.add_person("Cédric")
+    store.add_measurements([reading(0, 120, person), reading(10, 140, person), reading(70, 200, person)])
+    assert store.hour_summary(person, "blood_pressure_systolic", T0) == {
+        "count": 2,
+        "mean": 130,
+        "min": 120,
+        "max": 140,
+    }
+    assert store.hour_summary(person, "pulse", T0) is None
+
+
+def test_every_store_method_the_devices_call_exists():
+    import pathlib
+    import re
+
+    devices = pathlib.Path(__file__).parents[1] / "custom_components/local_health/devices"
+    called = {m for f in devices.rglob("*.py") for m in re.findall(r"\bstore\.(\w+)", f.read_text())}
+    assert called and not {m for m in called if not hasattr(Store, m)}

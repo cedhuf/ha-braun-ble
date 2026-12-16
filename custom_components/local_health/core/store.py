@@ -502,6 +502,18 @@ class Store(DataAdmin, Ranking):
             ]
         return found
 
+    def hour_summary(self, person_id: str, metric: str, hour: datetime) -> dict[str, float] | None:
+        """Count, mean, min and max of the measurements in the hour starting at `hour`."""
+        start = to_ms(hour)
+        with self._lock:
+            row = self._db.execute(
+                "SELECT count(*) AS count, avg(value) AS mean, min(value) AS min, max(value) AS max"
+                " FROM measurements WHERE person_id = ? AND metric = ?"
+                " AND measured_at >= ? AND measured_at < ?",
+                (person_id, metric, start, start + series.HOUR_MS),
+            ).fetchone()
+        return dict(row) if row["count"] else None
+
     def reattribute(self, measurement_id: str, person_id: str | None) -> Measurement:
         with self._lock, self._transaction():
             before = self._db.execute(
