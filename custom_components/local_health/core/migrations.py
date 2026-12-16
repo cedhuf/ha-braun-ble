@@ -137,4 +137,10 @@ MIGRATIONS = [
     ALTER TABLE series ADD COLUMN running_total INTEGER NOT NULL DEFAULT 0;
     UPDATE series SET running_total = 1 WHERE instr(source, '/') = 0;
     """,
+    # What a body composition scale needs to know about each person.
+    """
+    ALTER TABLE persons ADD COLUMN height REAL;
+    ALTER TABLE persons ADD COLUMN birth_date TEXT;
+    ALTER TABLE persons ADD COLUMN sex TEXT;
+    """,
 ]

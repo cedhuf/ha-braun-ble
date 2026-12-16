@@ -94,6 +94,28 @@
             "always_ask": "Les prénoms des boutons A et B sont alors ignorés : chaque mesure attend d'être attribuée.",
             "people": "Proposées pour les mesures d'un bouton sans personne."
           }
+        },
+        "people_scale": {
+          "title": "Qui utilise cette balance ?",
+          "description": "La balance reconnaît jusqu'à 8 personnes à leur poids et envoie chaque pesée avec la personne reconnue : elle lui est attribuée directement. Une pesée que la balance n'a pas su placer attend d'être attribuée, par notification ou depuis le panneau Local Health. Les étapes suivantes demandent la taille, la date de naissance et le sexe de chaque personne, dont la balance a besoin pour mesurer l'impédance et le pouls.",
+          "data": {
+            "people": "Personnes pesées",
+            "notify": "Téléphones prévenus pour attribuer une pesée",
+            "always_ask": "Toujours demander pour qui était la pesée"
+          },
+          "data_description": {
+            "people": "Personnes Home Assistant, personnes déjà connues de Local Health, ou un nouveau prénom à taper. Les 8 premières sont envoyées à la balance.",
+            "notify": "Uniquement pour les pesées à attribuer : une notification avec un bouton par personne."
+          }
+        },
+        "body": {
+          "title": "Profil corporel de {person}",
+          "description": "Gardé sur la personne dans Local Health. La balance reçoit l'âge calculé depuis la date de naissance à chaque connexion.",
+          "data": {
+            "height": "Taille",
+            "birth_date": "Date de naissance",
+            "sex": "Sexe"
+          }
         }
       },
       "error": {
@@ -189,6 +211,24 @@
       },
       "person_pulse": {
         "name": "Pouls {person}"
+      },
+      "weight": {
+        "name": "Poids"
+      },
+      "heart_rate": {
+        "name": "Pouls"
+      },
+      "impedance": {
+        "name": "Impédance"
+      },
+      "person_weight": {
+        "name": "Poids {person}"
+      },
+      "person_heart_rate": {
+        "name": "Pouls {person}"
+      },
+      "person_bmi": {
+        "name": "IMC {person}"
       }
     },
     "button": {
@@ -197,6 +237,9 @@
       },
       "ignore": {
         "name": "Ignorer la mesure en attente"
+      },
+      "sync": {
+        "name": "Synchroniser"
       }
     }
   },
@@ -220,6 +263,14 @@
         "data": {
           "panel": "Afficher le panneau Local Health dans la barre latérale"
         }
+      }
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": {
+        "female": "Femme",
+        "male": "Homme"
       }
     }
   }

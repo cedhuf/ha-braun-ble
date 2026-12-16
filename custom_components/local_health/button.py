@@ -1,4 +1,4 @@
-"""Buttons to attribute or drop the oldest pending measurement of a device."""
+"""Buttons to attribute or drop the oldest pending measurement of a device, or sync it now."""
 
 from __future__ import annotations
 
@@ -17,10 +17,26 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: LocalHealthConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     for subentry_id, device in entry.runtime_data.devices.items():
-        async_add_entities(
-            [AssignButton(device, None)] + [AssignButton(device, person) for person in device.people],
-            config_subentry_id=subentry_id,
-        )
+        buttons: list[ButtonEntity] = [AssignButton(device, None)]
+        buttons += [AssignButton(device, person) for person in device.people]
+        if device.profile.wake_adverts:
+            buttons.append(SyncButton(device))
+        async_add_entities(buttons, config_subentry_id=subentry_id)
+
+
+class SyncButton(CoordinatorEntity[Device], ButtonEntity):
+    """Connect now, for devices reachable while asleep."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "sync"
+
+    def __init__(self, device: Device) -> None:
+        super().__init__(device)
+        self._attr_device_info = device.device_info
+        self._attr_unique_id = f"{device.address}_sync"
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_sync_device()
 
 
 class AssignButton(CoordinatorEntity[Device], ButtonEntity):

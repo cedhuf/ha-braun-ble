@@ -11,8 +11,8 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfPressure, UnitOfTemperature
-from homeassistant.util.unit_conversion import PressureConverter, TemperatureConverter
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfMass, UnitOfPressure, UnitOfTemperature
+from homeassistant.util.unit_conversion import MassConverter, PressureConverter, TemperatureConverter
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -207,7 +207,71 @@ BLOOD_PRESSURE = MeasurementKind(
     format_details=_format_blood_pressure_details,
 )
 
-KINDS = {kind.key: kind for kind in (TEMPERATURE, BLOOD_PRESSURE)}
+
+def _format_body(record: dict[str, Any], language: str, _unit: str) -> str:
+    text = f"{record.get('weight')} kg"
+    if heart_rate := record.get("heart_rate"):
+        text += f", {heart_rate} {BPM}"
+    return text.replace(".", ",") if language == "fr" else text
+
+
+def _weight_sensor(**kwargs: Any) -> DeviceSensorDescription:
+    return DeviceSensorDescription(
+        key="weight",
+        translation_key="weight",
+        device_class=SensorDeviceClass.WEIGHT,
+        native_unit_of_measurement=UnitOfMass.KILOGRAMS,
+        suggested_display_precision=2,
+        **kwargs,
+    )
+
+
+def _heart_rate_sensor(**kwargs: Any) -> DeviceSensorDescription:
+    return DeviceSensorDescription(
+        key="heart_rate",
+        translation_key="heart_rate",
+        native_unit_of_measurement=BPM,
+        suggested_display_precision=0,
+        icon="mdi:heart",
+        **kwargs,
+    )
+
+
+BODY = MeasurementKind(
+    key="body",
+    value_fields=("weight",),
+    metrics={"weight": "weight", "heart_rate": "heart_rate", "bmi": "bmi"},
+    attributes=("impedance", "user"),
+    device_sensors=(
+        _weight_sensor(record_attributes=True, state_class=SensorStateClass.MEASUREMENT),
+        _heart_rate_sensor(state_class=SensorStateClass.MEASUREMENT),
+        DeviceSensorDescription(
+            key="impedance",
+            translation_key="impedance",
+            native_unit_of_measurement="Ω",
+            state_class=SensorStateClass.MEASUREMENT,
+            entity_registry_enabled_default=False,
+        ),
+    ),
+    person_sensors=(
+        _weight_sensor(),
+        _heart_rate_sensor(),
+        SensorEntityDescription(
+            key="bmi",
+            translation_key="bmi",
+            native_unit_of_measurement="kg/m²",
+            suggested_display_precision=1,
+        ),
+    ),
+    statistics=(
+        Statistic("weight", UnitOfMass.KILOGRAMS, MassConverter.UNIT_CLASS),
+        Statistic("heart_rate", BPM, None, " heart rate"),
+        Statistic("bmi", "kg/m²", None, " BMI"),
+    ),
+    format_value=_format_body,
+)
+
+KINDS = {kind.key: kind for kind in (TEMPERATURE, BLOOD_PRESSURE, BODY)}
 
 # Device sensors every model has, whatever it measures.
 BATTERY = SensorEntityDescription(

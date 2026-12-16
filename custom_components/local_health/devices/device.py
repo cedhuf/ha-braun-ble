@@ -6,8 +6,10 @@ Nothing here depends on a model: protocols hand records over and kinds describe 
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from datetime import datetime, tzinfo
 import logging
+import time
 from typing import Any
 
 from bleak import BleakClient
@@ -54,6 +56,10 @@ from .profile import DeviceProfile
 
 _LOGGER = logging.getLogger(__name__)
 
+WAKE_WINDOW = 5
+WAKE_COOLDOWN = 90
+NEXT_ADVERT_TIMEOUT = 30
+
 
 def record_id(record: dict[str, Any]) -> str:
     """Identify a measurement by its time and its sequence number or device user."""
@@ -94,6 +100,9 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
         self._unsubscribe_ble: CALLBACK_TYPE | None = None
         self._unsubscribe_actions: CALLBACK_TYPE = lambda: None
         self._sync_lock = asyncio.Lock()
+        # Recent advert times per receiver, and when the last session ended (monotonic seconds).
+        self._adverts: dict[str, deque[float]] = {}
+        self._session_ended = 0.0
         self._state: HAStore[dict[str, Any]] = HAStore(hass, 1, f"{DOMAIN}.device.{subentry.subentry_id}")
         # Measurements waiting to be attributed, oldest first
         self.pending: list[dict[str, Any]] = []
@@ -145,8 +154,25 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
     ) -> None:
         """The device advertises when it wakes up: open a session unless one is running."""
         _LOGGER.debug("Device %s advertised (rssi: %s)", self.address, service_info.rssi)
+        if self.profile.wake_adverts and not self._woke(service_info.source):
+            # Its adverts never change, so each one is only seen with the history cleared.
+            bluetooth.async_clear_advertisement_history(self.hass, self.address)
+            return
         if not self._sync_lock.locked():
             self.hass.async_create_task(self.async_sync_device())
+
+    def _woke(self, source: str) -> bool:
+        """Whether one receiver heard enough adverts in 5 s to mean the device is awake."""
+        now = time.monotonic()
+        times = self._adverts.setdefault(source, deque())
+        times.append(now)
+        while times[0] < now - WAKE_WINDOW:
+            times.popleft()
+        _LOGGER.debug(
+            "Device %s: %d adverts in %d s through %s", self.address, len(times), WAKE_WINDOW, source
+        )
+        # A session wakes the screen, which keeps advertising fast for a while.
+        return len(times) >= self.profile.wake_adverts and now - self._session_ended > WAKE_COOLDOWN
 
     async def _async_update_data(self) -> dict[str, Any]:
         await self.async_sync_device()
@@ -161,6 +187,8 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
             try:
                 await self._async_run_session()
             finally:
+                self._session_ended = time.monotonic()
+                self._adverts.clear()
                 # The devices send the same advertisement at every power-on, which
                 # Home Assistant drops as unchanged unless the history is cleared.
                 bluetooth.async_clear_advertisement_history(self.hass, self.address)
@@ -168,6 +196,19 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_run_session(self) -> None:
         """Connect and let the model's protocol run the session until the device disconnects."""
         ble_device = bluetooth.async_ble_device_from_address(self.hass, self.address, connectable=True)
+        if not ble_device and self.profile.wake_adverts:
+            # Its history is cleared at every advert: wait for the next one.
+            try:
+                service_info = await bluetooth.async_process_advertisements(
+                    self.hass,
+                    lambda _info: True,
+                    BluetoothCallbackMatcher(address=self.address, connectable=True),
+                    BluetoothScanningMode.PASSIVE,
+                    NEXT_ADVERT_TIMEOUT,
+                )
+                ble_device = service_info.device
+            except TimeoutError:
+                pass
         if not ble_device:
             _LOGGER.debug("Device %s not available in BLE cache", self.address)
             return
@@ -226,12 +267,12 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
                 self._async_update_pending_notification()
                 await self._async_notify_phones(record)
             for description in kind.device_sensors:
-                self.data[description.key] = record[description.key]
+                self.data[description.key] = record.get(description.key)
         self._async_fire(EVENT_MEASUREMENT, self.address, record)
         self.data["latest_record"] = record
 
     def _person_for(self, record: dict[str, Any]) -> str | None:
-        if not self.profile.device_users:
+        if not (self.profile.device_users or self.profile.user_slots):
             return self.config.get(CONF_DEFAULT_PERSON)
         if record.get("user") and not self.config.get(CONF_ALWAYS_ASK):
             return next((p["person_id"] for p in self.people if p.get("device_user") == record["user"]), None)
@@ -253,6 +294,7 @@ class Device(DataUpdateCoordinator[dict[str, Any]]):
                 extra=extra,
             )
             for field, metric in kind.metrics.items()
+            if record.get(field) is not None
         ]
 
     @callback

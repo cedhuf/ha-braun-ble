@@ -121,6 +121,20 @@ class Store(DataAdmin, Ranking):
             self._db.execute("UPDATE persons SET ha_person = ? WHERE id = ?", (ha_person, person_id))
             self._log("link_person", person_id, before[0], ha_person)
 
+    def set_body(self, person_id: str, height: float | None, birth_date: str | None, sex: str | None) -> None:
+        """Set a person's height (cm), birth date (ISO) and sex ("male" or "female")."""
+        with self._lock, self._transaction():
+            before = self._db.execute(
+                "SELECT height, birth_date, sex FROM persons WHERE id = ?", (person_id,)
+            ).fetchone()
+            if before is None:
+                raise KeyError(person_id)
+            self._db.execute(
+                "UPDATE persons SET height = ?, birth_date = ?, sex = ? WHERE id = ?",
+                (height, birth_date, sex, person_id),
+            )
+            self._log("set_body", person_id, dict(before), [height, birth_date, sex])
+
     def person_for_ha(self, ha_person: str, name: str) -> str:
         """The internal id of an HA person, created on first use."""
         with self._lock:
@@ -286,6 +300,16 @@ class Store(DataAdmin, Ranking):
         for row in sorted(rows, key=lambda r: r["measured_at"]):
             result[row["metric"]].append([row["measured_at"], row["value"]])
         return result
+
+    def last_value(self, person_id: str, metric: str) -> float | None:
+        """A person's most recent discrete value of a metric."""
+        with self._lock:
+            row = self._db.execute(
+                "SELECT value FROM measurements WHERE person_id = ? AND metric = ?"
+                " ORDER BY measured_at DESC LIMIT 1",
+                (person_id, metric),
+            ).fetchone()
+        return row[0] if row else None
 
     def latest(self) -> list[dict[str, Any]]:
         """The most recent measurement of each person and metric, dense series included."""

@@ -14,6 +14,10 @@ from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigSubentryFlow, SubentryFlowResult
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.selector import (
+    DateSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -65,6 +69,8 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         self._profile: DeviceProfile | None = None
         self._pairing_state: tuple[bytes, bytes] | None = None
         self._data: dict[str, Any] = {}
+        # People whose body profile is still to ask, for devices that need it.
+        self._bodies: list[dict[str, Any]] = []
 
     @property
     def _store(self):
@@ -218,13 +224,59 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
     async def async_step_people(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Say who the device measures; new names become Local Health people."""
         if user_input is not None:
-            data = {**self._data, **await self._async_people_data(user_input)}
-            if self.source == "reconfigure":
-                return self.async_update_and_abort(
-                    self._get_entry(), self._get_reconfigure_subentry(), data=data
-                )
-            return self.async_create_entry(title=self._profile.name, data=data, unique_id=self._address)
+            self._data = {**self._data, **await self._async_people_data(user_input)}
+            if self._profile.user_slots:
+                self._bodies = list(self._data[CONF_PEOPLE])
+                return await self.async_step_body()
+            return self._async_finish()
         return await self._async_show_people()
+
+    async def async_step_people_scale(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Same as the people step, for devices that learn who their users are."""
+        return await self.async_step_people(user_input)
+
+    async def async_step_body(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Ask each person's height, birth date and sex, kept on the person."""
+        if user_input is not None:
+            person = self._bodies.pop(0)
+            await self.hass.async_add_executor_job(
+                self._store.set_body,
+                person["person_id"],
+                user_input["height"],
+                user_input["birth_date"],
+                user_input["sex"],
+            )
+        if not self._bodies:
+            return self._async_finish()
+        person_id = self._bodies[0]["person_id"]
+        persons = await self.hass.async_add_executor_job(self._store.persons)
+        person = next(p for p in persons if p["id"] == person_id)
+        return self.async_show_form(
+            step_id="body",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("height", default=person["height"] or 170): NumberSelector(
+                        NumberSelectorConfig(
+                            min=50, max=250, unit_of_measurement="cm", mode=NumberSelectorMode.BOX
+                        )
+                    ),
+                    vol.Required(
+                        "birth_date", description={"suggested_value": person["birth_date"]}
+                    ): DateSelector(),
+                    vol.Required("sex", description={"suggested_value": person["sex"]}): SelectSelector(
+                        SelectSelectorConfig(options=["female", "male"], translation_key="sex")
+                    ),
+                }
+            ),
+            description_placeholders={"person": person["name"]},
+        )
+
+    def _async_finish(self) -> SubentryFlowResult:
+        if self.source == "reconfigure":
+            return self.async_update_and_abort(
+                self._get_entry(), self._get_reconfigure_subentry(), data=self._data
+            )
+        return self.async_create_entry(title=self._profile.name, data=self._data, unique_id=self._address)
 
     async def async_step_people_with_users(
         self, user_input: dict[str, Any] | None = None
@@ -269,7 +321,7 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         schema[vol.Optional(CONF_PEOPLE, default=chosen)] = person_select(True)
         if users:
             schema[vol.Required(CONF_ALWAYS_ASK, default=current.get(CONF_ALWAYS_ASK, False))] = bool
-        else:
+        elif not self._profile.user_slots:
             default = current.get(CONF_DEFAULT_PERSON)
             schema[
                 vol.Optional(
@@ -278,9 +330,8 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                 )
             ] = person_select(False)
         schema[vol.Optional(CONF_NOTIFY, default=current.get(CONF_NOTIFY, []))] = _notify_selector(self.hass)
-        return self.async_show_form(
-            step_id="people_with_users" if users else "people", data_schema=vol.Schema(schema)
-        )
+        step_id = "people_with_users" if users else "people_scale" if self._profile.user_slots else "people"
+        return self.async_show_form(step_id=step_id, data_schema=vol.Schema(schema))
 
     async def _async_people_data(self, user_input: dict[str, Any]) -> dict[str, Any]:
         resolved: dict[str, str] = {}
@@ -315,11 +366,18 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
             if value.strip():
                 pid = await person_id(value.strip())
                 people.setdefault(pid, {"person_id": pid})
+        if slots := self._profile.user_slots:
+            # A person keeps their number: the scale files its own history under it.
+            before = {p["person_id"]: p.get("device_user") for p in self._data.get(CONF_PEOPLE, [])}
+            taken = {before.get(pid) for pid in people} - {None}
+            free = (str(n) for n in range(1, slots + 1) if str(n) not in taken)
+            for pid, person in list(people.items())[:slots]:
+                person["device_user"] = before.get(pid) or next(free)
         data: dict[str, Any] = {
             CONF_PEOPLE: list(people.values()),
             CONF_NOTIFY: user_input.get(CONF_NOTIFY, []),
         }
-        if self._profile.device_users:
+        if self._profile.device_users or self._profile.user_slots:
             data[CONF_ALWAYS_ASK] = user_input.get(CONF_ALWAYS_ASK, False)
         else:
             data[CONF_DEFAULT_PERSON] = default

@@ -94,6 +94,28 @@
             "always_ask": "The names of buttons A and B are then ignored: every measurement waits to be attributed.",
             "people": "Offered for the measurements of a button without a person."
           }
+        },
+        "people_scale": {
+          "title": "Who uses this scale?",
+          "description": "The scale recognises up to 8 people by their weight and sends each weighing with that person: it goes straight to them. A weighing the scale could not place waits to be attributed, by notification or from the Local Health panel. The next steps ask each person's height, birth date and sex, which the scale needs to measure impedance and heart rate.",
+          "data": {
+            "people": "People weighed",
+            "notify": "Phones asked to attribute a weighing",
+            "always_ask": "Always ask who the weighing was for"
+          },
+          "data_description": {
+            "people": "Home Assistant people, people Local Health already knows, or a new first name to type. The first 8 are sent to the scale.",
+            "notify": "Only for weighings waiting to be attributed: a notification with one button per person."
+          }
+        },
+        "body": {
+          "title": "Body profile of {person}",
+          "description": "Kept on the person in Local Health. The scale gets the age computed from the birth date at each connection.",
+          "data": {
+            "height": "Height",
+            "birth_date": "Birth date",
+            "sex": "Sex"
+          }
         }
       },
       "error": {
@@ -189,6 +211,24 @@
       },
       "person_pulse": {
         "name": "Pulse {person}"
+      },
+      "weight": {
+        "name": "Weight"
+      },
+      "heart_rate": {
+        "name": "Heart rate"
+      },
+      "impedance": {
+        "name": "Impedance"
+      },
+      "person_weight": {
+        "name": "Weight {person}"
+      },
+      "person_heart_rate": {
+        "name": "Heart rate {person}"
+      },
+      "person_bmi": {
+        "name": "BMI {person}"
       }
     },
     "button": {
@@ -197,6 +237,9 @@
       },
       "ignore": {
         "name": "Ignore pending measurement"
+      },
+      "sync": {
+        "name": "Sync now"
       }
     }
   },
@@ -220,6 +263,14 @@
         "data": {
           "panel": "Show the Local Health panel in the sidebar"
         }
+      }
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": {
+        "female": "Female",
+        "male": "Male"
       }
     }
   }

@@ -550,3 +550,12 @@ def test_a_day_gives_the_mean_of_its_dense_series(tmp_path):
     store.add_samples(store.series_id(p, "steps", "band"), [(day + timedelta(hours=2), 100, 60_000)])
     last = (day + timedelta(hours=3)).timestamp() * 1000
     assert store.dense_day(p, day, day + timedelta(days=1)) == {"hrv_rmssd": [last, 25.0]}
+
+
+def test_body_profile_is_kept_on_the_person(store):
+    person = store.add_person("Cédric")
+    store.set_body(person, 172, "1986-12-31", "male")
+    (row,) = store.persons()
+    assert (row["height"], row["birth_date"], row["sex"]) == (172, "1986-12-31", "male")
+    with pytest.raises(KeyError):
+        store.set_body("nobody", 160, None, None)

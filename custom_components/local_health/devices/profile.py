@@ -46,6 +46,10 @@ class DeviceProfile:
     # Users selectable on the device itself, reported with each measurement.
     device_users: tuple[str, ...] = ()
     has_battery: bool = True
+    # Users the device learns from Local Health (height, age, sex), numbered 1 to user_slots.
+    user_slots: int = 0
+    # Adverts in 5 s from one receiver that mean the device woke up; 0 connects on any advert.
+    wake_adverts: int = 0
 
     @property
     def common_sensors(self) -> tuple[SensorEntityDescription, ...]:

@@ -89,10 +89,12 @@ def test_legacy_apple_series_are_replaced_within_the_new_import(tmp_path):
     raw.execute("CREATE TABLE rules (person_id TEXT)")
     raw.execute("DROP TABLE day_totals")
     raw.execute("ALTER TABLE series DROP COLUMN running_total")
+    for column in ("height", "birth_date", "sex"):
+        raw.execute(f"ALTER TABLE persons DROP COLUMN {column}")
     raw.execute("UPDATE series SET source = 'apple_health/Watch'")
     raw.execute("UPDATE sleep_stages SET origin = 'apple_health/Watch'")
     version = raw.execute("PRAGMA user_version").fetchone()[0]
-    raw.execute(f"PRAGMA user_version = {version - 4}")
+    raw.execute(f"PRAGMA user_version = {version - 5}")
     raw.commit()
     raw.close()
     store = Store(db)
