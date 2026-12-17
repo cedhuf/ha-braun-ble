@@ -15,7 +15,7 @@ Sick of vendor apps that are bad or no longer maintained? Of handing your vitals
 
 **Local Health** keeps your household's health measurements in Home Assistant, with no time limit ([documentation](https://cedhuf.github.io/ha-local-health/)):
 
-- **Its own devices**, read over local Bluetooth: Braun ThermoScan and ExactFit, with more to come.
+- **Its own devices**, read over local Bluetooth: Braun ThermoScan 7 and 4 Connect thermometers, Braun ExactFit 5 Connect blood pressure monitor, Terraillon Color Connect scale, with more to come.
 - **Your other health integrations** (Withings, Google Health and others): link their sensors and every value is kept, instead of what the recorder still holds.
 - **A sidebar panel**: the whole family on one board, a page per person with a chart for each measurement, readings to attribute. It can be turned off in the integration's options.
 - **Your data, in and out**: import years of history from Apple Health or Google Health (Fitbit), with readings that arrive twice through two apps kept once, export everything as CSV or as the whole database.
