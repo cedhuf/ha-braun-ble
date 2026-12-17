@@ -16,8 +16,9 @@
     },
     "abort": {
       "already_configured": "Cet appareil est déjà dans Local Health.",
-      "add_in_panel": "Ouvrez le [panneau Local Health](/local-health/sources) pour ajouter {name}.",
-      "add_in_settings": "Ajoutez {name} depuis Paramètres, Appareils et services, Local Health, avec **Ajouter un appareil**."
+      "add_in_panel": "Ouvrez le [panneau Local Health](/local-health/settings) pour ajouter {name}.",
+      "add_in_settings": "Ajoutez {name} depuis Paramètres, Appareils et services, Local Health, avec **Ajouter un appareil**.",
+      "single_instance_allowed": "Local Health est déjà configuré."
     },
     "flow_title": "{name}"
   },
