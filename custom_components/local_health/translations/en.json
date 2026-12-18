@@ -256,5 +256,10 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "no_pending": {
+      "message": "No measurement is waiting to be attributed."
+    }
   }
 }

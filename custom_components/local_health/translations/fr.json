@@ -256,5 +256,10 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "no_pending": {
+      "message": "Aucune mesure n'attend d'être attribuée."
+    }
   }
 }

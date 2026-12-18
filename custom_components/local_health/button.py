@@ -6,10 +6,12 @@ from typing import Any
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import LocalHealthConfigEntry
+from .const import DOMAIN
 from .devices.device import Device
 
 
@@ -57,10 +59,7 @@ class AssignButton(CoordinatorEntity[Device], ButtonEntity):
             self._attr_translation_placeholders = {"person": person["name"]}
             self._attr_unique_id = f"{device.address}_{person['person_id']}_assign"
 
-    @property
-    def available(self) -> bool:
-        """Only usable while a measurement is waiting."""
-        return super().available and bool(self.coordinator.pending)
-
     async def async_press(self) -> None:
+        if not self.coordinator.pending:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_pending")
         await self.coordinator.async_assign(None, self._person_id)
