@@ -12,8 +12,15 @@ Thanks to everyone who helped.
 | [k-mooijman](https://community.home-assistant.io/u/k-mooijman) | Tested |
 | [swmonkeys](https://community.home-assistant.io/u/swmonkeys) | Tested, ideas |
 | [Lefix87](https://community.home-assistant.io/u/lefix87) | Tested |
+| [@DariBer](https://github.com/DariBer) | Bug report and fix [#4](https://github.com/cedhuf/ha-local-health/issues/4), tested |
 
 ## Braun ExactFit 5 Connect (`BUA6350`)
+
+| Who | What |
+| --- | --- |
+| [@cedhuf](https://github.com/cedhuf) | Maintainer |
+
+## Terraillon Color Connect (`FI2319LB-C`)
 
 | Who | What |
 | --- | --- |

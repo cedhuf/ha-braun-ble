@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0
+
+### Fixed
+
+- **Attributing a measurement takes one click again** ([#4](https://github.com/cedhuf/ha-local-health/issues/4)). Two store methods removed as dead code in 0.2.1 were still called: attributing a reading failed after storing it, so the panel did not update, statistics were not written and the ThermoScan was not told the reading was received. The sources of a measurement page were empty for the same reason. Thanks to [@DariBer](https://github.com/DariBer), who found the cause and tested the fix on their ThermoScan.
+- A supported device in range is offered under **Discovered** again once Local Health is set up.
+- **Google Health sleep** is dated by the end of the session, not by when Home Assistant saw it: a restart no longer files last night again under today. A day's sleep is the sum of its sessions, naps included; a night synced while still asleep is counted once.
+- The attribution buttons stay available and say when nothing is waiting, instead of showing as unavailable.
+
+### New
+
+- **Terraillon Color Connect scale** (experimental): weight, heart rate and BMI per person, impedance as a disabled sensor. The scale recognises up to 8 people by their weight, keeps weighings made out of range and sends them at the next session. It needs each person's height, birth date and sex.
+- **Settings > People**: every person of the household, their link to a Home Assistant person, their body profile (height, birth date, sex), where their measurements come from, and deletion with their data, export offered first. Guests can still be added from a device's setup, so the integration keeps working without the panel.
+
+### Faster
+
+- The panel opens without waiting for everything: each part shows as its data arrives, a page seen before shows at once and then refreshes, pages fade into each other and charts fade in.
+- The panel's code is served compressed (about 230 KB instead of 820 KB).
+- Opening the panel no longer reads every stored hour of every series; long charts and trends rank sources from memory. On a 126 MB database, the latest values went from 100 ms to under 1 ms on a dual-core host.
+- A burst of updates (a scale sending stored weighings, several sensors at once) reloads the panel once.
+
 ## 0.2.1
 
 > [!IMPORTANT]
