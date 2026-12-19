@@ -31,7 +31,7 @@ export default defineConfig({
         { label: 'Start', items: ['getting-started'] },
         { label: 'Guides', items: ['guides/data', 'guides/trends', 'guides/apple-health-shortcuts'] },
         { label: 'Sources', items: [{ autogenerate: { directory: 'sources' } }] },
-        { label: 'Devices', items: ['devices/irt6575', 'devices/bua6350', 'devices/scope-policy'] },
+        { label: 'Devices', items: ['devices/irt6575', 'devices/bua6350', 'devices/fi2319lb-c', 'devices/scope-policy'] },
       ],
     }),
   ],

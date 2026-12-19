@@ -6,7 +6,7 @@ tableOfContents: false
 editUrl: false
 hero:
   title: Your health readings, out of vendor clouds.
-  tagline: Braun devices, Withings, Google Health and Apple Health, gathered in Home Assistant. Every reading kept for good, one page per person.
+  tagline: Braun and Terraillon devices, Withings, Google Health and Apple Health, gathered in Home Assistant. Every reading kept for good, one page per person.
 ---
 
 import HaButton from '../../components/HaButton.astro';
@@ -18,7 +18,7 @@ import HaButton from '../../components/HaButton.astro';
 <p class="lh-intro">Sick of vendor apps that are bad or no longer maintained? Of handing your vitals to a vendor cloud that can shut down, or that won't let you export your data when and where you want? (We see you, Withings 👀) Go local first.</p>
 <p class="lh-intro">Home Assistant integrations keep only what the recorder keeps, 10 days by default. Braun Health BLE itself stored hourly averages and the last reading, so every individual measurement was lost. Local Health stores each one, with no time limit, in a SQLite database that sits in your configuration folder and goes into your Home Assistant backups.</p>
 <dl class="lh-sources">
-<div><dt><a href="/ha-local-health/devices/irt6575/">Braun devices, over Bluetooth</a></dt><dd>Directly or through any ESPHome Bluetooth proxy, with no vendor account. A reading reaches Home Assistant within a second, the thermometer's clock is kept right, and failed readings (LO, HI, error screens) are logged instead of filed.</dd></div>
+<div><dt><a href="/ha-local-health/devices/irt6575/">Thermometers, blood pressure and a scale, over Bluetooth</a></dt><dd>Directly or through any ESPHome Bluetooth proxy, with no vendor account. A reading reaches Home Assistant within a second, the thermometer's clock is kept right, failed readings (LO, HI, error screens) are logged instead of filed, and weighings made out of range arrive at the next one.</dd></div>
 <div><dt><a href="/ha-local-health/sources/">The integrations you already have</a></dt><dd>Link the sensors of Withings, Google Health, or any weight or heart rate sensor, and every value they report is kept, not only what the recorder still holds.</dd></div>
 <div><dt><a href="/ha-local-health/sources/apple-health/">Years of history from an export</a></dt><dd>An Apple Health export or a Google Takeout zip brings back heart rate, sleep stages, steps, weight and more. Importing a newer export later adds only what is new.</dd></div>
 </dl>
@@ -76,6 +76,7 @@ import HaButton from '../../components/HaButton.astro';
 <ul class="lh-devices">
 <li><a href="/ha-local-health/devices/irt6575/"><b>Braun ThermoScan 7+ Connect</b><small>Ear thermometer</small></a><span class="lh-status on">Supported</span></li>
 <li><a href="/ha-local-health/devices/bua6350/"><b>Braun ExactFit 5 Connect</b><small>Blood pressure monitor</small></a><span class="lh-status half">Experimental</span></li>
+<li><a href="/ha-local-health/devices/fi2319lb-c/"><b>Terraillon Color Connect</b><small>Scale</small></a><span class="lh-status half">Experimental</span></li>
 <li><div><b>Braun ThermoScan 4 Connect</b><small>Ear thermometer, no support page yet</small></div><span class="lh-status">Untested</span></li>
 </ul>
 <p class="lh-more">Another Bluetooth health device? See the <a href="https://github.com/cedhuf/ha-local-health/blob/main/CONTRIBUTING.md">contributing guide</a>.</p>

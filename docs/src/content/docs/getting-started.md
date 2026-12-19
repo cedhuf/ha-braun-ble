@@ -32,6 +32,12 @@ A ThermoScan **must** be put into pairing mode from the **powered-off** state: h
 
 The last step asks who uses the device and which phones to notify. **People and phones** changes that later.
 
+A scale also needs each person's height, birth date and sex, to recognise them by weight: set them in **Settings** > **People**. Someone without them is not sent to the scale.
+
+## People
+
+**Settings** > **People** lists everyone in the household: their link to a Home Assistant person, their height, birth date and sex, and where their measurements come from. Deleting someone deletes their data too, and offers an export first. A guest can still be added while setting up a device.
+
 ## Who was it for?
 
 A thermometer does not know who is being measured, so each reading waits to be attributed. It is stored right away; attributing it only files it under someone.
