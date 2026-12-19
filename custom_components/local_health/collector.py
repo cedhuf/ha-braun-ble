@@ -19,7 +19,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_UPDATED
-from .core.discovery import dated_by, measurement, recognize
+from .core.discovery import measurement, recognize, session_sensors
 from .core.model import COUNTERS, Measurement, on_scale
 from .core.store import Store
 
@@ -35,8 +35,8 @@ class Collector:
         self._announce = announce
         self._links: dict[str, dict[str, Any]] = {}
         self._last: dict[str, float] = {}
-        # Linked entity -> the timestamp sensor whose day its value belongs to.
-        self._dated: dict[str, str] = {}
+        # Linked entity -> the timestamp sensors of the session its value is: (end, start).
+        self._sessions: dict[str, tuple[str, str]] = {}
         self._unsubscribe: list[CALLBACK_TYPE] = []
         self._unsubscribe_states: CALLBACK_TYPE | None = None
         self._check = Debouncer(hass, _LOGGER, cooldown=10, immediate=False, function=self._async_announce)
@@ -177,8 +177,8 @@ class Collector:
 
         dates = {
             # With the state at the start: a value early in the period may be dated by it.
-            dating: await changes(dating, True)
-            for dating in {self._dated[e] for e in entity_ids if e in self._dated}
+            sensor: await changes(sensor, True)
+            for sensor in {s for e in entity_ids for s in self._sessions.get(e, ())}
         }
         added = 0
         for entity_id in entity_ids:
@@ -191,13 +191,14 @@ class Collector:
     @callback
     def _track(self) -> None:
         registry = er.async_get(self.hass)
-        self._dated = {}
+        self._sessions = {}
         for entity_id in self._links:
             if (entry := registry.async_get(entity_id)) and (
-                unique_id := dated_by(entry.platform, entry.unique_id)
+                ids := session_sensors(entry.platform, entry.unique_id)
             ):
-                if dating := registry.async_get_entity_id(entry.domain, entry.platform, unique_id):
-                    self._dated[entity_id] = dating
+                found = [registry.async_get_entity_id(entry.domain, entry.platform, i) for i in ids]
+                if all(found):
+                    self._sessions[entity_id] = (found[0], found[1])
         if self._unsubscribe_states:
             self._unsubscribe_states()
         self._unsubscribe_states = (
@@ -217,12 +218,16 @@ class Collector:
         for state in states:
             if not (link := self._links.get(state.entity_id)):
                 continue
-            changed = state.last_changed
-            if dating := self._dated.get(state.entity_id):
-                if (changed := _dated_at(self.hass, dating, state, dates)) is None:
-                    _LOGGER.debug("Skipping %s: %s has no date", state.entity_id, dating)
+            changed, start = state.last_changed, None
+            if session := self._sessions.get(state.entity_id):
+                changed, start = (_shown_at(self.hass, sensor, state, dates) for sensor in session)
+                if changed is None or start is None:
+                    _LOGGER.debug("Skipping %s: its session has no time", state.entity_id)
                     continue
             if (m := self._measurement(link, state, changed)) is None:
+                continue
+            if start:
+                added += await self._run(self.store.put_session, m, start.isoformat())
                 continue
             if link["daily"]:
                 added += await self._run(self.store.put_daily, m)
@@ -261,16 +266,16 @@ class Collector:
         return m
 
 
-def _dated_at(
-    hass: HomeAssistant, dating: str, state: State, dates: dict[str, list[State]] | None
+def _shown_at(
+    hass: HomeAssistant, sensor: str, state: State, dates: dict[str, list[State]] | None
 ) -> datetime | None:
-    """The time the dating sensor showed when state was written: its state then, from dates for a
+    """The time a timestamp sensor showed when state was written: its state then, from dates for a
     past state, else its current one. A coordinator writes all its sensors at once, so a second's
     slack covers the order they are written in."""
     if dates is None:
-        shown = hass.states.get(dating)
+        shown = hass.states.get(sensor)
     else:
-        history = dates.get(dating, [])
+        history = dates.get(sensor, [])
         times = [s.last_updated for s in history]
         index = bisect_right(times, state.last_updated + timedelta(seconds=1))
         shown = history[index - 1] if index else None

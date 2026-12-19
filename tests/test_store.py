@@ -595,3 +595,48 @@ def test_a_guest_is_renamed(store):
     assert store.persons()[0]["name"] == "Léa"
     with pytest.raises(KeyError):
         store.rename_person("nobody", "X")
+
+
+def _session(person, day, minutes, metric="sleep_session"):
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Europe/Paris")
+    at = datetime.fromisoformat(day).replace(tzinfo=tz)
+    return Measurement(
+        id=f"sensor.sleep@{day}",
+        metric=metric,
+        value=minutes,
+        measured_at=at,
+        source="google_health",
+        person_id=person,
+        extra={"entity_id": "sensor.sleep"},
+    )
+
+
+def test_a_day_of_sleep_sums_its_sessions_without_counting_one_twice(store):
+    person = store.add_person("Cédric")
+    night, nap = "2026-12-15T23:36:00+00:00", "2026-12-16T16:12:00+00:00"
+    # Synced while still asleep, then complete: the session replaces itself.
+    assert store.put_session(_session(person, "2026-12-16", 300), night)
+    assert store.put_session(_session(person, "2026-12-16", 471), night)
+    assert store.put_session(_session(person, "2026-12-16", 22), nap)
+    # A restart shows the last session again: nothing changes.
+    assert not store.put_session(_session(person, "2026-12-16", 22), nap)
+    assert store.last_value(person, "sleep_session") == 493
+
+
+def test_a_session_synced_before_midnight_moves_to_the_day_it_ends(store):
+    person = store.add_person("Cédric")
+    start = "2026-12-17T21:54:00+00:00"
+    store.put_session(_session(person, "2026-12-17", 20), start)
+    store.put_session(_session(person, "2026-12-18", 610), start)
+    rows = store._db.execute("SELECT id, value FROM measurements").fetchall()
+    assert [tuple(r) for r in rows] == [("sensor.sleep@2026-12-18", 610)]
+
+
+def test_a_row_from_before_sessions_is_replaced_by_the_first_session(store):
+    person = store.add_person("Cédric")
+    store.put_daily(_session(person, "2026-12-16", 15))
+    store.put_session(_session(person, "2026-12-16", 471), "2026-12-15T23:36:00+00:00")
+    store.put_session(_session(person, "2026-12-16", 22), "2026-12-16T16:12:00+00:00")
+    assert store.last_value(person, "sleep_session") == 493

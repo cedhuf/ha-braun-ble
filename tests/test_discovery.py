@@ -82,10 +82,13 @@ def test_state_to_measurement():
     assert measurement(link, "sensor.rhr", "n/a", "bpm", changed, paris) is None
 
 
-def test_google_health_sleep_is_dated_by_the_end_of_the_session():
-    from local_health.core.discovery import dated_by
+def test_google_health_sleep_is_a_session_with_its_end_and_start():
+    from local_health.core.discovery import session_sensors
 
-    assert dated_by("google_health", "01ABC_sleep_asleep") == "01ABC_sleep_end_time"
-    assert dated_by("google_health", "01ABC_sleep_deep") == "01ABC_sleep_end_time"
-    assert dated_by("google_health", "01ABC_steps") is None
-    assert dated_by("withings", "x_sleep_deep_duration_seconds") is None
+    assert session_sensors("google_health", "01ABC_sleep_asleep") == (
+        "01ABC_sleep_end_time",
+        "01ABC_sleep_start_time",
+    )
+    assert session_sensors("google_health", "01ABC_sleep_deep")[0] == "01ABC_sleep_end_time"
+    assert session_sensors("google_health", "01ABC_steps") is None
+    assert session_sensors("withings", "x_sleep_deep_duration_seconds") is None

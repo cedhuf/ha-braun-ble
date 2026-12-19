@@ -216,6 +216,69 @@ class Store(DataAdmin, Ranking):
             )
         return cursor.rowcount > 0
 
+    def put_session(self, measurement: Measurement, start: str) -> bool:
+        """Store one session of a daily value made of sessions (a night and naps): its value is
+        the session starting at start (ISO), on the day measurement is dated at. The day's value
+        is the sum of its sessions; a session synced again replaces itself, and one seen on
+        another day before (synced while still asleep) moves. Return whether anything changed."""
+        entity_id = measurement.extra["entity_id"]
+        at = to_ms(measurement.measured_at)
+        changed = False
+        with self._lock, self._transaction():
+            rows = self._db.execute(
+                "SELECT * FROM measurements WHERE person_id IS ? AND metric = ? AND source = ?"
+                " AND measured_at BETWEEN ? AND ?",
+                (
+                    measurement.person_id,
+                    measurement.metric,
+                    measurement.source,
+                    at - 3 * 86_400_000,
+                    at + 86_400_000,
+                ),
+            ).fetchall()
+            mine = None
+            for row in rows:
+                extra = json.loads(row["extra"]) if row["extra"] else {}
+                if extra.get("entity_id") != entity_id:
+                    continue
+                if row["id"] == measurement.id:
+                    mine = extra
+                elif start in (sessions := extra.get("sessions", {})):
+                    del sessions[start]
+                    changed = True
+                    if sessions:
+                        self._db.execute(
+                            "UPDATE measurements SET value = ?, extra = ? WHERE id = ?",
+                            (sum(sessions.values()), json.dumps(extra), row["id"]),
+                        )
+                    else:
+                        self._drop(row["id"], "move_session")
+            # A row from before sessions were kept holds one unknown session: the new one replaces it.
+            sessions = (mine or {}).get("sessions", {})
+            if sessions.get(start) == measurement.value and not changed:
+                return False
+            sessions[start] = measurement.value
+            extra = {**measurement.extra, "sessions": sessions}
+            self._db.execute(
+                "INSERT INTO measurements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT(id) DO UPDATE SET value = excluded.value, received_at = excluded.received_at,"
+                " extra = excluded.extra",
+                (
+                    measurement.id,
+                    measurement.person_id,
+                    measurement.metric,
+                    sum(sessions.values()),
+                    measurement.unit,
+                    at,
+                    to_ms(datetime.now(UTC)),
+                    measurement.source,
+                    measurement.device_id,
+                    measurement.session_id,
+                    json.dumps(extra),
+                ),
+            )
+        return True
+
     def last_values(self) -> dict[str, float]:
         """The latest stored value of each linked entity, by entity id."""
         with self._lock:

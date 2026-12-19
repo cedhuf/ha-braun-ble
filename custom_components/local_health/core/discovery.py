@@ -14,13 +14,14 @@ class Recognition:
     metric: str
     # A running total for the day (steps) or one value per day (sleep): one row per day, updated.
     daily: bool = False
-    # Unique_id suffix of a timestamp sensor beside it whose day the value belongs to: a sensor
-    # showing the last session keeps it on restart, when its own change would date it today.
-    dated_by: str | None = None
+    # Unique_id suffixes of the timestamp sensors beside it giving the end and the start of the
+    # session the value is: a sensor showing the last session keeps showing it on restart, when
+    # its own change would date it today; the day sums its sessions (a night and naps).
+    session: tuple[str, str] | None = None
 
 
 _R = Recognition
-_GH_SLEEP_END = "sleep_end_time"
+_GH_SLEEP = ("sleep_end_time", "sleep_start_time")
 
 # Keyed on the unique_id suffix, which each integration keeps stable. Listed in the site's sources pages.
 KNOWN: dict[str, dict[str, Recognition]] = {
@@ -100,15 +101,15 @@ KNOWN: dict[str, dict[str, Recognition]] = {
         "heart_rate_variability": _R("hrv_rmssd", daily=True),
         "oxygen_saturation": _R("spo2", daily=True),
         "respiratory_rate": _R("respiratory_rate", daily=True),
-        "sleep_asleep": _R("sleep_session", daily=True, dated_by=_GH_SLEEP_END),
-        "sleep_deep": _R("sleep_deep", daily=True, dated_by=_GH_SLEEP_END),
-        "sleep_rem": _R("sleep_rem", daily=True, dated_by=_GH_SLEEP_END),
-        "sleep_light": _R("sleep_light", daily=True, dated_by=_GH_SLEEP_END),
-        "sleep_awake": _R("sleep_awake", daily=True, dated_by=_GH_SLEEP_END),
+        "sleep_asleep": _R("sleep_session", daily=True, session=_GH_SLEEP),
+        "sleep_deep": _R("sleep_deep", daily=True, session=_GH_SLEEP),
+        "sleep_rem": _R("sleep_rem", daily=True, session=_GH_SLEEP),
+        "sleep_light": _R("sleep_light", daily=True, session=_GH_SLEEP),
+        "sleep_awake": _R("sleep_awake", daily=True, session=_GH_SLEEP),
         "vo2_max": _R("vo2_max", daily=True),
-        "sleep_in_bed": _R("sleep_in_bed", daily=True, dated_by=_GH_SLEEP_END),
-        "sleep_to_fall_asleep": _R("sleep_latency", daily=True, dated_by=_GH_SLEEP_END),
-        "sleep_after_wakeup": _R("sleep_after_wake", daily=True, dated_by=_GH_SLEEP_END),
+        "sleep_in_bed": _R("sleep_in_bed", daily=True, session=_GH_SLEEP),
+        "sleep_to_fall_asleep": _R("sleep_latency", daily=True, session=_GH_SLEEP),
+        "sleep_after_wakeup": _R("sleep_after_wake", daily=True, session=_GH_SLEEP),
         "total_calories": _R("total_energy", daily=True),
         "elevation": _R("elevation", daily=True),
         "light_activity": _R("activity_light", daily=True),
@@ -155,11 +156,12 @@ def _known(platform: str, unique_id: str) -> tuple[str, Recognition] | None:
     return max(found, key=lambda f: len(f[0])) if found else None
 
 
-def dated_by(platform: str, unique_id: str) -> str | None:
-    """The unique_id of the timestamp sensor whose day this entity's value belongs to, if any."""
-    if not (found := _known(platform, unique_id)) or not found[1].dated_by:
+def session_sensors(platform: str, unique_id: str) -> tuple[str, str] | None:
+    """The unique_ids of the end and start sensors of the session this entity's value is, if any."""
+    if not (found := _known(platform, unique_id)) or not found[1].session:
         return None
-    return unique_id[: -len(found[0])] + found[1].dated_by
+    prefix = unique_id[: -len(found[0])]
+    return prefix + found[1].session[0], prefix + found[1].session[1]
 
 
 # Canonical units that integrations report without a unit.
