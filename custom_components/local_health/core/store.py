@@ -337,10 +337,11 @@ class Store(DataAdmin, Ranking):
             ]
             rows = self._counted_only(rows)
             rows += [r for r in self._totals(None, COUNTERS, 0, 2**62) if r["person_id"] is not None]
+            # One index lookup per series: a join with max(hour) reads every block.
             dense = self._db.execute(
-                "SELECT s.person_id, s.metric, s.unit, s.scale, b.data, max(b.hour)"
-                " FROM series s JOIN blocks b ON b.series_id = s.id"
-                f" WHERE s.person_id IS NOT NULL AND {_NOT_COUNTER} GROUP BY s.id"
+                "SELECT * FROM (SELECT s.person_id, s.metric, s.unit, s.scale,"
+                " (SELECT data FROM blocks WHERE series_id = s.id ORDER BY hour DESC LIMIT 1) AS data"
+                f" FROM series s WHERE s.person_id IS NOT NULL AND {_NOT_COUNTER}) WHERE data IS NOT NULL"
             ).fetchall()
         latest: dict[tuple[str, str], dict[str, Any]] = {}
         for r in rows:
