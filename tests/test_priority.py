@@ -217,3 +217,12 @@ def test_running_total_correction_is_not_a_reset():
     # 5000, corrected down to 4990, then 5100: a reset only when the total falls under half.
     samples = [(1000, 5000.0, 0), (2000, 4990.0, 0), (3000, 5100.0, 0), (4000, 30.0, 0)]
     assert [a for _, _, a in priority.spans(samples, 0, True)] == [5000.0, 0.0, 110.0, 30.0]
+
+
+def test_a_source_changed_after_a_lookup_is_seen(tmp_path):
+    store = Store(tmp_path / "health.db")
+    before = store.source("band")
+    store.set_source("band", "Band", sources.DEVICE)
+    assert before != store.source("band") == ("Band", sources.DEVICE)
+    store.put_sources({"ring": ("Ring", sources.DEVICE)})
+    assert store.source("ring") == ("Ring", sources.DEVICE)

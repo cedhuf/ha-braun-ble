@@ -15,6 +15,9 @@ from .series import to_ms
 class Ranking:
     """Mixed into Store: uses its connection, lock and transactions."""
 
+    # {origin: (family, kind)} as recorded: ranking looks one up per row, the table is small.
+    _sources: dict[str, tuple[str, str]] | None = None
+
     def put_sources(self, found: dict[str, tuple[str, str]]) -> None:
         """Record the family and kind of origins, keeping what the user set."""
         with self._lock, self._transaction():
@@ -24,6 +27,7 @@ class Ranking:
                 " WHERE by_user = 0",
                 [(origin, family, kind) for origin, (family, kind) in found.items()],
             )
+            self._sources = None
 
     def set_source(self, origin: str, family: str, kind: str) -> None:
         """The user's family and kind for an origin, which later imports keep."""
@@ -38,6 +42,7 @@ class Ranking:
                 "INSERT OR REPLACE INTO sources VALUES (?, ?, ?, 1)",
                 [(origin, family, kind) for origin, family in origins.items()],
             )
+            self._sources = None
             marks = ",".join("?" * len(origins))
             # Only the day counters these origins counted in.
             touched = self._db.execute(
@@ -53,8 +58,11 @@ class Ranking:
             return self._source(origin)
 
     def _source(self, origin: str) -> tuple[str, str]:
-        row = self._db.execute("SELECT family, kind FROM sources WHERE origin = ?", (origin,)).fetchone()
-        return (row["family"], row["kind"]) if row else sources.default(origin)
+        if self._sources is None:
+            self._sources = {
+                r[0]: (r[1], r[2]) for r in self._db.execute("SELECT origin, family, kind FROM sources")
+            }
+        return self._sources.get(origin) or sources.default(origin)
 
     def order(self, person_id: str) -> dict[str, list[str]]:
         """A person's order of families: {"*": [...], metric: [...]}, best first."""
