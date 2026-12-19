@@ -573,13 +573,20 @@ def test_hour_summary_feeds_device_statistics(store):
     assert store.hour_summary(person, "pulse", T0) is None
 
 
-def test_every_store_method_the_devices_call_exists():
+def test_every_store_method_the_integration_calls_exists():
     import pathlib
     import re
 
-    devices = pathlib.Path(__file__).parents[1] / "custom_components/local_health/devices"
-    called = {m for f in devices.rglob("*.py") for m in re.findall(r"\bstore\.(\w+)", f.read_text())}
+    package = pathlib.Path(__file__).parents[1] / "custom_components/local_health"
+    called = {m for f in package.rglob("*.py") for m in re.findall(r"\bstore\.([a-z]\w*)", f.read_text())}
     assert called and not {m for m in called if not hasattr(Store, m)}
+
+
+def test_origins_count_each_source(store):
+    person = store.add_person("Léa")
+    store.add_measurements([reading(0, 120, person), reading(1, 130, person)])
+    origins = store.origins(person, ["blood_pressure_systolic"])
+    assert [(o["origin"], o["count"]) for o in origins] == [("braun", 2)]
 
 
 def test_a_guest_is_renamed(store):
