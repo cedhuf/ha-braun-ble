@@ -127,7 +127,7 @@
         </button>
       {/each}
       {#each pending as { device, record } (record.id)}
-        <div class="pill">
+        <div class="pill pending">
           <span class="text">{record.text}<small>{device.title} · {t("whose")}</small></span>
           {#each device.people as p (p.id)}
             <button class="btn" disabled={busy === record.id} onclick={() => assign(device, record, p.id)}>{p.name}</button>
@@ -250,6 +250,20 @@
     box-shadow: var(--lh-shadow);
     text-align: left;
     scroll-snap-align: start;
+  }
+  /* Never wider than the page: the buttons go under the text when they do not fit beside it. */
+  .pill.pending {
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    max-width: 100%;
+    height: auto;
+    min-height: 72px;
+    padding: 12px 14px;
+    row-gap: 8px;
+  }
+  .pending .text {
+    flex: 1 1 12rem;
+    white-space: normal;
   }
   .pill.alert {
     background: color-mix(in srgb, var(--lh-orange) 10%, var(--card-background-color));
