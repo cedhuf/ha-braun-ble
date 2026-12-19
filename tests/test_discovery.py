@@ -80,3 +80,12 @@ def test_state_to_measurement():
     assert spot.measured_at == changed
     assert spot.value == pytest.approx(80.0, abs=0.01)
     assert measurement(link, "sensor.rhr", "n/a", "bpm", changed, paris) is None
+
+
+def test_google_health_sleep_is_dated_by_the_end_of_the_session():
+    from local_health.core.discovery import dated_by
+
+    assert dated_by("google_health", "01ABC_sleep_asleep") == "01ABC_sleep_end_time"
+    assert dated_by("google_health", "01ABC_sleep_deep") == "01ABC_sleep_end_time"
+    assert dated_by("google_health", "01ABC_steps") is None
+    assert dated_by("withings", "x_sleep_deep_duration_seconds") is None

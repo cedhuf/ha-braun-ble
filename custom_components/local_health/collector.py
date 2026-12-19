@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections.abc import Iterable
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -18,7 +19,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SIGNAL_UPDATED
-from .core.discovery import measurement, recognize
+from .core.discovery import dated_by, measurement, recognize
 from .core.model import COUNTERS, Measurement, on_scale
 from .core.store import Store
 
@@ -34,6 +35,8 @@ class Collector:
         self._announce = announce
         self._links: dict[str, dict[str, Any]] = {}
         self._last: dict[str, float] = {}
+        # Linked entity -> the timestamp sensor whose day its value belongs to.
+        self._dated: dict[str, str] = {}
         self._unsubscribe: list[CALLBACK_TYPE] = []
         self._unsubscribe_states: CALLBACK_TYPE | None = None
         self._check = Debouncer(hass, _LOGGER, cooldown=10, immediate=False, function=self._async_announce)
@@ -157,8 +160,8 @@ class Collector:
         recorder = get_instance(self.hass)
         end = dt_util.utcnow()
         start = end - timedelta(days=recorder.keep_days)
-        added = 0
-        for entity_id in entity_ids:
+
+        async def changes(entity_id: str, initial: bool = False) -> list[State]:
             states = await recorder.async_add_executor_job(
                 history.state_changes_during_period,
                 self.hass,
@@ -168,16 +171,33 @@ class Collector:
                 False,
                 False,
                 None,
-                # The state at the start of the period would come back dated at that start.
-                False,
+                initial,
             )
-            added += await self._async_store(states.get(entity_id, []))
+            return states.get(entity_id, [])
+
+        dates = {
+            # With the state at the start: a value early in the period may be dated by it.
+            dating: await changes(dating, True)
+            for dating in {self._dated[e] for e in entity_ids if e in self._dated}
+        }
+        added = 0
+        for entity_id in entity_ids:
+            # The state at the start of the period would come back dated at that start.
+            added += await self._async_store(await changes(entity_id), dates)
         return added
 
     # Collecting
 
     @callback
     def _track(self) -> None:
+        registry = er.async_get(self.hass)
+        self._dated = {}
+        for entity_id in self._links:
+            if (entry := registry.async_get(entity_id)) and (
+                unique_id := dated_by(entry.platform, entry.unique_id)
+            ):
+                if dating := registry.async_get_entity_id(entry.domain, entry.platform, unique_id):
+                    self._dated[entity_id] = dating
         if self._unsubscribe_states:
             self._unsubscribe_states()
         self._unsubscribe_states = (
@@ -190,14 +210,19 @@ class Collector:
         if (state := event.data["new_state"]) and await self._async_store([state]):
             async_dispatcher_send(self.hass, SIGNAL_UPDATED)
 
-    async def _async_store(self, states: Iterable[State]) -> int:
-        """Turn states of linked entities into measurements; return how many were new."""
+    async def _async_store(self, states: Iterable[State], dates: dict[str, list[State]] | None = None) -> int:
+        """Turn states of linked entities into measurements; return how many were new. dates holds
+        the history of dating sensors for states from the past; live ones read the current state."""
         added = 0
         for state in states:
-            if (
-                not (link := self._links.get(state.entity_id))
-                or (m := self._measurement(link, state)) is None
-            ):
+            if not (link := self._links.get(state.entity_id)):
+                continue
+            changed = state.last_changed
+            if dating := self._dated.get(state.entity_id):
+                if (changed := _dated_at(self.hass, dating, state, dates)) is None:
+                    _LOGGER.debug("Skipping %s: %s has no date", state.entity_id, dating)
+                    continue
+            if (m := self._measurement(link, state, changed)) is None:
                 continue
             if link["daily"]:
                 added += await self._run(self.store.put_daily, m)
@@ -206,13 +231,13 @@ class Collector:
                     series_id = await self._run(
                         self.store.series_id, m.person_id, m.metric, link["platform"], True
                     )
-                    sample = (state.last_changed, on_scale(m.metric, m.value))
+                    sample = (changed, on_scale(m.metric, m.value))
                     await self._run(self.store.add_samples, series_id, [sample])
                     await self._run(
                         self.store.refresh_totals,
                         m.person_id,
                         m.metric,
-                        [dt_util.as_local(state.last_changed).date()],
+                        [dt_util.as_local(changed).date()],
                     )
             elif self._last.get(state.entity_id) != m.value:
                 # A restored or repeated state carries no new reading.
@@ -220,7 +245,7 @@ class Collector:
             self._last[state.entity_id] = m.value
         return added
 
-    def _measurement(self, link: dict[str, Any], state: State) -> Measurement | None:
+    def _measurement(self, link: dict[str, Any], state: State, changed: datetime) -> Measurement | None:
         if state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             return None
         m = measurement(
@@ -228,12 +253,28 @@ class Collector:
             state.entity_id,
             state.state,
             state.attributes.get("unit_of_measurement"),
-            state.last_changed,
+            changed,
             dt_util.get_default_time_zone(),
         )
         if m is None:
             _LOGGER.debug("Skipping %s: %s %s", state.entity_id, state.state, link["metric"])
         return m
+
+
+def _dated_at(
+    hass: HomeAssistant, dating: str, state: State, dates: dict[str, list[State]] | None
+) -> datetime | None:
+    """The time the dating sensor showed when state was written: its state then, from dates for a
+    past state, else its current one. A coordinator writes all its sensors at once, so a second's
+    slack covers the order they are written in."""
+    if dates is None:
+        shown = hass.states.get(dating)
+    else:
+        history = dates.get(dating, [])
+        times = [s.last_updated for s in history]
+        index = bisect_right(times, state.last_updated + timedelta(seconds=1))
+        shown = history[index - 1] if index else None
+    return dt_util.parse_datetime(shown.state) if shown else None
 
 
 def _friendly_name(hass: HomeAssistant, entry: er.RegistryEntry) -> str:

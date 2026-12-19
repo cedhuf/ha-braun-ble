@@ -14,9 +14,13 @@ class Recognition:
     metric: str
     # A running total for the day (steps) or one value per day (sleep): one row per day, updated.
     daily: bool = False
+    # Unique_id suffix of a timestamp sensor beside it whose day the value belongs to: a sensor
+    # showing the last session keeps it on restart, when its own change would date it today.
+    dated_by: str | None = None
 
 
 _R = Recognition
+_GH_SLEEP_END = "sleep_end_time"
 
 # Keyed on the unique_id suffix, which each integration keeps stable. Listed in the site's sources pages.
 KNOWN: dict[str, dict[str, Recognition]] = {
@@ -96,15 +100,15 @@ KNOWN: dict[str, dict[str, Recognition]] = {
         "heart_rate_variability": _R("hrv_rmssd", daily=True),
         "oxygen_saturation": _R("spo2", daily=True),
         "respiratory_rate": _R("respiratory_rate", daily=True),
-        "sleep_asleep": _R("sleep_session", daily=True),
-        "sleep_deep": _R("sleep_deep", daily=True),
-        "sleep_rem": _R("sleep_rem", daily=True),
-        "sleep_light": _R("sleep_light", daily=True),
-        "sleep_awake": _R("sleep_awake", daily=True),
+        "sleep_asleep": _R("sleep_session", daily=True, dated_by=_GH_SLEEP_END),
+        "sleep_deep": _R("sleep_deep", daily=True, dated_by=_GH_SLEEP_END),
+        "sleep_rem": _R("sleep_rem", daily=True, dated_by=_GH_SLEEP_END),
+        "sleep_light": _R("sleep_light", daily=True, dated_by=_GH_SLEEP_END),
+        "sleep_awake": _R("sleep_awake", daily=True, dated_by=_GH_SLEEP_END),
         "vo2_max": _R("vo2_max", daily=True),
-        "sleep_in_bed": _R("sleep_in_bed", daily=True),
-        "sleep_to_fall_asleep": _R("sleep_latency", daily=True),
-        "sleep_after_wakeup": _R("sleep_after_wake", daily=True),
+        "sleep_in_bed": _R("sleep_in_bed", daily=True, dated_by=_GH_SLEEP_END),
+        "sleep_to_fall_asleep": _R("sleep_latency", daily=True, dated_by=_GH_SLEEP_END),
+        "sleep_after_wakeup": _R("sleep_after_wake", daily=True, dated_by=_GH_SLEEP_END),
         "total_calories": _R("total_energy", daily=True),
         "elevation": _R("elevation", daily=True),
         "light_activity": _R("activity_light", daily=True),
@@ -137,14 +141,25 @@ def recognize(
     if platform in IGNORED_PLATFORMS:
         return None
     if platform in KNOWN:
-        # The longest suffix wins: "_fat_burn_active_zone_minutes" also ends in "_active_zone_minutes".
-        found = [(suffix, r) for suffix, r in KNOWN[platform].items() if unique_id.endswith(f"_{suffix}")]
-        return max(found, key=lambda f: len(f[0]))[1] if found else None
+        return found[1] if (found := _known(platform, unique_id)) else None
     if device_class == "weight" and unit in ("kg", "lb") and "goal" not in unique_id:
         return _R("weight")
     if unit == "bpm":
         return _R("heart_rate")
     return None
+
+
+def _known(platform: str, unique_id: str) -> tuple[str, Recognition] | None:
+    # The longest suffix wins: "_fat_burn_active_zone_minutes" also ends in "_active_zone_minutes".
+    found = [(suffix, r) for suffix, r in KNOWN.get(platform, {}).items() if unique_id.endswith(f"_{suffix}")]
+    return max(found, key=lambda f: len(f[0])) if found else None
+
+
+def dated_by(platform: str, unique_id: str) -> str | None:
+    """The unique_id of the timestamp sensor whose day this entity's value belongs to, if any."""
+    if not (found := _known(platform, unique_id)) or not found[1].dated_by:
+        return None
+    return unique_id[: -len(found[0])] + found[1].dated_by
 
 
 # Canonical units that integrations report without a unit.
