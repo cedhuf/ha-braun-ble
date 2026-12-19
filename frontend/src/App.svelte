@@ -81,33 +81,52 @@
 
   const conn = $derived(panel.hass?.connection);
 
-  // Each answer shows as it comes. A device added or removed reloads the integration; the first answers can come during the reload.
+  // Each answer shows as it comes, unless a newer load has started since. A device added or
+  // removed reloads the integration; the first answers can come during the reload.
+  let generation = 0;
   function load(attempt = 0) {
-    const ask = (type) => conn.sendMessagePromise({ type });
+    const mine = ++generation;
+    const ask = (type, apply) =>
+      conn.sendMessagePromise({ type }).then((answer) => mine === generation && apply(answer));
     return Promise.all([
-      ask("local_health/overview").then((o) => {
+      ask("local_health/overview", (o) => {
         Object.assign(NAMES, o.names);
         overview = o;
       }),
-      ask("local_health/sources").then((s) => {
+      ask("local_health/sources", (s) => {
         sources = s;
         ready.sources = true;
       }),
-      ask("local_health/devices").then((d) => {
+      ask("local_health/devices", (d) => {
         devices = d;
         ready.devices = true;
       }),
     ])
       .then(() => (failed = false))
-      .catch(() => (attempt < 5 ? setTimeout(() => load(attempt + 1), 1000) : (failed = true)));
+      .catch(() => {
+        if (mine !== generation) return;
+        if (attempt < 5) setTimeout(() => load(attempt + 1), 1000);
+        else failed = true;
+      });
   }
 
   // Depends on the connection only: hass itself changes on every state change.
+  // Updates come in bursts (a scale's stored weighings, a poll of several sensors): reload once, after the last.
   $effect(() => {
     if (!conn) return;
     untrack(() => load());
-    const unsubscribe = conn.subscribeMessage(() => load(), { type: "local_health/subscribe" });
-    return () => unsubscribe.then((stop) => stop());
+    let timer;
+    const unsubscribe = conn.subscribeMessage(
+      () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => load(), 1000);
+      },
+      { type: "local_health/subscribe" },
+    );
+    return () => {
+      clearTimeout(timer);
+      unsubscribe.then((stop) => stop());
+    };
   });
 
   $effect(() => {
