@@ -14,7 +14,6 @@
   import Settings from "./Settings.svelte";
   import Priority from "./Priority.svelte";
   import Sources from "./Sources.svelte";
-  import Loading from "./Loading.svelte";
   import { panel } from "./state.svelte.js";
   import { household, IMPORTS, ROWS, SOURCE_NAMES as NAMES } from "./readings.js";
   import { language, t as translate } from "./i18n.js";
@@ -22,6 +21,7 @@
   let overview = $state(null);
   let sources = $state([]);
   let devices = $state({ entry_id: null, paired: [], nearby: [], supported: [] });
+  let ready = $state({ sources: false, devices: false });
   let failed = $state(false);
   let now = $state(Date.now());
   let root;
@@ -81,17 +81,24 @@
 
   const conn = $derived(panel.hass?.connection);
 
-  // A device added or removed reloads the integration; the first answers can come during the reload.
+  // Each answer shows as it comes. A device added or removed reloads the integration; the first answers can come during the reload.
   function load(attempt = 0) {
     const ask = (type) => conn.sendMessagePromise({ type });
-    return Promise.all([ask("local_health/overview"), ask("local_health/sources"), ask("local_health/devices")])
-      .then(([o, s, d]) => {
+    return Promise.all([
+      ask("local_health/overview").then((o) => {
         Object.assign(NAMES, o.names);
         overview = o;
+      }),
+      ask("local_health/sources").then((s) => {
         sources = s;
+        ready.sources = true;
+      }),
+      ask("local_health/devices").then((d) => {
         devices = d;
-        failed = false;
-      })
+        ready.devices = true;
+      }),
+    ])
+      .then(() => (failed = false))
       .catch(() => (attempt < 5 ? setTimeout(() => load(attempt + 1), 1000) : (failed = true)));
   }
 
@@ -145,7 +152,7 @@
   <main>
     {#if failed}
       <p class="error" role="alert">{t("error")}</p>
-    {:else if overview}
+    {:else if overview && (detail?.[1] !== "source" || ready.sources) && (detail?.[1] !== "device" || ready.devices)}
       {#key `${person?.key}${path}${onboarding}`}
         <div in:fly={{ y: 8, duration: 260 * motion, easing: cubicOut }}>
           {#if onSettings && !isAdmin}
@@ -211,8 +218,6 @@
           {/if}
         </div>
       {/key}
-    {:else if hass}
-      <div class="narrow lh-card"><Loading label={t("loading")} lines={5} /></div>
     {/if}
   </main>
   </div>
