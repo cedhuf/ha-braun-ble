@@ -1,5 +1,5 @@
 <script>
-  import { ws } from "./state.svelte.js";
+  import { read, ws } from "./state.svelte.js";
   import { onDestroy, untrack } from "svelte";
   import { mdiChevronDown, mdiDeleteOutline } from "@mdi/js";
   import Chart from "./Chart.svelte";
@@ -25,8 +25,8 @@
 
   $effect(() => {
     latest; // a new reading reloads the chart and the sources
-    ws({ type: "local_health/series", ...base, metrics: row.metrics, ...(days ? { days } : {}) }).then((p) => (points = p));
-    ws({ type: "local_health/metric", ...base, metrics: row.metrics }).then((r) => (origins = r.origins));
+    read({ type: "local_health/series", ...base, metrics: row.metrics, ...(days ? { days } : {}) }, (p) => (points = p));
+    read({ type: "local_health/metric", ...base, metrics: row.metrics }, (r) => (origins = r.origins));
   });
 
   $effect(() => {

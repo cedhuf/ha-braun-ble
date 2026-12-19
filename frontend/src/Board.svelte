@@ -1,5 +1,5 @@
 <script>
-  import { ws } from "./state.svelte.js";
+  import { read, ws } from "./state.svelte.js";
   import { untrack } from "svelte";
   import { mdiChevronRight } from "@mdi/js";
   import Avatar from "./Avatar.svelte";
@@ -28,12 +28,12 @@
     latest; // a new reading reloads the charts
     for (const { person, rows } of untrack(() => active)) {
       const metrics = rows.flatMap((r) => r.metrics);
-      ws({ type: "local_health/series", person_id: person.storeId, metrics, days: 30 }).then((p) => (points = { ...points, [person.storeId]: p }));
+      read({ type: "local_health/series", person_id: person.storeId, metrics, days: 30 }, (p) => (points = { ...points, [person.storeId]: p }));
       if (rows.some((r) => r.key === "sleep_session")) {
-        ws({ type: "local_health/sleep", person_id: person.storeId, days: 2 }).then((n) => (stages = { ...stages, [person.storeId]: n[0] ?? null }));
+        read({ type: "local_health/sleep", person_id: person.storeId, days: 2 }, (n) => (stages = { ...stages, [person.storeId]: n[0] ?? null }));
       }
     }
-    ws({ type: "local_health/recent", limit: 30 }).then((r) => (recent = r));
+    read({ type: "local_health/recent", limit: 30 }, (r) => (recent = r));
   });
 
   const byId = $derived(Object.fromEntries(people.filter((p) => p.storeId).map((p) => [p.storeId, p])));

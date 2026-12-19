@@ -1,5 +1,5 @@
 <script>
-  import { ws } from "./state.svelte.js";
+  import { read, ws } from "./state.svelte.js";
   import { mdiArrowBottomRight, mdiArrowTopRight, mdiChevronLeft, mdiChevronRight, mdiPin, mdiPinOutline } from "@mdi/js";
   import Avatar from "./Avatar.svelte";
   import DayView from "./DayView.svelte";
@@ -49,16 +49,16 @@
     const metrics = [...new Set([...shown, ...trending].flatMap((r) => r.metrics))];
     if (!person.storeId || !metrics.length) return;
     latest; // a new reading reloads the charts
-    ws({ type: "local_health/series", person_id: person.storeId, metrics, ...(days ? { days } : {}) }).then((p) => (points = p));
+    read({ type: "local_health/series", person_id: person.storeId, metrics, ...(days ? { days } : {}) }, (p) => (points = p));
   });
 
   $effect(() => {
     latest;
     const id = person.storeId;
     if (!id) return;
-    ws({ type: "local_health/trends", person_id: id })
-      .then((found) => (moves = Object.fromEntries(found.map((f) => [f.metric, f.direction]))))
-      .catch(() => {});
+    read({ type: "local_health/trends", person_id: id }, (found) => (moves = Object.fromEntries(found.map((f) => [f.metric, f.direction])))).catch(
+      () => {},
+    );
   });
 
   $effect(() => {
@@ -66,9 +66,9 @@
     const id = person.storeId;
     const selected = shownDate;
     if (!id || all) return;
-    ws({ type: "local_health/day", person_id: id, date: selected })
-      .then((d) => selected === shownDate && (day = d))
-      .catch(() => (day ??= { readings: [], means: {} }));
+    read({ type: "local_health/day", person_id: id, date: selected }, (d) => selected === shownDate && (day = d)).catch(
+      () => (day ??= { readings: [], means: {} }),
+    );
   });
 
   function shift(step) {
