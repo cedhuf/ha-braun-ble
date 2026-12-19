@@ -342,8 +342,11 @@
     position: relative;
     container-type: inline-size;
     display: grid;
+    --ring: 140px;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
+    /* Top-aligned, at the ring's height even without it: a one-line sentence or a day without a
+       score moves nothing. */
+    align-items: start;
     gap: 0 20px;
     padding: 24px;
     border-radius: 28px;
@@ -352,8 +355,8 @@
     box-shadow: var(--lh-shadow);
   }
   .text {
-    flex: 1;
     min-width: 0;
+    min-height: var(--ring);
   }
   .who {
     display: flex;
@@ -405,8 +408,8 @@
   }
   .ring {
     position: relative;
-    width: 140px;
-    height: 140px;
+    width: var(--ring);
+    height: var(--ring);
     container-type: inline-size;
   }
   .ring svg {
@@ -511,15 +514,11 @@
   }
   @media (max-width: 599px) {
     .me {
-      align-items: flex-start;
+      --ring: 100px;
       padding: 20px;
     }
     .line {
       font-size: 1.125rem;
-    }
-    .ring {
-      width: 100px;
-      height: 100px;
     }
   }
   /* Rows share the card's height when the band beside it is taller. */
