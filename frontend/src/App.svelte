@@ -1,5 +1,5 @@
 <script>
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { mdiArrowLeft, mdiMenu, mdiCogOutline } from "@mdi/js";
@@ -134,9 +134,23 @@
     return () => clearInterval(timer);
   });
 
+  // The browser fades the old page into the new one where it can (View Transitions).
+  const fades = Boolean(document.startViewTransition) && motion;
+
   function navigate(path) {
-    history.pushState(null, "", `${panel.route?.prefix ?? "/local-health"}${path}`);
-    window.dispatchEvent(new CustomEvent("location-changed"));
+    const go = () => {
+      history.pushState(null, "", `${panel.route?.prefix ?? "/local-health"}${path}`);
+      window.dispatchEvent(new CustomEvent("location-changed"));
+      // HA hands the route over a moment later: the fade waits for the page it ends on.
+      return new Promise((resolve) => {
+        const until = performance.now() + 300;
+        const check = () =>
+          panel.route?.path === path || performance.now() > until ? tick().then(resolve) : setTimeout(check, 10);
+        check();
+      });
+    };
+    if (fades) document.startViewTransition(go);
+    else go();
   }
 
   function toggleMenu() {
@@ -173,7 +187,7 @@
       <p class="error" role="alert">{t("error")}</p>
     {:else if overview && (detail?.[1] !== "source" || ready.sources) && (detail?.[1] !== "device" || ready.devices)}
       {#key `${person?.key}${path}${onboarding}`}
-        <div in:fly={{ y: 8, duration: 260 * motion, easing: cubicOut }}>
+        <div in:fly={{ y: 8, duration: fades ? 0 : 260 * motion, easing: cubicOut }}>
           {#if onSettings && !isAdmin}
             <p class="intro">{t("adminOnly")}</p>
           {:else if openSource}
