@@ -130,6 +130,7 @@
   svg {
     display: block;
     width: 100%;
+    animation: appear 160ms ease-out;
     overflow: visible;
   }
   .area {
@@ -169,5 +170,16 @@
     stroke: var(--c);
     stroke-width: 1.5;
     vector-effect: non-scaling-stroke;
+  }
+  /* Data that arrives after the page fades in rather than pops. */
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    svg {
+      animation: none;
+    }
   }
 </style>

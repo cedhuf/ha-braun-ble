@@ -86,10 +86,20 @@
   });
 </script>
 
-<div class="chart" style:height="{height}px" bind:this={el} role="img" aria-label={t(row.key)}></div>
+<div class="chart" class:ready={chart} style:height="{height}px" bind:this={el} role="img" aria-label={t(row.key)}></div>
 
 <style>
   .chart {
     width: 100%;
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+  .chart.ready {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chart {
+      transition: none;
+    }
   }
 </style>
